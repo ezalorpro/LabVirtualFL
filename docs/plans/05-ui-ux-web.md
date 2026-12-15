@@ -334,6 +334,21 @@ Antes de cerrar la versión 1.0 se propone:
 4. **Cobertura de pantallas:** análisis clásico, sintonización, esquemas, FIS/JSON, comparación y superficies.
 5. **Accesibilidad y responsive:** revisión WCAG, pruebas de teclado y lector de pantalla.
 6. **Validación con usuarios:** sesiones moderadas y ajustes antes de cerrar la versión 1.0.
+7. **Mejora final de UI/UX (Fase 4):** bloque dedicado, después de la cobertura funcional y antes de la versión 1.0, para agrupar la experiencia para usuarios, unificar el sistema visual y cerrar la revisión de accesibilidad y usabilidad.
+
+## Fase 4 · Mejora final de UI/UX
+
+- **Momento:** después de cerrar la cobertura funcional de la Fase 3 y antes del endurecimiento de la versión 1.0.
+- **Alcance:** arquitectura de información, agrupación de áreas y navegación por tareas; sistema visual coherente (jerarquía, tipografía, espaciado, color, componentes); estados vacíos, de carga, de error y de trabajo; formularios, tablas y gráficas; ayuda y textos; accesibilidad WCAG 2.2 AA; pruebas de teclado, lector de pantalla, axe/Lighthouse y revisión heurística o sesiones moderadas con usuarios.
+- **No incluye:** capacidades funcionales nuevas, cambios de dominio, nuevos motores ni cálculo en cliente. La UI sigue consumiendo la API y no reimplementa fórmulas.
+- **Criterios de salida:**
+  1. mapa de pantallas y agrupación revisado contra los flujos principales de usuario;
+  2. todas las pantallas principales usan un sistema visual consistente y un lenguaje de estados común;
+  3. flujos principales completables solo con teclado y con foco visible;
+  4. gráficas con alternativa textual/tabular y estados que no dependen solo del color;
+  5. pruebas automatizadas de accesibilidad y build sin regresiones;
+  6. revisión heurística documentada y, si es posible, validación con usuarios;
+  7. funcionalidades existentes sin regresiones y sin nuevas funciones fuera de alcance.
 
 ## Tareas accionables
 

@@ -11,6 +11,7 @@ Registro de las decisiones aprobadas en la Fase 0 (M0). Una decisión aprobada n
 | [0005](./0005-datos-del-legado.md) | Datos, formatos y código del legado | Aprobada |
 | [0006](./0006-alcance-completo-por-fases.md) | Alcance completo por fases, sin producto mínimo | Aprobada |
 | [0007](./0007-entorno-contenedor-desde-el-inicio.md) | Entorno contenedor desde el inicio con Docker o Podman | Aprobada |
+| [0008](./0008-etapa-final-mejora-ui-ux.md) | Etapa final de mejora de UI/UX antes de la versión 1.0 | Aprobada |
 
 La justificación ampliada de cada decisión está en los planes enlazados desde [docs/plans/README.md](../plans/README.md).
 

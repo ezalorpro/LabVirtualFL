@@ -363,7 +363,7 @@ No se migrará por moda ni por anticipación si esas señales no aparecen.
 4. **Intercambio:** mapeo y persistencia de importación/exportación FIS/JSON para Mamdani y TSK, con pérdidas documentadas.
 5. **Operación SQLite:** WAL, FK, bloqueos, respaldo y recuperación.
 6. **Endurecimiento:** restricciones de integridad, pruebas de migración y limpieza de huérfanos.
-7. **Fase 5:** usuarios, propietario y, si se justifica, PostgreSQL/almacenamiento de objetos.
+7. **Fase 6:** usuarios, propietario y, si se justifica, PostgreSQL/almacenamiento de objetos.
 
 ## Tareas accionables
 

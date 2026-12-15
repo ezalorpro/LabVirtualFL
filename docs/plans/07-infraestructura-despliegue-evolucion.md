@@ -221,7 +221,7 @@ Los resultados deben ser reproducibles y no depender de URLs o servicios no cont
 
 ## Evolución del producto
 
-### Fase 5: multiusuario y escala
+### Fase 6: multiusuario y escala
 
 Se abordará solo si el producto lo requiere:
 

@@ -138,8 +138,9 @@ Las fases ordenan el trabajo y permiten validar temprano, pero el alcance final 
 | 1. Núcleo verificable | Entorno contenedor, motores Mamdani y TSK y casos de prueba sin UI | Crear Compose/Dockerfiles con Docker o Podman; definir vocabulario; implementar funciones de membresía, operadores, Mamdani y TSK; construir oráculos y casos numéricos; definir simulación | Entorno reproducible con Docker o Podman; casos analíticos y comparativos aprobados; sin dependencias de interfaz |
 | 2. Primera entrega operativa | Primer recorrido completo de proyecto a resultado | Persistencia SQLite; API; trabajador; planta TF; Mamdani y TSK; UI inicial del flujo; historial y exportación | Una simulación se crea, ejecuta, guarda, recupera y exporta de punta a punta; no implica alcance final |
 | 3. Cobertura completa del laboratorio | Todas las capacidades funcionales del legado y TSK | Análisis clásico, sintonización, todos los esquemas, estado, retardos, discretización, FIS/JSON, ejemplos, comparación y superficies | Matriz de cobertura aprobada; pruebas de paridad y regresión |
-| 4. Versión 1.0 | Producto completo, endurecido y documentado | Accesibilidad, seguridad, rendimiento, copias de seguridad, empaquetado, documentación, E2E y validación numérica completa | Criterios de aceptación de 1.0 cumplidos; instalación reproducible |
-| 5. Evolución | Extensiones y escala | Multiusuario/roles si aplica, PostgreSQL, almacenamiento de objetos, más tipos de inferencia | Migraciones ensayadas; operación monitoreada; deuda técnica controlada |
+| 4. Mejora final de UI/UX | Aplicación agradable, agrupada y coherente para usuarios | Revisión de arquitectura de información y navegación; sistema visual; agrupación de áreas; estados, mensajes y accesibilidad; pruebas de uso | Criterios de salida de [Interfaz web](05-ui-ux-web.md) cumplidos; revisión heurística y de accesibilidad documentadas; sin funciones nuevas fuera de alcance |
+| 5. Versión 1.0 | Producto completo, endurecido y documentado | Accesibilidad, seguridad, rendimiento, copias de seguridad, empaquetado, documentación, E2E y validación numérica completa | Criterios de aceptación de 1.0 cumplidos; instalación reproducible |
+| 6. Evolución | Extensiones y escala | Multiusuario/roles si aplica, PostgreSQL, almacenamiento de objetos, más tipos de inferencia | Migraciones ensayadas; operación monitoreada; deuda técnica controlada |
 
 ## Hitos y entregables
 
@@ -147,7 +148,8 @@ Las fases ordenan el trabajo y permiten validar temprano, pero el alcance final 
 2. **M1 — Entorno y contrato de motores:** entorno contenedor reproducible, interfaces, semántica, tolerancias y casos de aceptación de Mamdani y TSK.
 3. **M2 — Primera entrega operativa:** recorrido completo con persistencia real; sirve para validar arquitectura y experiencia, no para recortar el alcance.
 4. **M3 — Cobertura funcional completa:** todas las capacidades del laboratorio y TSK integradas.
-5. **M4 — Versión 1.0:** calidad, accesibilidad, seguridad, rendimiento, documentación y empaquetado; el producto se considera completo.
+5. **M4 — Mejora final de UI/UX:** revisión global de agrupación, navegación, presentación, accesibilidad y experiencia de uso; no añade funciones nuevas.
+6. **M5 — Versión 1.0:** calidad, accesibilidad, seguridad, rendimiento, documentación y empaquetado; el producto se considera completo.
 
 ## Tareas inmediatas de la Fase 1
 

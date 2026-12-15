@@ -1,7 +1,7 @@
 # Handoff para la próxima sesión
 
 - **Última actualización:** 2026-12-15
-- **Estado:** Fase 0 cerrada (M0); Fase 1 cerrada con brecha declarada del corpus del legado (licencias pendientes); Fase 2 implementada (primera entrega operativa + edición API + respaldo/restauración); **Fase 3 iniciada con un primer corte de análisis clásico y sintonización Ziegler-Nichols**
+- **Estado:** Fase 0 cerrada (M0); Fase 1 cerrada con brecha declarada del corpus del legado (licencias pendientes); Fase 2 implementada (primera entrega operativa + edición API + respaldo/restauración); **Fase 3 iniciada con un primer corte de análisis clásico y sintonización Ziegler-Nichols**; plan actualizado con **Fase 4 · Mejora final de UI/UX** (ADR 0008) antes de la versión 1.0
 - **Repositorio:** entorno contenedor, dominio difuso/control/simulación/análisis clásico, persistencia SQLite/Alembic, API REST `/api/v1`, trabajador con cola, artefactos CSV/JSON, respaldo/restauración y UI React
 - **Último commit:** comprobar con `git log -1`
 - **Guía operativa obligatoria:** [AGENTS.md](../AGENTS.md)
@@ -17,7 +17,7 @@ La Fase 1 queda cerrada con una brecha declarada: su núcleo (entorno contenedor
 
 La Fase 2 está implementada y verificada de punta a punta: una simulación se crea desde la API o la UI, se encola en SQLite, la ejecuta un proceso trabajador separado, queda persistida con su instantánea y sus artefactos, se recupera por API y se exporta como CSV/JSON. Como pendientes tempranos se añadieron la edición de sistemas difusos y controladores por API y el respaldo/restauración de base y artefactos.
 
-La Fase 3 está iniciada con un primer corte vertical de análisis clásico y sintonización PID: respuesta en frecuencia (Bode), márgenes, polos/ceros, respuesta al escalón en lazo abierto y Ziegler-Nichols por ciclo límite, con endpoint propio y panel de UI. **La Fase 3 no está cerrada**: faltan Nyquist, lugar de las raíces, Nichols, impulso, espacio de estados en persistencia/API/UI, discretización, retardo continuo, Cohen-Coon/CSV, ajuste manual guiado, FIS/JSON, superficies, comparación de ejecuciones, catálogo de ejemplos y pruebas de UI automatizadas.
+La Fase 3 está iniciada con un primer corte vertical de análisis clásico y sintonización PID: respuesta en frecuencia (Bode), márgenes, polos/ceros, respuesta al escalón en lazo abierto y Ziegler-Nichols por ciclo límite, con endpoint propio y panel de UI. **La Fase 3 no está cerrada**: faltan Nyquist, lugar de las raíces, Nichols, impulso, espacio de estados en persistencia/API/UI, discretización, retardo continuo, Cohen-Coon/CSV, ajuste manual guiado, FIS/JSON, superficies, comparación de ejecuciones, catálogo de ejemplos y pruebas de UI automatizadas. El plan incorpora una Fase 4 dedicada a la mejora final de UI/UX (agrupación para usuarios, coherencia visual, accesibilidad y pruebas de uso) entre la Fase 3 y la versión 1.0; la versión 1.0 pasa a Fase 5 y la evolución a Fase 6.
 
 ## Qué está hecho
 
@@ -72,8 +72,9 @@ La Fase 3 está iniciada con un primer corte vertical de análisis clásico y si
 2. **Fase 3 · sintonización:** Cohen-Coon, ajuste a partir de CSV, ajuste manual guiado y guardado/exportación de análisis y sintonización.
 3. **Fase 3 · diseño difuso y simulación:** editor completo de variables múltiples, superficies, FIS/JSON con vista previa e informe de pérdidas, esquemas híbridos y bloques de sensor/accionador/saturación/filtros.
 4. **Fase 3 · plataforma:** comparación de ejecuciones, catálogo de ejemplos y pruebas de UI/navegador automatizadas.
-5. **Licencias:** revisar y ejecutar la validación comparativa con el legado cuando exista autorización; no incorporar archivos del legado sin esa revisión.
-6. Evaluar con el usuario las preguntas abiertas: licencias del proyecto/corpus, retención de resultados, plataforma de CI y validación con usuarios.
+5. **Fase 4 · Mejora final de UI/UX:** agrupación por tareas, navegación, sistema visual, estados, accesibilidad y validación con usuarios; no añade funciones fuera de alcance. La versión 1.0 pasa a Fase 5 y la evolución a Fase 6 (ADR 0008).
+6. **Licencias:** revisar y ejecutar la validación comparativa con el legado cuando exista autorización; no incorporar archivos del legado sin esa revisión.
+7. Evaluar con el usuario las preguntas abiertas: licencias del proyecto/corpus, retención de resultados, plataforma de CI y validación con usuarios.
 
 ## Archivos relevantes de esta ronda
 
