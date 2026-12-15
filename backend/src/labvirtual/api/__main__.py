@@ -22,7 +22,7 @@ def _env_int(name: str, default: int) -> int:
 
 def main() -> None:
     host = os.environ.get("LABVIRTUAL_API_HOST", "127.0.0.1")
-    port = _env_int("LABVIRTUAL_API_PORT", 8000)
+    port = _env_int("LABVIRTUAL_API_PORT", 18080)
     log_level = os.environ.get("LABVIRTUAL_LOG_LEVEL", "info").lower()
     if log_level not in {"critical", "error", "warning", "info", "debug", "trace"}:
         raise SystemExit(f"Nivel de registro no soportado: {log_level!r}.")

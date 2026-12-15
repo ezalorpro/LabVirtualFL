@@ -27,6 +27,6 @@ ENV PATH="/opt/venv/bin:$PATH" \
 
 USER appuser
 
-EXPOSE 8000
+EXPOSE 18080
 
 CMD ["python", "-m", "labvirtual.api"]

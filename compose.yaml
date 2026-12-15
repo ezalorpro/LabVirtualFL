@@ -11,15 +11,15 @@ services:
       LABVIRTUAL_DATA_DIR: /data
       LABVIRTUAL_LOG_LEVEL: ${LABVIRTUAL_LOG_LEVEL:-INFO}
       LABVIRTUAL_API_HOST: 0.0.0.0
-      LABVIRTUAL_API_PORT: ${LABVIRTUAL_API_PORT:-8000}
-      LABVIRTUAL_FRONTEND_ORIGIN: ${LABVIRTUAL_FRONTEND_ORIGIN:-http://localhost:5173}
+      LABVIRTUAL_API_PORT: ${LABVIRTUAL_API_PORT:-18080}
+      LABVIRTUAL_FRONTEND_ORIGIN: ${LABVIRTUAL_FRONTEND_ORIGIN:-http://localhost:15173}
       PYTHONDONTWRITEBYTECODE: "1"
       PYTHONPATH: /app/src
     volumes:
       - ./backend:/app
       - labvirtual-data:/data
     ports:
-      - "127.0.0.1:${LABVIRTUAL_API_PORT:-8000}:8000"
+      - "127.0.0.1:${LABVIRTUAL_API_PORT:-18080}:${LABVIRTUAL_API_PORT:-18080}"
     command: ["python", "-m", "labvirtual.api"]
     healthcheck:
       test:
@@ -27,7 +27,7 @@ services:
           "CMD",
           "python",
           "-c",
-          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)",
+          "import os, urllib.request; port = os.environ.get('LABVIRTUAL_API_PORT', '18080'); urllib.request.urlopen(f'http://127.0.0.1:{port}/health', timeout=2)",
         ]
       interval: 10s
       timeout: 3s
@@ -65,7 +65,7 @@ services:
       - ./frontend:/app
       - labvirtual-frontend-node-modules:/app/node_modules
     ports:
-      - "127.0.0.1:${LABVIRTUAL_FRONTEND_PORT:-5173}:5173"
+      - "127.0.0.1:${LABVIRTUAL_FRONTEND_PORT:-15173}:5173"
     command: ["pnpm", "dev", "--host", "0.0.0.0", "--port", "5173"]
     healthcheck:
       test:

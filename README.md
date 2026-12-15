@@ -58,14 +58,14 @@ El host solo necesita Git y un motor Docker o Podman con Compose. Python, `uv`, 
 
 # Levantar API, trabajador y frontend
 ./scripts/compose.sh up -d --build
-curl http://127.0.0.1:8000/health
-curl http://127.0.0.1:5173/
+curl http://127.0.0.1:18080/health
+curl http://127.0.0.1:15173/
 
 # Detener sin borrar los volúmenes persistentes
 ./scripts/compose.sh down
 ```
 
-`./scripts/compose.sh down --volumes` elimina los volúmenes persistentes; no debe usarse si se quieren conservar datos. La API escucha por defecto en `127.0.0.1:8000` y el frontend en `127.0.0.1:5173`. El volumen `labvirtual-data` guarda `/data` para la futura base SQLite y los artefactos. El trabajador todavía está en modo de espera: la cola persistente pertenece a la Fase 2.
+`./scripts/compose.sh down --volumes` elimina los volúmenes persistentes; no debe usarse si se quieren conservar datos. La API escucha por defecto en `127.0.0.1:18080` y el frontend en `127.0.0.1:15173`, puertos poco habituales para evitar choques con otras aplicaciones; se pueden cambiar en `.env`. El volumen `labvirtual-data` guarda `/data` para la futura base SQLite y los artefactos. El trabajador todavía está en modo de espera: la cola persistente pertenece a la Fase 2.
 
 Si el UID/GID de tu usuario no es `1000`, copia `.env.example` a `.env` y ajusta `LABVIRTUAL_UID` y `LABVIRTUAL_GID` antes de levantar los contenedores.
 

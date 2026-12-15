@@ -43,7 +43,7 @@ En la sesión del 2026-12-15 se implementó la primera etapa de la Fase 1, **M1 
   - `pytest`: **175 passed** con Docker y con Podman sin root.
   - `ruff check`, `ruff format --check`, `mypy` estricto y `pnpm build`: correctos.
   - `down --volumes` seguido de `up -d --build`: `api` y `frontend` sanos; `worker` en ejecución; UID 1000 en los tres servicios (Docker y Podman).
-  - `curl http://127.0.0.1:8000/health` devolvió `{"status":"ok","version":"0.1.0","mamdani_semantics_version":"1.0.0","tsk_semantics_version":"1.0.0"}`.
+  - `curl http://127.0.0.1:18080/health` devolvió `{"status":"ok","version":"0.1.0","mamdani_semantics_version":"1.0.0","tsk_semantics_version":"1.0.0"}`.
   - Un marcador en `/data/artifacts` sobrevivió a `down` y `up -d` (volumen persistente) en ambos motores.
 
 ## Decisiones de implementación de esta sesión
@@ -54,6 +54,7 @@ En la sesión del 2026-12-15 se implementó la primera etapa de la Fase 1, **M1 
 - **TSK:** contrato separado; sin defuzzificación ni términos de salida; error `salida_tsk_no_definida` si la suma de activaciones es cero.
 - **Dependencias:** `scipy` se declara en el grupo de desarrollo porque `scikit-fuzzy` 0.5.0 no declara sus dependencias en los metadatos; no se usa en el dominio de producción.
 - **pnpm:** se aprobó explícitamente el script de construcción de `esbuild` en `frontend/pnpm-workspace.yaml` (`allowBuilds`), porque pnpm 12 falla por builds no revisados.
+- **Puertos publicados:** la API usa `18080` y el frontend `15173` por defecto, publicados solo en `127.0.0.1`, para no chocar con puertos habituales como `8000`, `5173` o los de otras aplicaciones locales; se configuran en `.env` (`LABVIRTUAL_API_PORT`, `LABVIRTUAL_FRONTEND_PORT`, `LABVIRTUAL_FRONTEND_ORIGIN`).
 
 ## Próximo hito y pendientes
 
