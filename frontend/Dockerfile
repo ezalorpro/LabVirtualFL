@@ -1,0 +1,20 @@
+FROM node:22.24.0-alpine3.25 AS base
+
+RUN npm install --global pnpm@12.29.0
+
+WORKDIR /app
+
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN pnpm install --frozen-lockfile
+
+COPY --chown=node:node . .
+RUN chown -R node:node /app
+
+USER node
+
+FROM base AS dev
+CMD ["pnpm", "dev", "--host", "0.0.0.0", "--port", "5173"]
+
+FROM base AS build
+RUN pnpm build
+CMD ["sh", "-c", "echo 'Build del frontend completado'; ls -la dist"]

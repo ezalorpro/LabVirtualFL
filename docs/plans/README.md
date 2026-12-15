@@ -1,6 +1,6 @@
 # Planes del proyecto
 
-Documentación de la Fase 0 (planificación). Las decisiones bloqueantes de M0 están **aprobadas** y registradas en [docs/adr/README.md](../adr/README.md); las preguntas abiertas restantes son detalles no bloqueantes. El alcance objetivo es la aplicación completa, con Mamdani y Takagi-Sugeno-Kang; las fases son incrementos de entrega, no un producto mínimo.
+Documentación de la Fase 0 (planificación). Las decisiones bloqueantes de M0 están **aprobadas** y registradas en [docs/adr/README.md](../adr/README.md); las preguntas abiertas restantes son detalles no bloqueantes. El alcance objetivo es la aplicación completa, con Mamdani y Takagi-Sugeno-Kang; las fases son incrementos de entrega, no un producto mínimo. La Fase 1 está iniciada: M1 (entorno contenedor y contrato/núcleo de motores) está implementado y verificado en [docs/m1-implementacion.md](../m1-implementacion.md).
 
 Antes de modificar código o planes, consulta [AGENTS.md](../../AGENTS.md) y el estado de la próxima sesión en [docs/agent-handoff.md](../agent-handoff.md).
 
@@ -34,4 +34,4 @@ Además del PDF, se revisaron las fuentes LaTeX, las tablas y anexos, `compariso
 
 ## Alcance de esta fase
 
-Solo se ha inicializado el repositorio y redactado documentación. No se ha implementado backend, motor, base de datos, API ni interfaz.
+La Fase 0 (planificación) está cerrada. En la Fase 1 se implementó la primera etapa M1: entorno contenedor reproducible con Compose, dominio difuso puro Mamdani/TSK y pruebas de aceptación; ver [docs/m1-implementacion.md](../m1-implementacion.md). No se ha implementado base de datos, API de negocio, interfaz funcional ni simulación; la Fase 2 no ha comenzado.

@@ -4,7 +4,7 @@ Aplicación web en construcción para reemplazar el antiguo *Laboratorio Virtual
 
 El objetivo no es portar el código ni la interfaz de Qt. Se está rediseñando el producto desde el dominio: **Mamdani y Takagi-Sugeno-Kang (TSK)**, análisis clásico, sintonización PID, simulación en lazo cerrado, historial de resultados y todas las capacidades del legado ampliadas.
 
-> **Estado: M0 cerrado — Fase 0 aprobada.** Las decisiones de producto y arquitectura están aprobadas en [ADR](docs/adr/README.md). La Fase 1 de implementación todavía no ha comenzado; este repositorio contiene únicamente documentación. La consola Jupyter de `Main Console` está excluida por completo del producto.
+> **Estado: M0 cerrado — Fase 1 en marcha (M1 implementado).** Las decisiones de producto y arquitectura están aprobadas en [ADR](docs/adr/README.md). El entorno contenedor con Docker o Podman + Compose y el núcleo difuso Mamdani/TSK están implementados y verificados; API, trabajador y frontend son esqueletos del entorno. La Fase 2 (persistencia, API de negocio e interfaz funcional) no ha comenzado. El detalle está en [M1 · Entorno y contrato de motores](docs/m1-implementacion.md). La consola Jupyter de `Main Console` está excluida por completo del producto.
 
 ## Punto de partida
 
@@ -21,8 +21,9 @@ El objetivo no es portar el código ni la interfaz de Qt. Se está rediseñando 
 | Producto y alcance | Aprobados en M0 (versión 1.0 completa, sin producto mínimo) |
 | Decisiones de arquitectura | Aprobadas y registradas en [ADR](docs/adr/README.md) |
 | Planes técnicos | Aprobados; preguntas restantes no bloqueantes |
-| Código de aplicación | No iniciado |
-| Entorno y comandos de ejecución | Enfoque contenedor aprobado (Docker o Podman + Compose); archivos y comandos aún no creados |
+| Código de aplicación | Iniciado: dominio difuso Mamdani/TSK y pruebas; esqueletos de API, trabajador y frontend; sin persistencia ni interfaz funcional |
+| Entorno y comandos de ejecución | Implementado y verificado con Docker 29.7.2 + Compose v5.5.0 y con Podman 5.7.0 sin root + podman-compose 1.5.0; versiones fijadas dentro de las imágenes |
+| Pruebas y compuertas | Suite de dominio y esqueleto de API en contenedor; pytest, Ruff, mypy y build del frontend activos |
 | Validación numérica del legado | No ejecutada; auditoría estática completada |
 | Licencia | Pendiente de definir |
 
@@ -41,6 +42,33 @@ El objetivo no es portar el código ni la interfaz de Qt. Se está rediseñando 
 2. Lee [docs/agent-handoff.md](docs/agent-handoff.md): estado exacto, próximas tareas y recursos.
 3. Sigue el orden de lectura y las reglas de cierre que indica `AGENTS.md`.
 
+## Ejecución y pruebas
+
+El host solo necesita Git y un motor Docker o Podman con Compose. Python, `uv`, Node, `pnpm`, pytest y las herramientas de calidad viven dentro de las imágenes. Siguiendo la preferencia de la ADR 0007, `scripts/compose.sh` prefiere Podman sin root con `podman-compose` si está disponible; si no, usa Docker. Se puede forzar un motor con `CONTAINER_ENGINE=docker` o `CONTAINER_ENGINE=podman`. Con Podman sin root el script añade `compose.podman.yaml` (mapeo de UID con `userns_mode: keep-id`) automáticamente.
+
+```sh
+# Construir las imágenes
+./scripts/compose.sh build
+
+# Ejecutar la suite de pruebas del backend en el contenedor
+./scripts/test.sh -q
+
+# Ejecutar lint, formato, tipos, pruebas y compilación del frontend
+./scripts/quality.sh
+
+# Levantar API, trabajador y frontend
+./scripts/compose.sh up -d --build
+curl http://127.0.0.1:8000/health
+curl http://127.0.0.1:5173/
+
+# Detener sin borrar los volúmenes persistentes
+./scripts/compose.sh down
+```
+
+`./scripts/compose.sh down --volumes` elimina los volúmenes persistentes; no debe usarse si se quieren conservar datos. La API escucha por defecto en `127.0.0.1:8000` y el frontend en `127.0.0.1:5173`. El volumen `labvirtual-data` guarda `/data` para la futura base SQLite y los artefactos. El trabajador todavía está en modo de espera: la cola persistente pertenece a la Fase 2.
+
+Si el UID/GID de tu usuario no es `1000`, copia `.env.example` a `.env` y ajusta `LABVIRTUAL_UID` y `LABVIRTUAL_GID` antes de levantar los contenedores.
+
 ## Documentación
 
 | Documento | Para qué sirve |
@@ -56,12 +84,11 @@ El objetivo no es portar el código ni la interfaz de Qt. Se está rediseñando 
 | [ADR](docs/adr/README.md) | Decisiones aprobadas y plantilla para nuevas decisiones |
 | [Handoff](docs/agent-handoff.md) | Punto de partida de la próxima sesión |
 | [Planes: índice](docs/plans/README.md) | Convenciones de lectura y enlaces |
+| [M1 · Entorno y contrato de motores](docs/m1-implementacion.md) | Alcance, contrato de dominio, decisiones y evidencia de verificación de la primera etapa implementada |
 
 ## Siguiente paso
 
-Iniciar la Fase 1 con el entorno contenedor reproducible (Docker o Podman + Compose), el contrato de los motores Mamdani/TSK y los casos iniciales de validación. El orden y las tareas concretas están en el [handoff](docs/agent-handoff.md).
-
-No hay `compose.yaml`, Dockerfiles ni comandos de instalación, pruebas o arranque todavía; deberán incorporarse al README y al handoff cuando se cree el entorno. No se instalará Python o Node en el host para desarrollar el proyecto.
+Cerrar lo que queda de la Fase 1 antes de abrir la Fase 2: corpus mínimo comparativo con datos del legado tras revisar licencias, y contrato de simulación/plantas. La Fase 2 (persistencia SQLite, API de negocio, trabajador con cola e interfaz funcional) no debe iniciarse sin instrucción explícita. El orden y las tareas concretas están en el [handoff](docs/agent-handoff.md).
 
 ## Licencia
 

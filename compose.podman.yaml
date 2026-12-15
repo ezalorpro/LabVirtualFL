@@ -1,0 +1,10 @@
+# Ajuste específico para Podman sin root: conserva el UID del host en los
+# bind mounts. Docker Compose no usa este archivo; scripts/compose.sh lo añade
+# solo cuando el motor seleccionado es Podman y existe podman-compose.
+services:
+  api:
+    userns_mode: keep-id
+  worker:
+    userns_mode: keep-id
+  frontend:
+    userns_mode: keep-id

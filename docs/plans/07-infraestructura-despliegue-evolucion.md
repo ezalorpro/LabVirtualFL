@@ -1,6 +1,6 @@
 # 07 · Infraestructura, calidad, despliegue y evolución
 
-- **Estado:** aprobado en Fase 0 (M0); entorno contenedor aprobado en [ADR 0007](../adr/0007-entorno-contenedor-desde-el-inicio.md)
+- **Estado:** aprobado en Fase 0 (M0); entorno contenedor aprobado en [ADR 0007](../adr/0007-entorno-contenedor-desde-el-inicio.md) e implementado en M1 (ver [docs/m1-implementacion.md](../m1-implementacion.md))
 - **Fecha:** 2026-12-15
 - **Actualización:** 2026-12-15
 - **Documentos relacionados:** [03-arquitectura](./03-arquitectura-backend.md), [06-pruebas](./06-pruebas-verificacion-matematica.md)

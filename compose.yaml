@@ -1,0 +1,85 @@
+services:
+  api:
+    build:
+      context: ./backend
+      target: base
+    image: labvirtual-backend:dev
+    user: "${LABVIRTUAL_UID:-1000}:${LABVIRTUAL_GID:-1000}"
+    working_dir: /app
+    environment:
+      LABVIRTUAL_ENV: development
+      LABVIRTUAL_DATA_DIR: /data
+      LABVIRTUAL_LOG_LEVEL: ${LABVIRTUAL_LOG_LEVEL:-INFO}
+      LABVIRTUAL_API_HOST: 0.0.0.0
+      LABVIRTUAL_API_PORT: ${LABVIRTUAL_API_PORT:-8000}
+      LABVIRTUAL_FRONTEND_ORIGIN: ${LABVIRTUAL_FRONTEND_ORIGIN:-http://localhost:5173}
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONPATH: /app/src
+    volumes:
+      - ./backend:/app
+      - labvirtual-data:/data
+    ports:
+      - "127.0.0.1:${LABVIRTUAL_API_PORT:-8000}:8000"
+    command: ["python", "-m", "labvirtual.api"]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+  worker:
+    build:
+      context: ./backend
+      target: base
+    image: labvirtual-backend:dev
+    user: "${LABVIRTUAL_UID:-1000}:${LABVIRTUAL_GID:-1000}"
+    working_dir: /app
+    environment:
+      LABVIRTUAL_ENV: development
+      LABVIRTUAL_DATA_DIR: /data
+      LABVIRTUAL_LOG_LEVEL: ${LABVIRTUAL_LOG_LEVEL:-INFO}
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONPATH: /app/src
+    volumes:
+      - ./backend:/app
+      - labvirtual-data:/data
+    command: ["python", "-m", "labvirtual.trabajador"]
+
+  frontend:
+    build:
+      context: ./frontend
+      target: dev
+    image: labvirtual-frontend:dev
+    user: "${LABVIRTUAL_UID:-1000}:${LABVIRTUAL_GID:-1000}"
+    working_dir: /app
+    environment:
+      CI: "true"
+    volumes:
+      - ./frontend:/app
+      - labvirtual-frontend-node-modules:/app/node_modules
+    ports:
+      - "127.0.0.1:${LABVIRTUAL_FRONTEND_PORT:-5173}:5173"
+    command: ["pnpm", "dev", "--host", "0.0.0.0", "--port", "5173"]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:5173/').then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  labvirtual-data:
+  labvirtual-frontend-node-modules:

@@ -6,7 +6,7 @@ Este archivo es la guía operativa para agentes que trabajen en este repositorio
 
 El objetivo es una aplicación web completa de laboratorio de control con inferencia **Mamdani y Takagi-Sugeno-Kang (TSK)**, plantas clásicas, persistencia y todas las capacidades del legado ampliadas. Las fases son incrementos de entrega; el alcance final no es un producto mínimo.
 
-M0 está aprobada. Todas las decisiones bloqueantes están registradas en ADR. La Fase 1 todavía no tiene código en el repositorio.
+M0 está aprobada y todas las decisiones bloqueantes están registradas en ADR. La Fase 1 está iniciada: el hito M1 (entorno contenedor y contrato/núcleo de los motores Mamdani y TSK) está implementado y verificado. API, trabajador y frontend son esqueletos del entorno; la persistencia, la API de negocio, la UI funcional y la simulación de la Fase 2 no se han iniciado. El detalle está en [docs/m1-implementacion.md](docs/m1-implementacion.md) y en el [handoff](docs/agent-handoff.md).
 
 ## Al empezar una sesión
 
@@ -55,11 +55,19 @@ Una tarea está terminada cuando el comportamiento pedido existe, las pruebas re
 
 ## Entorno y comandos
 
-El repositorio aún no tiene código, contenedores, gestión de dependencias ni comandos de ejecución. Al iniciar la Fase 1 habrá que fijar la versión exacta de Python (>= 3.12) y de Node, crear la definición de Compose, instalar `uv`/`pnpm` dentro de las imágenes y fijar las compuertas de calidad. El host solo necesita Git, un motor Docker o Podman y soporte de Compose; el README y el handoff deben reflejar los comandos reales y el motor usado.
+El host solo necesita Git y un motor Docker o Podman con soporte de Compose. El entorno está definido en `compose.yaml`, `backend/Dockerfile` y `frontend/Dockerfile`; las versiones fijadas viven en las imágenes (`python:3.12.16-slim-bookworm`, `node:22.24.0-alpine3.25`, `uv==0.13.15`, `pnpm@12.29.0`) y en los archivos de bloqueo `backend/uv.lock` y `frontend/pnpm-lock.yaml`.
 
-Cuando el entorno exista, comprueba qué motor está disponible, usa el que corresponda y registra en el handoff el motor y la versión con los que verificaste. No cambies de motor sin motivo y no agregues features exclusivas de uno.
+Comandos reales:
 
-No inventes comandos de instalación, test o arranque en documentación antes de que existan.
+```sh
+./scripts/compose.sh build          # construye las imágenes
+./scripts/test.sh -q                # pytest dentro del contenedor
+./scripts/quality.sh                # Ruff, mypy, pytest y build del frontend dentro de contenedores
+./scripts/compose.sh up -d --build  # levanta API, trabajador y frontend
+./scripts/compose.sh down           # detiene conservando los volúmenes
+```
+
+`scripts/compose.sh` prefiere Podman sin root con `podman-compose` si está disponible (ADR 0007) y, si no, usa Docker; se puede forzar con `CONTAINER_ENGINE=docker` o `CONTAINER_ENGINE=podman`. En la sesión del 2026-12-15 se verificó con Docker 29.7.2 + Docker Compose v5.5.0 y con Podman 5.7.0 sin root + podman-compose 1.5.0; con Podman el script añade `compose.podman.yaml` (`userns_mode: keep-id`) y usa `--in-pod false`. No cambies de motor sin motivo y no agregues funciones exclusivas de uno. No instales Python, Node, `uv` ni `pnpm` en el host ni inventes comandos que no existan.
 
 ## Delegación
 

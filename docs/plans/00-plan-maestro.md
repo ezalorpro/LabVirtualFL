@@ -1,6 +1,6 @@
 # 00 · Plan maestro
 
-- **Estado:** aprobado en Fase 0 (M0 cerrado); Fase 1 pendiente de inicio
+- **Estado:** aprobado en Fase 0 (M0 cerrado); Fase 1 iniciada — M1 implementado (ver [docs/m1-implementacion.md](../m1-implementacion.md))
 - **Fecha de redacción:** 2026-12-15
 - **Fecha de aprobación:** 2026-12-15
 - **Actualización:** 2026-12-15, entorno contenedor aprobado en [ADR 0007](../adr/0007-entorno-contenedor-desde-el-inicio.md)

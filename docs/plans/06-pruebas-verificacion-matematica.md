@@ -1,6 +1,6 @@
 # 06 · Pruebas y verificación matemática
 
-- **Estado:** aprobado en Fase 0 (M0); los casos y tolerancias se cierran en M1
+- **Estado:** aprobado en Fase 0 (M0); casos analíticos y tolerancias iniciales aplicados en M1 (ver [docs/m1-implementacion.md](../m1-implementacion.md)); el corpus comparativo del legado sigue pendiente
 - **Fecha:** 2026-12-15
 - **Documentos relacionados:** [01-auditoría](./01-auditoria-legado.md), [02-dominio](./02-dominio-motor-difuso.md), [03-arquitectura](./03-arquitectura-backend.md)
 

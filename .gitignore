@@ -29,6 +29,7 @@ ENV/
 
 # Herramientas Python
 .pytest_cache/
+.hypothesis/
 .mypy_cache/
 .pyright/
 .ruff_cache/
