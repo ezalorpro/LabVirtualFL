@@ -1,0 +1,237 @@
+export class ApiError extends Error {
+  status: number;
+  code: string;
+
+  constructor(message: string, status: number, code: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
+export type Project = {
+  id: string;
+  name: string;
+  description: string | null;
+  created_at: string;
+  updated_at: string;
+  archived_at: string | null;
+};
+
+export type Plant = {
+  id: string;
+  project_id: string;
+  name: string;
+  description: string | null;
+  representation: string;
+  time_domain: "continuous" | "discrete";
+  numerator: number[];
+  denominator: number[];
+  sample_time: number | null;
+  delay_samples: number;
+};
+
+export type Term = {
+  label: string;
+  kind: string;
+  parameters: number[];
+};
+
+export type VariableDefinition = {
+  name: string;
+  universe_min: number;
+  universe_max: number;
+  unit: string | null;
+  terms: Term[];
+  defuzz_method?: string | null;
+};
+
+export type FuzzyRule = {
+  label: string | null;
+  connector: string;
+  enabled: boolean;
+  antecedents: { variable: string; term: string; negated: boolean }[];
+  consequents: Record<string, unknown>[];
+};
+
+export type FuzzySystem = {
+  id: string;
+  project_id: string;
+  name: string;
+  description: string | null;
+  inference_type: "mamdani" | "tsk";
+  definition_version: string;
+  config: Record<string, unknown>;
+  inputs: VariableDefinition[];
+  outputs: VariableDefinition[];
+  rules: FuzzyRule[];
+  created_at: string;
+  updated_at: string;
+};
+
+export type FuzzySystemSummary = {
+  id: string;
+  project_id: string;
+  name: string;
+  description: string | null;
+  inference_type: "mamdani" | "tsk";
+  definition_version: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type Controller = {
+  id: string;
+  project_id: string;
+  name: string;
+  description: string | null;
+  kind: "pid" | "fuzzy";
+  definition: Record<string, unknown>;
+  fuzzy_system_id: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type Simulation = {
+  id: string;
+  project_id: string;
+  plant_id: string | null;
+  controller_id: string | null;
+  name: string | null;
+  status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+  progress: number;
+  engine_version: string;
+  solver: Record<string, unknown>;
+  scenario: Record<string, unknown>;
+  cancel_requested: boolean;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  error_code: string | null;
+  error_message: string | null;
+  resolved_snapshot?: Record<string, unknown>;
+};
+
+export type Artifact = {
+  id: string;
+  result_id: string;
+  kind: string;
+  format: string;
+  relative_path: string;
+  sha256: string;
+  size_bytes: number;
+  created_at: string;
+};
+
+export type SimulationResultPayload = {
+  simulation_id: string;
+  simulation_version: string;
+  time_domain: string;
+  horizon: number;
+  step: number;
+  engine_versions: [string, string][];
+  metrics: Record<string, number>;
+  diagnostics: string[];
+  time: number[];
+  reference: number[];
+  output: number[];
+  control: number[];
+  applied_control: number[];
+  state: number[][];
+};
+
+export type SimulationResultResponse = {
+  simulation: Simulation;
+  summary: { id: string; summary: Record<string, unknown>; sample_count: number };
+  result: SimulationResultPayload;
+  artifacts: Artifact[];
+};
+
+export type EvaluationResponse = {
+  inference_type: string;
+  engine_version: string;
+  config: Record<string, unknown>;
+  outputs: Record<string, number>;
+  input_values: Record<string, number>;
+  clipped_inputs: [string, number, number][];
+  output_resolution: number | null;
+  trace: Record<string, unknown> | null;
+};
+
+async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const response = await fetch(path, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...(options.headers ?? {}),
+    },
+  });
+  if (!response.ok) {
+    let detail = `Error HTTP ${response.status}`;
+    let code = "http_error";
+    try {
+      const payload = (await response.json()) as { detail?: unknown; code?: string };
+      if (typeof payload.detail === "string") {
+        detail = payload.detail;
+      } else if (payload.detail !== undefined) {
+        detail = JSON.stringify(payload.detail);
+      }
+      code = payload.code ?? code;
+    } catch {
+      // Respuesta no JSON: se conserva el mensaje HTTP.
+    }
+    throw new ApiError(detail, response.status, code);
+  }
+  if (response.status === 204) {
+    return undefined as T;
+  }
+  return (await response.json()) as T;
+}
+
+export const api = {
+  listProjects: () => request<Project[]>("/api/v1/projects"),
+  createProject: (body: Record<string, unknown>) =>
+    request<Project>("/api/v1/projects", { method: "POST", body: JSON.stringify(body) }),
+  listPlants: (projectId: string) =>
+    request<Plant[]>(`/api/v1/projects/${projectId}/plants`),
+  createPlant: (projectId: string, body: Record<string, unknown>) =>
+    request<Plant>(`/api/v1/projects/${projectId}/plants`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  listFuzzySystems: (projectId: string) =>
+    request<FuzzySystemSummary[]>(`/api/v1/projects/${projectId}/fuzzy-systems`),
+  getFuzzySystem: (fuzzySystemId: string) =>
+    request<FuzzySystem>(`/api/v1/fuzzy-systems/${fuzzySystemId}`),
+  createFuzzySystem: (projectId: string, body: Record<string, unknown>) =>
+    request<FuzzySystem>(`/api/v1/projects/${projectId}/fuzzy-systems`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  evaluateFuzzySystem: (fuzzySystemId: string, inputs: Record<string, number>) =>
+    request<EvaluationResponse>(`/api/v1/fuzzy-systems/${fuzzySystemId}/evaluate`, {
+      method: "POST",
+      body: JSON.stringify({ inputs, include_trace: true }),
+    }),
+  listControllers: (projectId: string) =>
+    request<Controller[]>(`/api/v1/projects/${projectId}/controllers`),
+  createController: (projectId: string, body: Record<string, unknown>) =>
+    request<Controller>(`/api/v1/projects/${projectId}/controllers`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  listSimulations: (projectId: string) =>
+    request<Simulation[]>(`/api/v1/projects/${projectId}/simulations`),
+  createSimulation: (projectId: string, body: Record<string, unknown>) =>
+    request<Simulation>(`/api/v1/projects/${projectId}/simulations`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  getSimulation: (simulationId: string) =>
+    request<Simulation>(`/api/v1/simulations/${simulationId}`),
+  cancelSimulation: (simulationId: string) =>
+    request<Simulation>(`/api/v1/simulations/${simulationId}/cancel`, { method: "POST" }),
+  getSimulationResult: (simulationId: string) =>
+    request<SimulationResultResponse>(`/api/v1/simulations/${simulationId}/result`),
+};

@@ -1,0 +1,126 @@
+"""Esquemas Pydantic de petición de la API REST."""
+
+from __future__ import annotations
+
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class RequestModel(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class ProjectCreate(RequestModel):
+    name: str = Field(min_length=1, max_length=200)
+    description: str | None = None
+
+
+class ProjectUpdate(RequestModel):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = None
+
+
+class PlantCreate(RequestModel):
+    name: str = Field(min_length=1, max_length=200)
+    description: str | None = None
+    representation: Literal["transfer_function"] = "transfer_function"
+    time_domain: Literal["continuous", "discrete"]
+    numerator: list[float]
+    denominator: list[float]
+    sample_time: float | None = None
+    delay_samples: int = Field(default=0, ge=0)
+
+
+class PlantUpdate(RequestModel):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = None
+    time_domain: Literal["continuous", "discrete"] | None = None
+    numerator: list[float] | None = None
+    denominator: list[float] | None = None
+    sample_time: float | None = None
+    delay_samples: int | None = Field(default=None, ge=0)
+
+
+class TermIn(RequestModel):
+    label: str = Field(min_length=1)
+    kind: str
+    parameters: list[float]
+
+
+class VariableIn(RequestModel):
+    name: str = Field(min_length=1)
+    universe_min: float
+    universe_max: float
+    unit: str | None = None
+    terms: list[TermIn] = Field(default_factory=list)
+    defuzz_method: str | None = None
+
+
+class AntecedentIn(RequestModel):
+    variable: str
+    term: str
+    negated: bool = False
+
+
+class ConsequentIn(RequestModel):
+    variable: str
+    term: str | None = None
+    kind: str | None = None
+    constant: float = 0.0
+    coefficients: dict[str, float] = Field(default_factory=dict)
+    weight: float = 1.0
+
+
+class RuleIn(RequestModel):
+    label: str | None = None
+    connector: str = "and"
+    enabled: bool = True
+    antecedents: list[AntecedentIn]
+    consequents: list[ConsequentIn]
+
+
+class FuzzySystemCreate(RequestModel):
+    name: str = Field(min_length=1, max_length=200)
+    description: str | None = None
+    inference_type: Literal["mamdani", "tsk"]
+    config: dict[str, Any] = Field(default_factory=dict)
+    inputs: list[VariableIn]
+    outputs: list[VariableIn]
+    rules: list[RuleIn] = Field(default_factory=list)
+
+
+class FuzzyEvaluateRequest(RequestModel):
+    inputs: dict[str, float]
+    include_trace: bool = False
+
+
+class ControllerCreate(RequestModel):
+    name: str = Field(min_length=1, max_length=200)
+    description: str | None = None
+    kind: Literal["pid", "fuzzy"]
+    definition: dict[str, Any]
+
+
+class ReferenceIn(RequestModel):
+    initial_value: float = 0.0
+    final_value: float = 1.0
+    step_time: float = 0.0
+
+
+class SolverOptionsIn(RequestModel):
+    method: str = "RK45"
+    rtol: float = 1e-6
+    atol: float = 1e-9
+    max_step: float | None = None
+
+
+class SimulationCreate(RequestModel):
+    plant_id: str
+    controller_id: str
+    name: str | None = Field(default=None, max_length=200)
+    horizon: float
+    step: float
+    reference: ReferenceIn = Field(default_factory=ReferenceIn)
+    initial_state: list[float] = Field(default_factory=list)
+    solver_options: SolverOptionsIn = Field(default_factory=SolverOptionsIn)

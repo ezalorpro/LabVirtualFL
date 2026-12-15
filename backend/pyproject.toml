@@ -5,10 +5,13 @@ description = "Laboratorio Virtual de Control con Lógica Difusa"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "alembic>=1.13",
     "control>=0.10",
     "fastapi>=0.115",
     "numpy>=2.0",
+    "pydantic>=2.7",
     "scipy>=1.14",
+    "sqlalchemy>=2.0",
     "uvicorn>=0.30",
 ]
 

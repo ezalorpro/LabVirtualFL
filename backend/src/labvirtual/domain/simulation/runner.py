@@ -405,4 +405,27 @@ def simulate(
     return _simulate_discrete(scenario, initial_state, intervals)
 
 
-__all__ = ["simulate", "validate_solver_options"]
+def validate_scenario(
+    scenario: SimulationScenario,
+    *,
+    has_continuous_solver: bool = True,
+) -> None:
+    """Valida un escenario sin ejecutarlo, incluidas sus restricciones de dominio."""
+
+    _validate_scenario(scenario)
+    plant = scenario.plant
+    if plant.time_domain is TimeDomain.CONTINUOUS:
+        if plant.delay_samples != 0:
+            raise SimulationValidationError(
+                "El retardo continuo no está soportado en esta etapa; use una planta discreta.",
+                code="retardo_continuo_no_soportado",
+                context={"delay_samples": plant.delay_samples},
+            )
+        if not has_continuous_solver:
+            raise SimulationValidationError(
+                "Una planta continua requiere un solucionador disponible.",
+                code="solucionador_requerido",
+            )
+
+
+__all__ = ["simulate", "validate_scenario", "validate_solver_options"]

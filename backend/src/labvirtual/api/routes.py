@@ -1,0 +1,352 @@
+"""Rutas REST versionadas de la API."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from fastapi import APIRouter, Request, Response
+
+from labvirtual.api.schemas import (
+    ControllerCreate,
+    FuzzyEvaluateRequest,
+    FuzzySystemCreate,
+    PlantCreate,
+    PlantUpdate,
+    ProjectCreate,
+    ProjectUpdate,
+    SimulationCreate,
+)
+from labvirtual.api.serializers import (
+    artifact_dict,
+    controller_dict,
+    evaluation_dict,
+    fuzzy_system_dict,
+    fuzzy_system_summary,
+    plant_dict,
+    project_dict,
+    result_summary_dict,
+    simulation_dict,
+)
+from labvirtual.application import services
+from labvirtual.application.errors import NotFoundError
+from labvirtual.application.ports import Repository
+from labvirtual.application.simulations import PlantRealizer
+from labvirtual.domain.fuzzy import build_engine
+
+router = APIRouter(prefix="/api/v1")
+
+
+def _repository(request: Request) -> Repository:
+    repository: Repository = request.app.state.repository
+    return repository
+
+
+def _plant_realizer(request: Request) -> PlantRealizer:
+    realizer: PlantRealizer = request.app.state.plant_realizer
+    return realizer
+
+
+@router.get("/health")
+def health() -> dict[str, str]:
+    from labvirtual import __version__
+    from labvirtual.domain.fuzzy.version import (
+        MAMDANI_SEMANTICS_VERSION,
+        TSK_SEMANTICS_VERSION,
+    )
+
+    return {
+        "status": "ok",
+        "version": __version__,
+        "mamdani_semantics_version": MAMDANI_SEMANTICS_VERSION,
+        "tsk_semantics_version": TSK_SEMANTICS_VERSION,
+    }
+
+
+# Proyectos ---------------------------------------------------------------------
+@router.get("/projects")
+def list_projects(request: Request) -> list[dict[str, Any]]:
+    return [project_dict(project) for project in services.list_projects(_repository(request))]
+
+
+@router.post("/projects", status_code=201)
+def create_project(payload: ProjectCreate, request: Request) -> dict[str, Any]:
+    project = services.create_project(
+        _repository(request),
+        name=payload.name,
+        description=payload.description,
+    )
+    return project_dict(project)
+
+
+@router.get("/projects/{project_id}")
+def get_project(project_id: str, request: Request) -> dict[str, Any]:
+    return project_dict(services.get_project(_repository(request), project_id))
+
+
+@router.patch("/projects/{project_id}")
+def update_project(
+    project_id: str,
+    payload: ProjectUpdate,
+    request: Request,
+) -> dict[str, Any]:
+    project = services.update_project(
+        _repository(request),
+        project_id,
+        payload.model_dump(exclude_unset=True),
+    )
+    return project_dict(project)
+
+
+@router.delete("/projects/{project_id}", status_code=204)
+def archive_project(project_id: str, request: Request) -> Response:
+    services.archive_project(_repository(request), project_id)
+    return Response(status_code=204)
+
+
+# Plantas -----------------------------------------------------------------------
+@router.get("/projects/{project_id}/plants")
+def list_plants(project_id: str, request: Request) -> list[dict[str, Any]]:
+    return [plant_dict(plant) for plant in services.list_plants(_repository(request), project_id)]
+
+
+@router.post("/projects/{project_id}/plants", status_code=201)
+def create_plant(
+    project_id: str,
+    payload: PlantCreate,
+    request: Request,
+) -> dict[str, Any]:
+    plant = services.create_plant(
+        _repository(request),
+        project_id=project_id,
+        name=payload.name,
+        description=payload.description,
+        representation=payload.representation,
+        time_domain=payload.time_domain,
+        numerator=payload.numerator,
+        denominator=payload.denominator,
+        sample_time=payload.sample_time,
+        delay_samples=payload.delay_samples,
+    )
+    return plant_dict(plant)
+
+
+@router.get("/plants/{plant_id}")
+def get_plant(plant_id: str, request: Request) -> dict[str, Any]:
+    return plant_dict(services.get_plant(_repository(request), plant_id))
+
+
+@router.patch("/plants/{plant_id}")
+def update_plant(
+    plant_id: str,
+    payload: PlantUpdate,
+    request: Request,
+) -> dict[str, Any]:
+    plant = services.update_plant(
+        _repository(request),
+        plant_id,
+        payload.model_dump(exclude_unset=True),
+    )
+    return plant_dict(plant)
+
+
+@router.delete("/plants/{plant_id}", status_code=204)
+def archive_plant(plant_id: str, request: Request) -> Response:
+    services.archive_plant(_repository(request), plant_id)
+    return Response(status_code=204)
+
+
+# Sistemas difusos --------------------------------------------------------------
+@router.get("/projects/{project_id}/fuzzy-systems")
+def list_fuzzy_systems(project_id: str, request: Request) -> list[dict[str, Any]]:
+    return [
+        fuzzy_system_summary(system)
+        for system in services.list_fuzzy_systems(_repository(request), project_id)
+    ]
+
+
+@router.post("/projects/{project_id}/fuzzy-systems", status_code=201)
+def create_fuzzy_system(
+    project_id: str,
+    payload: FuzzySystemCreate,
+    request: Request,
+) -> dict[str, Any]:
+    definition = payload.model_dump(exclude={"name", "description"})
+    system = services.create_fuzzy_system(
+        _repository(request),
+        project_id=project_id,
+        name=payload.name,
+        description=payload.description,
+        definition=definition,
+    )
+    return fuzzy_system_dict(system)
+
+
+@router.get("/fuzzy-systems/{fuzzy_system_id}")
+def get_fuzzy_system(fuzzy_system_id: str, request: Request) -> dict[str, Any]:
+    return fuzzy_system_dict(services.get_fuzzy_system(_repository(request), fuzzy_system_id))
+
+
+@router.delete("/fuzzy-systems/{fuzzy_system_id}", status_code=204)
+def archive_fuzzy_system(fuzzy_system_id: str, request: Request) -> Response:
+    services.archive_fuzzy_system(_repository(request), fuzzy_system_id)
+    return Response(status_code=204)
+
+
+@router.post("/fuzzy-systems/{fuzzy_system_id}/evaluate")
+def evaluate_fuzzy_system(
+    fuzzy_system_id: str,
+    payload: FuzzyEvaluateRequest,
+    request: Request,
+) -> dict[str, Any]:
+    record = services.get_fuzzy_system(_repository(request), fuzzy_system_id)
+    system = record.system
+    assert system is not None
+    engine = build_engine(system)
+    result = engine.evaluate(payload.inputs, include_trace=payload.include_trace)
+    response = evaluation_dict(result)
+    response["system"] = {"id": record.id, "name": record.name}
+    return response
+
+
+# Controladores -----------------------------------------------------------------
+@router.get("/projects/{project_id}/controllers")
+def list_controllers(project_id: str, request: Request) -> list[dict[str, Any]]:
+    return [
+        controller_dict(controller)
+        for controller in services.list_controllers(_repository(request), project_id)
+    ]
+
+
+@router.post("/projects/{project_id}/controllers", status_code=201)
+def create_controller(
+    project_id: str,
+    payload: ControllerCreate,
+    request: Request,
+) -> dict[str, Any]:
+    controller = services.create_controller(
+        _repository(request),
+        project_id=project_id,
+        name=payload.name,
+        description=payload.description,
+        kind=payload.kind,
+        definition=payload.definition,
+    )
+    return controller_dict(controller)
+
+
+@router.get("/controllers/{controller_id}")
+def get_controller(controller_id: str, request: Request) -> dict[str, Any]:
+    return controller_dict(services.get_controller(_repository(request), controller_id))
+
+
+@router.delete("/controllers/{controller_id}", status_code=204)
+def archive_controller(controller_id: str, request: Request) -> Response:
+    services.archive_controller(_repository(request), controller_id)
+    return Response(status_code=204)
+
+
+# Simulaciones ------------------------------------------------------------------
+@router.get("/projects/{project_id}/simulations")
+def list_simulations(project_id: str, request: Request) -> list[dict[str, Any]]:
+    return [
+        simulation_dict(simulation)
+        for simulation in services.list_simulations(_repository(request), project_id)
+    ]
+
+
+@router.post("/projects/{project_id}/simulations", status_code=202)
+def create_simulation(
+    project_id: str,
+    payload: SimulationCreate,
+    request: Request,
+) -> dict[str, Any]:
+    simulation = services.create_simulation(
+        _repository(request),
+        project_id=project_id,
+        plant_id=payload.plant_id,
+        controller_id=payload.controller_id,
+        name=payload.name,
+        horizon=payload.horizon,
+        step=payload.step,
+        reference=payload.reference.model_dump(),
+        initial_state=payload.initial_state,
+        solver_options=payload.solver_options.model_dump(),
+        plant_realizer=_plant_realizer(request),
+    )
+    return simulation_dict(simulation)
+
+
+@router.get("/simulations/{simulation_id}")
+def get_simulation(
+    simulation_id: str,
+    request: Request,
+    include_snapshot: bool = True,
+) -> dict[str, Any]:
+    return simulation_dict(
+        services.get_simulation(_repository(request), simulation_id),
+        include_snapshot=include_snapshot,
+    )
+
+
+@router.post("/simulations/{simulation_id}/cancel")
+def cancel_simulation(simulation_id: str, request: Request) -> dict[str, Any]:
+    return simulation_dict(services.cancel_simulation(_repository(request), simulation_id))
+
+
+@router.get("/simulations/{simulation_id}/result")
+def get_simulation_result(
+    simulation_id: str,
+    request: Request,
+) -> dict[str, Any]:
+    repository = _repository(request)
+    simulation = services.get_simulation(repository, simulation_id)
+    result_record, artifacts = services.get_simulation_result(repository, simulation_id)
+    artifact_store = request.app.state.artifact_store
+    payload: dict[str, Any] | None = None
+    for artifact in artifacts:
+        if artifact.kind == "result" and artifact.format == "json":
+            content = artifact_store.read_bytes(
+                artifact.relative_path,
+                expected_sha256=artifact.sha256,
+                expected_size=artifact.size_bytes,
+            )
+            payload = json.loads(content)
+            break
+    if payload is None:
+        raise NotFoundError(
+            "La simulación no tiene artefacto de resultado JSON.",
+            code="resultado_no_disponible",
+        )
+    return {
+        "simulation": simulation_dict(simulation),
+        "summary": result_summary_dict(result_record),
+        "result": payload,
+        "artifacts": [artifact_dict(item) for item in artifacts],
+    }
+
+
+@router.get("/simulations/{simulation_id}/artifacts/{artifact_id}")
+def download_artifact(
+    simulation_id: str,
+    artifact_id: str,
+    request: Request,
+) -> Response:
+    repository = _repository(request)
+    artifact = services.get_simulation_artifact(
+        repository,
+        simulation_id,
+        artifact_id,
+    )
+    content = request.app.state.artifact_store.read_bytes(
+        artifact.relative_path,
+        expected_sha256=artifact.sha256,
+        expected_size=artifact.size_bytes,
+    )
+    media_type = "text/csv" if artifact.format == "csv" else "application/json"
+    filename = f"{simulation_id}-{artifact.kind}.{artifact.format}"
+    return Response(
+        content=content,
+        media_type=media_type,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )

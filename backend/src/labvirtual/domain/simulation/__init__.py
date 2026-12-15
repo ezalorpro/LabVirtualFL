@@ -14,7 +14,7 @@ from .models import (
     SolverOptions,
     StepReference,
 )
-from .runner import simulate, validate_solver_options
+from .runner import simulate, validate_scenario, validate_solver_options
 from .version import SIMULATION_SEMANTICS_VERSION
 
 __all__ = [
@@ -30,5 +30,6 @@ __all__ = [
     "SolverOptions",
     "StepReference",
     "simulate",
+    "validate_scenario",
     "validate_solver_options",
 ]

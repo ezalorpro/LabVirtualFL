@@ -1,6 +1,6 @@
 # 00 · Plan maestro
 
-- **Estado:** aprobado en Fase 0 (M0 cerrado); Fase 1 iniciada — M1 y contrato/núcleo de simulación implementados (ver [docs/m1-implementacion.md](../m1-implementacion.md) y [docs/fase1-simulacion.md](../fase1-simulacion.md))
+- **Estado:** aprobado en Fase 0 (M0 cerrado); Fase 1 cerrada con brecha declarada del corpus del legado y Fase 2 (primera entrega operativa) implementada (ver [docs/m1-implementacion.md](../m1-implementacion.md), [docs/fase1-simulacion.md](../fase1-simulacion.md) y [docs/fase2-primera-entrega.md](../fase2-primera-entrega.md))
 - **Fecha de redacción:** 2026-12-15
 - **Fecha de aprobación:** 2026-12-15
 - **Actualización:** 2026-12-15, entorno contenedor aprobado en [ADR 0007](../adr/0007-entorno-contenedor-desde-el-inicio.md)

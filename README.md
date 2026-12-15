@@ -4,7 +4,7 @@ Aplicación web en construcción para reemplazar el antiguo *Laboratorio Virtual
 
 El objetivo no es portar el código ni la interfaz de Qt. Se está rediseñando el producto desde el dominio: **Mamdani y Takagi-Sugeno-Kang (TSK)**, análisis clásico, sintonización PID, simulación en lazo cerrado, historial de resultados y todas las capacidades del legado ampliadas.
 
-> **Estado: M0 cerrado — Fase 1 en marcha (entorno, motores y simulación implementados).** Las decisiones de producto y arquitectura están aprobadas en [ADR](docs/adr/README.md). El entorno contenedor con Docker o Podman + Compose, el núcleo difuso Mamdani/TSK y el contrato/núcleo de simulación están implementados y verificados; API, trabajador y frontend son esqueletos del entorno. La Fase 2 (persistencia, API de negocio e interfaz funcional) no ha comenzado. El detalle está en [M1 · Entorno y contrato de motores](docs/m1-implementacion.md) y [Fase 1 · Contrato y núcleo de simulación](docs/fase1-simulacion.md). La consola Jupyter de `Main Console` está excluida por completo del producto.
+> **Estado: M0 cerrado — Fase 1 cerrada con brecha declarada y Fase 2 (primera entrega operativa) implementada.** Las decisiones de producto y arquitectura están aprobadas en [ADR](docs/adr/README.md). El entorno contenedor, el núcleo difuso Mamdani/TSK, la simulación, la persistencia SQLite/Alembic, la API REST, el trabajador con cola y la UI inicial están implementados y verificados de punta a punta. El corpus comparativo del legado sigue pendiente de licencias (no se copiaron datos). El detalle está en [M1](docs/m1-implementacion.md), [Fase 1 · Simulación](docs/fase1-simulacion.md) y [Fase 2 · Primera entrega operativa](docs/fase2-primera-entrega.md). La consola Jupyter de `Main Console` está excluida por completo del producto.
 
 ## Punto de partida
 
@@ -21,9 +21,9 @@ El objetivo no es portar el código ni la interfaz de Qt. Se está rediseñando 
 | Producto y alcance | Aprobados en M0 (versión 1.0 completa, sin producto mínimo) |
 | Decisiones de arquitectura | Aprobadas y registradas en [ADR](docs/adr/README.md) |
 | Planes técnicos | Aprobados; preguntas restantes no bloqueantes |
-| Código de aplicación | Iniciado: dominio difuso Mamdani/TSK, controladores, plantas y simulación en lazo cerrado con pruebas; esqueletos de API, trabajador y frontend; sin persistencia ni interfaz funcional |
+| Código de aplicación | Dominio difuso/control/simulación, persistencia SQLite/Alembic, API REST `/api/v1`, trabajador con cola, artefactos exportables y UI inicial React |
 | Entorno y comandos de ejecución | Implementado y verificado con Docker 29.7.2 + Compose v5.5.0 y con Podman 5.7.0 sin root + podman-compose 1.5.0; versiones fijadas dentro de las imágenes |
-| Pruebas y compuertas | Suite de dominio, simulación y esqueleto de API en contenedor; 206 pruebas; pytest, Ruff, mypy y build del frontend activos |
+| Pruebas y compuertas | Suite de dominio, simulación, persistencia, API, cola y extremo a extremo en contenedor; 217 pruebas; pytest, Ruff, mypy y build del frontend activos |
 | Validación numérica del legado | No ejecutada; auditoría estática completada |
 | Licencia | Pendiente de definir |
 
@@ -65,7 +65,7 @@ curl http://127.0.0.1:15173/
 ./scripts/compose.sh down
 ```
 
-`./scripts/compose.sh down --volumes` elimina los volúmenes persistentes; no debe usarse si se quieren conservar datos. La API escucha por defecto en `127.0.0.1:18080` y el frontend en `127.0.0.1:15173`, puertos poco habituales para evitar choques con otras aplicaciones; se pueden cambiar en `.env`. El volumen `labvirtual-data` guarda `/data` para la futura base SQLite y los artefactos. El trabajador todavía está en modo de espera: la cola persistente pertenece a la Fase 2.
+`./scripts/compose.sh down --volumes` elimina los volúmenes persistentes; no debe usarse si se quieren conservar datos. La API escucha por defecto en `127.0.0.1:18080` y el frontend en `127.0.0.1:15173`, puertos poco habituales para evitar choques con otras aplicaciones; se pueden cambiar en `.env`. El volumen `labvirtual-data` guarda `/data`, con la base SQLite y los artefactos de resultados. La API y el trabajador aplican las migraciones Alembic al arrancar; la documentación interactiva de la API está en `http://127.0.0.1:18080/docs`. El trabajador consume la cola persistente y guarda `timeseries.csv` y `result.json` por simulación.
 
 Si el UID/GID de tu usuario no es `1000`, copia `.env.example` a `.env` y ajusta `LABVIRTUAL_UID` y `LABVIRTUAL_GID` antes de levantar los contenedores.
 
@@ -86,10 +86,11 @@ Si el UID/GID de tu usuario no es `1000`, copia `.env.example` a `.env` y ajusta
 | [Planes: índice](docs/plans/README.md) | Convenciones de lectura y enlaces |
 | [M1 · Entorno y contrato de motores](docs/m1-implementacion.md) | Alcance, contrato de dominio, decisiones y evidencia de verificación de la primera etapa implementada |
 | [Fase 1 · Contrato y núcleo de simulación](docs/fase1-simulacion.md) | Plantas lineales, controladores, escenario, solucionador y verificación de la simulación en lazo cerrado |
+| [Fase 2 · Primera entrega operativa](docs/fase2-primera-entrega.md) | Persistencia SQLite/Alembic, API REST, trabajador con cola, artefactos, UI inicial y verificación end-to-end |
 
 ## Siguiente paso
 
-Cerrar el corpus mínimo comparativo de la Fase 1 con datos del legado tras revisar licencias; el contrato y el núcleo de simulación ya están implementados y verificados. La Fase 2 (persistencia SQLite, API de negocio, trabajador con cola e interfaz funcional) no debe iniciarse sin instrucción explícita. El orden y las tareas concretas están en el [handoff](docs/agent-handoff.md).
+Continuar con las capacidades de cobertura de la Fase 2/3: edición de sistemas difusos y controladores, comparación e historial ampliado, FIS/JSON, análisis clásico y sintonización; además, revisar licencias y ejecutar la validación comparativa con el legado cuando exista autorización. El orden y las tareas concretas están en el [handoff](docs/agent-handoff.md).
 
 ## Licencia
 

@@ -72,5 +72,5 @@ Resultado de esta sesión: **206 passed**, Ruff y formato sin errores, mypy estr
 ## Pendiente de la Fase 1 y siguientes fases
 
 1. Cerrar el corpus comparativo mínimo del legado, que sigue pendiente de revisión de licencias; no se incorporaron datos del legado en esta etapa.
-2. Dejar para etapas posteriores: persistencia SQLite/Alembic, API de negocio y trabajador con cola (Fase 2), análisis clásico y sintonización completos, composiciones híbridas de control, retardos continuos, plantas no lineales y FIS/JSON.
-3. La Fase 2 no se inicia hasta recibir instrucción explícita.
+2. La Fase 1 se cierra con esa brecha declarada: la validación del núcleo se cerró con casos analíticos, propiedades, referencias independientes y convergencia; no se copiaron datos ni código del legado.
+3. La Fase 2 (primera entrega operativa) se implementó después; ver [docs/fase2-primera-entrega.md](fase2-primera-entrega.md). Quedan para fases posteriores: análisis clásico y sintonización completos, composiciones híbridas de control, retardos continuos, plantas no lineales y FIS/JSON.
