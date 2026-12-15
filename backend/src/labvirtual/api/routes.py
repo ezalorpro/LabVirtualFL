@@ -11,6 +11,7 @@ from labvirtual.api.schemas import (
     ControllerCreate,
     ControllerUpdate,
     FuzzyEvaluateRequest,
+    FuzzyImportRequest,
     FuzzySystemCreate,
     FuzzySystemUpdate,
     PlantCreate,
@@ -38,11 +39,12 @@ from labvirtual.api.serializers import (
     step_response_dict,
     tuning_dict,
 )
-from labvirtual.application import analysis_service, services
+from labvirtual.application import analysis_service, fuzzy_exchange, services
 from labvirtual.application.errors import NotFoundError
+from labvirtual.application.fuzzy_codec import system_to_dict
 from labvirtual.application.ports import Repository
 from labvirtual.application.simulations import PlantRealizer
-from labvirtual.domain.fuzzy import build_engine
+from labvirtual.domain.fuzzy import MamdaniSystem, build_engine
 
 router = APIRouter(prefix="/api/v1")
 
@@ -326,6 +328,75 @@ def update_fuzzy_system(
         payload.model_dump(exclude_unset=True),
     )
     return fuzzy_system_dict(system)
+
+
+@router.get("/fuzzy-systems/{fuzzy_system_id}/export/preview")
+def fuzzy_system_export_preview(
+    fuzzy_system_id: str,
+    request: Request,
+    format: str = Query(default="json", pattern="^(json|fis)$"),
+) -> dict[str, Any]:
+    record = services.get_fuzzy_system(_repository(request), fuzzy_system_id)
+    exported = fuzzy_exchange.export_system(record.system, format)
+    return {
+        "system_id": record.id,
+        "format": exported.format,
+        "filename": exported.filename,
+        "losses": list(exported.losses),
+    }
+
+
+@router.get("/fuzzy-systems/{fuzzy_system_id}/export")
+def fuzzy_system_export(
+    fuzzy_system_id: str,
+    request: Request,
+    format: str = Query(default="json", pattern="^(json|fis)$"),
+) -> Response:
+    record = services.get_fuzzy_system(_repository(request), fuzzy_system_id)
+    exported = fuzzy_exchange.export_system(record.system, format)
+    return Response(
+        content=exported.content,
+        media_type=exported.media_type,
+        headers={
+            "Content-Disposition": f'attachment; filename="{exported.filename}"',
+        },
+    )
+
+
+@router.post("/projects/{project_id}/fuzzy-systems/import")
+def import_fuzzy_system(
+    project_id: str,
+    payload: FuzzyImportRequest,
+    request: Request,
+) -> dict[str, Any]:
+    repository = _repository(request)
+    services.get_project(repository, project_id)
+    imported = fuzzy_exchange.import_system(
+        payload.format,
+        payload.content,
+        name=payload.name,
+    )
+    system = imported.system
+    build_engine(system)
+    result: dict[str, Any] = {
+        "preview": not payload.confirm,
+        "format": imported.format,
+        "name": system.name,
+        "inference_type": "mamdani" if isinstance(system, MamdaniSystem) else "tsk",
+        "losses": list(imported.losses),
+    }
+    if not payload.confirm:
+        result["system"] = system_to_dict(system)
+        return result
+    created = services.create_fuzzy_system(
+        repository,
+        project_id=project_id,
+        name=system.name,
+        description=payload.description,
+        definition=system_to_dict(system),
+    )
+    result["fuzzy_system"] = fuzzy_system_dict(created)
+    return result
 
 
 @router.post("/fuzzy-systems/{fuzzy_system_id}/evaluate")

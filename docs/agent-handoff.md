@@ -17,7 +17,7 @@ La Fase 1 queda cerrada con una brecha declarada: su núcleo (entorno contenedor
 
 La Fase 2 está implementada y verificada de punta a punta: una simulación se crea desde la API o la UI, se encola en SQLite, la ejecuta un proceso trabajador separado, queda persistida con su instantánea y sus artefactos, se recupera por API y se exporta como CSV/JSON. Como pendientes tempranos se añadieron la edición de sistemas difusos y controladores por API y el respaldo/restauración de base y artefactos.
 
-La Fase 3 está iniciada con un primer corte vertical de análisis clásico y sintonización PID: respuesta en frecuencia (Bode, con vistas Nyquist y Nichols), márgenes, polos/ceros, respuesta al escalón e impulso en lazo abierto, lugar de las raíces muestreado y Ziegler-Nichols por ciclo límite, con endpoints propios y panel de UI. **La Fase 3 no está cerrada**: faltan seguimiento de ramas y puntos de bifurcación del lugar de las raíces, espacio de estados en persistencia/API/UI, discretización, retardo continuo, Cohen-Coon/CSV, ajuste manual guiado, FIS/JSON, superficies, comparación de ejecuciones, catálogo de ejemplos y pruebas de UI automatizadas. El plan incorpora una Fase 4 dedicada a la mejora final de UI/UX (agrupación para usuarios, coherencia visual, accesibilidad y pruebas de uso) entre la Fase 3 y la versión 1.0; la versión 1.0 pasa a Fase 5 y la evolución a Fase 6.
+La Fase 3 está iniciada con un primer corte vertical de análisis clásico y sintonización PID: respuesta en frecuencia (Bode, con vistas Nyquist y Nichols), márgenes, polos/ceros, respuesta al escalón e impulso en lazo abierto, lugar de las raíces muestreado, Ziegler-Nichols por ciclo límite y exportación/importación FIS/JSON con vista previa y pérdidas. **La Fase 3 no está cerrada**: faltan seguimiento de ramas y puntos de bifurcación del lugar de las raíces, espacio de estados en persistencia/API/UI, discretización, retardo continuo, Cohen-Coon/CSV, ajuste manual guiado, adaptador del JSON heredado, superficies, comparación de ejecuciones, catálogo de ejemplos y pruebas de UI automatizadas. El plan incorpora una Fase 4 dedicada a la mejora final de UI/UX (agrupación para usuarios, coherencia visual, accesibilidad y pruebas de uso) entre la Fase 3 y la versión 1.0; la versión 1.0 pasa a Fase 5 y la evolución a Fase 6.
 
 ## Qué está hecho
 
@@ -25,13 +25,13 @@ La Fase 3 está iniciada con un primer corte vertical de análisis clásico y si
 - **Dominio difuso puro** (`backend/src/labvirtual/domain/fuzzy/`): 11 funciones de membresía con semántica scikit-fuzzy 0.4.1, operadores explícitos, Mamdani (malla 1001/501, implicación mínimo/producto, agregación máximo, cinco defuzzificaciones, reglas de empate) y TSK de orden 0/1 con promedio ponderado y errores tipificados.
 - **Dominio de control y simulación** (`domain/control/`, `domain/simulation/`): plantas de transferencia y espacio de estados, PID con anti-windup, bloque difuso, `OpenLoopController` para análisis, escenario, referencia paso, solucionador como puerto y lazo cerrado SISO estrictamente propio continuo/discreto. Adaptadores `infrastructure/control/adapter.py` y `solver.py`.
 - **Dominio de análisis clásico** (`domain/analysis/`): `frequency_response` (continuo/discreto, con retardo discreto), `stability_margins` (margen de ganancia/fase, cruces y magnitud en cruce de fase), `poles_zeros`, `step_response` e `impulse_response` en lazo abierto reutilizando el simulador, `root_locus` muestreado (`den + K num`) y `ziegler_nichols_ultimate` para P/PI/PID. `AnalysisService` en `application/analysis_service.py` y endpoints en `/api/v1/plants/{id}/analysis/*` y `/tuning`.
-- **Aplicación:** `application/fuzzy_codec.py`, `application/simulations.py`, `application/services.py` (incluye edición de sistemas difusos y controladores), `application/execution.py`, `application/analysis_service.py`, `application/ports.py`, `application/errors.py`, `application/models.py` y `application/artifacts.py`.
+- **Aplicación:** `application/fuzzy_codec.py`, `application/fuzzy_exchange.py` (JSON nativo y FIS con pérdidas), `application/simulations.py`, `application/services.py` (incluye edición de sistemas difusos y controladores), `application/execution.py`, `application/analysis_service.py`, `application/ports.py`, `application/errors.py`, `application/models.py` y `application/artifacts.py`.
 - **Persistencia SQLite** (`infrastructure/persistence/`): modelos SQLAlchemy 2, migración inicial Alembic `558e8cd9c2a7`, `upgrade_database()` con bloqueo de archivo, WAL/foreign keys/busy timeout, repositorio con proyectos, plantas, sistemas difusos normalizados (crear y actualizar), controladores, cola de simulaciones, resultados y artefactos. Resultados como artefactos (`<artifacts_dir>/<project_id>/<simulation_id>/timeseries.csv` y `result.json`) con SHA-256 y tamaño.
 - **Respaldo y restauración** (`infrastructure/backup.py`, CLI `labvirtual.backup`): archivo `.tar.gz` con manifiesto, base consistente vía API de backup SQLite, artefactos con checksums y validación en restauración; comandos y garantías en [Respaldo y restauración](respaldo-restauracion.md).
-- **API REST** (`api/`): `/health`, `/api/v1/projects`, `/plants` (+ análisis clásico), `/fuzzy-systems` (+ `/evaluate` y PATCH), `/controllers` (+ PATCH), `/simulations` (+ cancelación, resultado y descarga de artefactos). Errores JSON tipificados; CORS configurado; documentación OpenAPI en `/docs`.
+- **API REST** (`api/`): `/health`, `/api/v1/projects`, `/plants` (+ análisis clásico), `/fuzzy-systems` (+ `/evaluate`, PATCH y exportación/importación FIS/JSON con vista previa), `/controllers` (+ PATCH), `/simulations` (+ cancelación, resultado y descarga de artefactos). Errores JSON tipificados; CORS configurado; documentación OpenAPI en `/docs`.
 - **Trabajador** (`trabajador/__main__.py`): cola persistida, reclamo atómico `queued -> running`, cancelación solicitada, heartbeat, recuperación de trabajos abandonados, cierre `succeeded/failed/cancelled`, escritura atómica de artefactos. No importa FastAPI.
 - **UI React** (`frontend/src/`): flujo de proyecto, plantas, sistemas difusos Mamdani/TSK con términos y reglas, prueba de inferencia, controladores, simulaciones con historial/estado/progreso/cancelación, resultado con métricas/series/configuración/descargas y panel «Herramientas clásicas» con Bode, Nyquist, Nichols, márgenes, polos/ceros, escalón, impulso, lugar de las raíces y sintonización. Formularios etiquetados, tablas accesibles, gráficos SVG con título/descripción y tabla alternativa, foco visible y validación nativa. El navegador no calcula.
-- **Pruebas:** **236 casos** entre dominio, simulación, análisis clásico, persistencia, migraciones, API, cola/trabajador, respaldo, CLI y flujo end-to-end; archivos nuevos de las rondas: `test_analysis.py`, `test_api_phase3.py`, `test_backup.py`.
+- **Pruebas:** **243 casos** entre dominio, simulación, análisis clásico, persistencia, migraciones, API, cola/trabajador, respaldo, CLI, intercambio FIS/JSON y flujo end-to-end; archivos nuevos de las rondas: `test_analysis.py`, `test_api_phase3.py`, `test_backup.py`, `test_fuzzy_exchange.py`, `test_api_fuzzy_exchange.py`.
 
 ## Entorno y comandos verificados
 
@@ -70,7 +70,7 @@ La Fase 3 está iniciada con un primer corte vertical de análisis clásico y si
 
 1. **Fase 3 · análisis:** seguimiento de ramas y puntos de bifurcación del lugar de las raíces, plantas en espacio de estados en persistencia/API/UI, métodos de discretización y retardo continuo.
 2. **Fase 3 · sintonización:** Cohen-Coon, ajuste a partir de CSV, ajuste manual guiado y guardado/exportación de análisis y sintonización.
-3. **Fase 3 · diseño difuso y simulación:** editor completo de variables múltiples, superficies, FIS/JSON con vista previa e informe de pérdidas, esquemas híbridos y bloques de sensor/accionador/saturación/filtros.
+3. **Fase 3 · diseño difuso y simulación:** editor completo de variables múltiples, superficies, adaptador del JSON heredado, esquemas híbridos y bloques de sensor/accionador/saturación/filtros.
 4. **Fase 3 · plataforma:** comparación de ejecuciones, catálogo de ejemplos y pruebas de UI/navegador automatizadas.
 5. **Fase 4 · Mejora final de UI/UX:** agrupación por tareas, navegación, sistema visual, estados, accesibilidad y validación con usuarios; no añade funciones fuera de alcance. La versión 1.0 pasa a Fase 5 y la evolución a Fase 6 (ADR 0008).
 6. **Licencias:** revisar y ejecutar la validación comparativa con el legado cuando exista autorización; no incorporar archivos del legado sin esa revisión.
@@ -80,13 +80,13 @@ La Fase 3 está iniciada con un primer corte vertical de análisis clásico y si
 
 - `backend/src/labvirtual/domain/analysis/` (`frequency.py`, `step.py`, `rootlocus.py`, `tuning.py`, `errors.py`, `__init__.py`)
 - `backend/src/labvirtual/domain/control/controllers.py` y `__init__.py` (`OpenLoopController`)
-- `backend/src/labvirtual/application/{analysis_service,services,simulations,execution,fuzzy_codec,models,artifacts,ports,errors}.py`
+- `backend/src/labvirtual/application/{analysis_service,services,simulations,execution,fuzzy_codec,fuzzy_exchange,models,artifacts,ports,errors}.py`
 - `backend/src/labvirtual/infrastructure/{backup.py,artifacts/store.py,persistence/...}` y `labvirtual/backup.py`
 - `backend/src/labvirtual/api/{app,routes,schemas,serializers}.py`
 - `backend/src/labvirtual/trabajador/__main__.py`
 - `frontend/src/{api.ts,App.tsx,styles.css}` y `frontend/src/components/`
-- `backend/tests/{test_analysis.py,test_api_phase3.py,test_backup.py,test_api_phase2.py,test_worker_queue.py,test_migrations.py}`
-- `docs/fase3-analisis-clasico.md` y `docs/respaldo-restauracion.md`
+- `backend/tests/{test_analysis.py,test_api_phase3.py,test_backup.py,test_api_phase2.py,test_worker_queue.py,test_migrations.py,test_fuzzy_exchange.py,test_api_fuzzy_exchange.py}`
+- `docs/fase3-analisis-clasico.md`, `docs/fase3-intercambio-fis-json.md` y `docs/respaldo-restauracion.md`
 
 ## Recursos de referencia
 

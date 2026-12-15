@@ -105,6 +105,14 @@ class FuzzyEvaluateRequest(RequestModel):
     include_trace: bool = False
 
 
+class FuzzyImportRequest(RequestModel):
+    format: Literal["json", "fis"]
+    content: str = Field(min_length=1)
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = None
+    confirm: bool = False
+
+
 class ControllerCreate(RequestModel):
     name: str = Field(min_length=1, max_length=200)
     description: str | None = None

@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 import {
   ApiError,
   api,
   type EvaluationResponse,
+  type FuzzyExportPreview,
+  type FuzzyImportResult,
   type FuzzySystemSummary,
 } from "../api";
 
@@ -122,6 +124,17 @@ export default function FuzzySystemsPanel({
   const [evaluateErrorValue, setEvaluateErrorValue] = useState("1");
   const [evaluation, setEvaluation] = useState<EvaluationResponse | null>(null);
   const [evaluateError, setEvaluateError] = useState<string | null>(null);
+  const [exportPreview, setExportPreview] = useState<FuzzyExportPreview | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [exportBusy, setExportBusy] = useState(false);
+  const [importFormat, setImportFormat] = useState<"json" | "fis">("json");
+  const [importContent, setImportContent] = useState("");
+  const [importFileName, setImportFileName] = useState("");
+  const [importName, setImportName] = useState("");
+  const [importPreview, setImportPreview] = useState<FuzzyImportResult | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [importNotice, setImportNotice] = useState<string | null>(null);
+  const [importBusy, setImportBusy] = useState(false);
 
   useEffect(() => {
     if (!evaluateId && fuzzySystems.length > 0) {
@@ -255,6 +268,98 @@ export default function FuzzySystemsPanel({
     }
   }
 
+  async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) {
+      return;
+    }
+    setImportError(null);
+    setImportPreview(null);
+    setExportPreview(null);
+    setImportFileName(file.name);
+    const lower = file.name.toLowerCase();
+    if (lower.endsWith(".fis")) {
+      setImportFormat("fis");
+    } else if (lower.endsWith(".json")) {
+      setImportFormat("json");
+    }
+    try {
+      setImportContent(await file.text());
+    } catch {
+      setImportError("No se pudo leer el archivo seleccionado.");
+    }
+  }
+
+  async function previewImport(event: FormEvent) {
+    event.preventDefault();
+    setImportError(null);
+    setImportNotice(null);
+    setImportPreview(null);
+    if (!importContent.trim()) {
+      setImportError("Selecciona un archivo .json o .fis para importar.");
+      return;
+    }
+    setImportBusy(true);
+    try {
+      const result = await api.importFuzzySystem(projectId, {
+        format: importFormat,
+        content: importContent,
+        name: importName.trim() || null,
+        confirm: false,
+      });
+      setImportPreview(result);
+    } catch (caught) {
+      setImportError(
+        caught instanceof ApiError || caught instanceof Error ? caught.message : "Error.",
+      );
+    } finally {
+      setImportBusy(false);
+    }
+  }
+
+  async function confirmImport() {
+    setImportError(null);
+    setImportNotice(null);
+    setImportBusy(true);
+    try {
+      const result = await api.importFuzzySystem(projectId, {
+        format: importFormat,
+        content: importContent,
+        name: importName.trim() || null,
+        confirm: true,
+      });
+      setImportPreview(null);
+      setImportContent("");
+      setImportFileName("");
+      setImportName("");
+      setImportNotice(
+        `Sistema importado: ${result.fuzzy_system?.name ?? result.name}.`,
+      );
+      await onChanged();
+    } catch (caught) {
+      setImportError(
+        caught instanceof ApiError || caught instanceof Error ? caught.message : "Error.",
+      );
+    } finally {
+      setImportBusy(false);
+    }
+  }
+
+  async function previewExport(systemId: string, format: "json" | "fis") {
+    setExportError(null);
+    setExportPreview(null);
+    setExportBusy(true);
+    try {
+      setExportPreview(await api.previewFuzzyExport(systemId, format));
+    } catch (caught) {
+      setExportError(
+        caught instanceof ApiError || caught instanceof Error ? caught.message : "Error.",
+      );
+    } finally {
+      setExportBusy(false);
+    }
+  }
+
   return (
     <section aria-labelledby="fuzzy-title" className="panel">
       <h2 id="fuzzy-title">Sistemas difusos</h2>
@@ -266,6 +371,142 @@ export default function FuzzySystemsPanel({
           </li>
         ))}
       </ul>
+      <h3>Intercambio FIS / JSON</h3>
+      <ul>
+        {fuzzySystems.map((system) => (
+          <li key={`exchange-${system.id}`}>
+            <strong>{system.name}</strong>{" "}
+            <div className="button-row">
+              <a
+                href={api.fuzzyExportUrl(system.id, "json")}
+                download
+                className="button-link"
+              >
+                Exportar JSON
+              </a>
+              <a
+                href={api.fuzzyExportUrl(system.id, "fis")}
+                download
+                className="button-link"
+              >
+                Exportar FIS
+              </a>
+              <button
+                type="button"
+                onClick={() => void previewExport(system.id, "fis")}
+                disabled={exportBusy}
+              >
+                Informe FIS
+              </button>
+              <button
+                type="button"
+                onClick={() => void previewExport(system.id, "json")}
+                disabled={exportBusy}
+              >
+                Informe JSON
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {exportError && (
+        <p role="alert" className="error">
+          {exportError}
+        </p>
+      )}
+      {exportPreview && (
+        <div className="result-box" aria-live="polite">
+          <p>
+            Informe de exportación {exportPreview.format.toUpperCase()} ·{" "}
+            {exportPreview.filename}
+          </p>
+          {exportPreview.losses.length === 0 ? (
+            <p>Sin pérdidas declaradas para este formato.</p>
+          ) : (
+            <>
+              <p>Pérdidas declaradas:</p>
+              <ul>
+                {exportPreview.losses.map((loss, index) => (
+                  <li key={index}>{loss}</li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      )}
+      <form
+        onSubmit={previewImport}
+        className="stack-form"
+        aria-labelledby="fuzzy-import-title"
+      >
+        <h3 id="fuzzy-import-title">Importar sistema difuso</h3>
+        <label htmlFor="fuzzy-import-file">Archivo .json o .fis</label>
+        <input
+          id="fuzzy-import-file"
+          type="file"
+          accept=".json,.fis,application/json,text/plain"
+          onChange={(event) => void handleFileChange(event)}
+        />
+        {importFileName && <p className="hint">Archivo seleccionado: {importFileName}</p>}
+        <label htmlFor="fuzzy-import-format">Formato</label>
+        <select
+          id="fuzzy-import-format"
+          value={importFormat}
+          onChange={(event) => {
+            setImportFormat(event.target.value as "json" | "fis");
+            setImportPreview(null);
+          }}
+        >
+          <option value="json">JSON (intercambio del laboratorio)</option>
+          <option value="fis">FIS (Mamdani/Sugeno)</option>
+        </select>
+        <label htmlFor="fuzzy-import-name">Nombre nuevo (opcional)</label>
+        <input
+          id="fuzzy-import-name"
+          value={importName}
+          onChange={(event) => {
+            setImportName(event.target.value);
+            setImportPreview(null);
+          }}
+          placeholder="Nombre del archivo si se deja vacío"
+        />
+        <button type="submit" disabled={importBusy || !importContent}>
+          {importBusy ? "Validando…" : "Previsualizar importación"}
+        </button>
+      </form>
+      {importError && (
+        <p role="alert" className="error">
+          {importError}
+        </p>
+      )}
+      {importNotice && (
+        <p role="status" className="hint">
+          {importNotice}
+        </p>
+      )}
+      {importPreview && (
+        <div className="result-box" aria-live="polite">
+          <p>
+            Vista previa · {importPreview.name} ({importPreview.inference_type}) ·{" "}
+            {importPreview.format.toUpperCase()}
+          </p>
+          {importPreview.losses.length === 0 ? (
+            <p>Sin pérdidas declaradas durante la importación.</p>
+          ) : (
+            <>
+              <p>Pérdidas declaradas durante la importación:</p>
+              <ul>
+                {importPreview.losses.map((loss, index) => (
+                  <li key={index}>{loss}</li>
+                ))}
+              </ul>
+            </>
+          )}
+          <button type="button" onClick={() => void confirmImport()} disabled={importBusy}>
+            {importBusy ? "Importando…" : "Importar como sistema nuevo"}
+          </button>
+        </div>
+      )}
       <div className="button-row">
         <button type="button" onClick={() => loadExample("mamdani")}>
           Ejemplo Mamdani

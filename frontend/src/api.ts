@@ -216,6 +216,23 @@ export type RootLocusResponse = {
   roots: ComplexPair[][];
 };
 
+export type FuzzyExportPreview = {
+  system_id: string;
+  format: "json" | "fis";
+  filename: string;
+  losses: string[];
+};
+
+export type FuzzyImportResult = {
+  preview: boolean;
+  format: "json" | "fis";
+  name: string;
+  inference_type: "mamdani" | "tsk";
+  losses: string[];
+  system?: Record<string, unknown>;
+  fuzzy_system?: FuzzySystem;
+};
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(path, {
     ...options,
@@ -266,6 +283,17 @@ export const api = {
       method: "POST",
       body: JSON.stringify(body),
     }),
+  fuzzyExportUrl: (fuzzySystemId: string, format: "json" | "fis") =>
+    `/api/v1/fuzzy-systems/${fuzzySystemId}/export?format=${format}`,
+  previewFuzzyExport: (fuzzySystemId: string, format: "json" | "fis") =>
+    request<FuzzyExportPreview>(
+      `/api/v1/fuzzy-systems/${fuzzySystemId}/export/preview?format=${format}`,
+    ),
+  importFuzzySystem: (projectId: string, body: Record<string, unknown>) =>
+    request<FuzzyImportResult>(
+      `/api/v1/projects/${projectId}/fuzzy-systems/import`,
+      { method: "POST", body: JSON.stringify(body) },
+    ),
   evaluateFuzzySystem: (fuzzySystemId: string, inputs: Record<string, number>) =>
     request<EvaluationResponse>(`/api/v1/fuzzy-systems/${fuzzySystemId}/evaluate`, {
       method: "POST",

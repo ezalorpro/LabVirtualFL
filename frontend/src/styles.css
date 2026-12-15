@@ -104,6 +104,24 @@ button:disabled {
   cursor: not-allowed;
 }
 
+.button-link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 3rem;
+  padding: 0.5rem;
+  border: 1px solid #1f5f99;
+  border-radius: 5px;
+  background: #1f5f99;
+  color: #fff;
+  text-decoration: none;
+  font-size: max(1rem, 1em);
+}
+
+.button-row a:focus-visible {
+  outline: 3px solid #f0a202;
+  outline-offset: 2px;
+}
+
 button:focus-visible,
 input:focus-visible,
 select:focus-visible,
