@@ -5,8 +5,10 @@ description = "Laboratorio Virtual de Control con Lógica Difusa"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "control>=0.10",
     "fastapi>=0.115",
     "numpy>=2.0",
+    "scipy>=1.14",
     "uvicorn>=0.30",
 ]
 
@@ -19,7 +21,6 @@ dev = [
     "pytest-cov>=5.0",
     "ruff>=0.6",
     "scikit-fuzzy>=0.5",
-    "scipy>=1.14",
 ]
 
 [build-system]
@@ -54,3 +55,7 @@ python_version = "3.12"
 strict = true
 files = ["src"]
 mypy_path = ["src"]
+
+[[tool.mypy.overrides]]
+module = ["control", "control.*", "scipy", "scipy.*"]
+ignore_missing_imports = true

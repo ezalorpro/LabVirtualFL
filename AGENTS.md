@@ -6,7 +6,7 @@ Este archivo es la guía operativa para agentes que trabajen en este repositorio
 
 El objetivo es una aplicación web completa de laboratorio de control con inferencia **Mamdani y Takagi-Sugeno-Kang (TSK)**, plantas clásicas, persistencia y todas las capacidades del legado ampliadas. Las fases son incrementos de entrega; el alcance final no es un producto mínimo.
 
-M0 está aprobada y todas las decisiones bloqueantes están registradas en ADR. La Fase 1 está iniciada: el hito M1 (entorno contenedor y contrato/núcleo de los motores Mamdani y TSK) está implementado y verificado. API, trabajador y frontend son esqueletos del entorno; la persistencia, la API de negocio, la UI funcional y la simulación de la Fase 2 no se han iniciado. El detalle está en [docs/m1-implementacion.md](docs/m1-implementacion.md) y en el [handoff](docs/agent-handoff.md).
+M0 está aprobada y todas las decisiones bloqueantes están registradas en ADR. La Fase 1 está iniciada: el hito M1 (entorno contenedor y contrato/núcleo de los motores Mamdani y TSK) y el contrato/núcleo de simulación (plantas lineales, PID, bloque difuso, lazo cerrado continuo/discreto) están implementados y verificados. API, trabajador y frontend son esqueletos del entorno; la persistencia, la API de negocio y la UI funcional de la Fase 2 no se han iniciado. El detalle está en [docs/m1-implementacion.md](docs/m1-implementacion.md), [docs/fase1-simulacion.md](docs/fase1-simulacion.md) y en el [handoff](docs/agent-handoff.md).
 
 ## Al empezar una sesión
 

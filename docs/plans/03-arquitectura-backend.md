@@ -1,6 +1,6 @@
 # 03 · Arquitectura del backend
 
-- **Estado:** aprobado en Fase 0 (M0)
+- **Estado:** aprobado en Fase 0 (M0); dominio de control y simulación implementado en la Fase 1 (ver [docs/fase1-simulacion.md](../fase1-simulacion.md))
 - **Fecha:** 2026-12-15
 - **Actualización:** 2026-12-15, entorno contenedor aprobado en [ADR 0007](../adr/0007-entorno-contenedor-desde-el-inicio.md)
 - **Documentos relacionados:** [02-dominio](./02-dominio-motor-difuso.md), [04-persistencia](./04-persistencia-sqlite.md), [06-pruebas](./06-pruebas-verificacion-matematica.md)

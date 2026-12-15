@@ -6,26 +6,18 @@ mensajes visibles se escriben en español.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from typing import Any
+from ..errors import DomainError
 
-
-class DomainError(Exception):
-    """Base de todos los errores del dominio difuso."""
-
-    default_code = "error_de_dominio"
-
-    def __init__(
-        self,
-        message: str,
-        *,
-        code: str | None = None,
-        context: Mapping[str, Any] | None = None,
-    ) -> None:
-        super().__init__(message)
-        self.message = message
-        self.code = code or self.default_code
-        self.context: dict[str, Any] = dict(context or {})
+__all__ = [
+    "DefuzzificationError",
+    "DomainError",
+    "FuzzyEvaluationError",
+    "NoRulesActivatedError",
+    "NonFiniteResultError",
+    "OutOfRangeInputError",
+    "UndefinedTskOutputError",
+    "ValidationError",
+]
 
 
 class ValidationError(DomainError):

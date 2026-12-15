@@ -106,5 +106,5 @@ Resultado verificado en esta sesión:
 ## Pendiente y siguientes pasos
 
 1. Cerrar los casos y tolerancias comparativos de la Fase 1 con un corpus mínimo curado del legado, tras revisar licencias. No se copió ningún dato del legado en esta etapa.
-2. Definir el contrato de simulación/plantas y decidir si corresponde a la siguiente etapa de la Fase 1 antes de abrir la Fase 2.
+2. El contrato y el núcleo de simulación/plantas ya se implementaron en la etapa siguiente de la Fase 1; ver [docs/fase1-simulacion.md](fase1-simulacion.md).
 3. Mantener la cola SQLite, la API de negocio, la persistencia y la UI para la Fase 2, sin iniciarlas aún.

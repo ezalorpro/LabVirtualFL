@@ -1,6 +1,6 @@
 # 02 · Dominio y motores de inferencia difusa
 
-- **Estado:** aprobado en Fase 0 (M0); contrato y motores implementados en M1 con semántica 1.0.0 (ver [docs/m1-implementacion.md](../m1-implementacion.md))
+- **Estado:** aprobado en Fase 0 (M0); contrato y motores implementados en M1 con semántica 1.0.0 y simulación implementada en la Fase 1 (ver [docs/m1-implementacion.md](../m1-implementacion.md) y [docs/fase1-simulacion.md](../fase1-simulacion.md))
 - **Fecha:** 2026-12-15
 - **Depende de:** [01-auditoria-legado.md](./01-auditoria-legado.md)
 - **Se complementa con:** [06-pruebas-verificacion-matematica.md](./06-pruebas-verificacion-matematica.md)
