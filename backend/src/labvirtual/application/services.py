@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from typing import Any
 
 from labvirtual.application import fuzzy_codec
@@ -23,6 +24,7 @@ from labvirtual.application.simulations import (
     resolve_simulation,
 )
 from labvirtual.domain.control import ControlValidationError, TimeDomain, TransferFunctionPlant
+from labvirtual.domain.errors import DomainError
 from labvirtual.domain.fuzzy import build_engine
 
 
@@ -279,6 +281,60 @@ def archive_fuzzy_system(repository: Repository, fuzzy_system_id: str) -> None:
     repository.archive_fuzzy_system(fuzzy_system_id)
 
 
+def update_fuzzy_system(
+    repository: Repository,
+    fuzzy_system_id: str,
+    changes: Mapping[str, Any],
+) -> FuzzySystemRecord:
+    existing = _fuzzy_active(repository, fuzzy_system_id)
+    if "inference_type" in changes and (changes["inference_type"] != existing.inference_type):
+        raise ConflictError(
+            "No se puede cambiar el tipo de inferencia de un sistema existente.",
+            code="tipo_inferencia_inmutable",
+        )
+    name = existing.name
+    if "name" in changes:
+        raw_name = changes["name"]
+        if not isinstance(raw_name, str) or not raw_name.strip():
+            raise ConflictError(
+                "El nombre del sistema difuso no puede estar vacío.",
+                code="nombre_invalido",
+            )
+        name = raw_name.strip()
+    description = changes.get("description", existing.description)
+    definition = fuzzy_codec.system_to_dict(existing.system)
+    definition["name"] = name
+    definition["inference_type"] = existing.inference_type
+    for field in ("config", "inputs", "outputs", "rules"):
+        if field in changes:
+            definition[field] = changes[field]
+    system = fuzzy_codec.system_from_dict(definition)
+    build_engine(system)
+    candidate = replace(existing, name=name, description=description, system=system)
+    for controller in repository.list_controllers(existing.project_id):
+        if controller.kind != "fuzzy" or controller.fuzzy_system_id != existing.id:
+            continue
+        try:
+            controller_from_definition(controller.kind, controller.definition, candidate)
+        except DomainError as exc:
+            raise ConflictError(
+                "El sistema difuso actualizado no es compatible con los controladores existentes.",
+                code="controlador_incompatible",
+            ) from exc
+    updated = repository.update_fuzzy_system(
+        fuzzy_system_id,
+        name=name,
+        description=description,
+        system=system,
+    )
+    if updated is None:
+        raise NotFoundError(
+            f"Sistema difuso no encontrado: {fuzzy_system_id}.",
+            code="sistema_difuso_no_encontrado",
+        )
+    return updated
+
+
 # Controladores -----------------------------------------------------------------
 def list_controllers(repository: Repository, project_id: str) -> list[ControllerRecord]:
     _project_active(repository, project_id)
@@ -355,6 +411,94 @@ def create_controller(
 def archive_controller(repository: Repository, controller_id: str) -> None:
     _controller_active(repository, controller_id)
     repository.archive_controller(controller_id)
+
+
+def update_controller(
+    repository: Repository,
+    controller_id: str,
+    changes: Mapping[str, Any],
+) -> ControllerRecord:
+    existing = _controller_active(repository, controller_id)
+    name = existing.name
+    if "name" in changes:
+        raw_name = changes["name"]
+        if not isinstance(raw_name, str) or not raw_name.strip():
+            raise ConflictError(
+                "El nombre del controlador no puede estar vacío.",
+                code="nombre_invalido",
+            )
+        name = raw_name.strip()
+    description = changes.get("description", existing.description)
+    kind = changes.get("kind", existing.kind)
+    raw_definition = changes.get("definition")
+    if raw_definition is not None and not isinstance(raw_definition, Mapping):
+        raise ControlValidationError(
+            "La definición del controlador debe ser un objeto.",
+            code="controlador_invalido",
+        )
+    definition_changes: Mapping[str, Any] = raw_definition or {}
+    if kind == "pid":
+        base: dict[str, Any] = dict(existing.definition) if existing.kind == "pid" else {}
+        base.update(definition_changes)
+        clean_definition: dict[str, Any] = {
+            "kp": float(base.get("kp", 0.0)),
+            "ki": float(base.get("ki", 0.0)),
+            "kd": float(base.get("kd", 0.0)),
+            "output_min": base.get("output_min"),
+            "output_max": base.get("output_max"),
+        }
+        controller_from_definition("pid", clean_definition, None)
+        updated = repository.update_controller(
+            controller_id,
+            {
+                "name": name,
+                "description": description,
+                "kind": "pid",
+                "definition": clean_definition,
+                "fuzzy_system_id": None,
+            },
+        )
+    elif kind == "fuzzy":
+        base = dict(existing.definition) if existing.kind == "fuzzy" else {}
+        base.update(definition_changes)
+        fuzzy_system_id = base.pop("fuzzy_system_id", None) or existing.fuzzy_system_id
+        if not isinstance(fuzzy_system_id, str) or not fuzzy_system_id:
+            raise ControlValidationError(
+                "Un controlador difuso requiere fuzzy_system_id.",
+                code="controlador_invalido",
+            )
+        fuzzy_record = _fuzzy_active(repository, fuzzy_system_id)
+        if fuzzy_record.project_id != existing.project_id:
+            raise ControlValidationError(
+                "El sistema difuso no pertenece al proyecto del controlador.",
+                code="controlador_invalido",
+            )
+        clean_definition = {
+            "input_map": base.get("input_map", {"error": "error"}),
+            "output_variable": base.get("output_variable", "control"),
+        }
+        controller_from_definition("fuzzy", clean_definition, fuzzy_record)
+        updated = repository.update_controller(
+            controller_id,
+            {
+                "name": name,
+                "description": description,
+                "kind": "fuzzy",
+                "definition": clean_definition,
+                "fuzzy_system_id": fuzzy_system_id,
+            },
+        )
+    else:
+        raise ControlValidationError(
+            f"Tipo de controlador desconocido: {kind!r}.",
+            code="tipo_controlador_desconocido",
+        )
+    if updated is None:
+        raise NotFoundError(
+            f"Controlador no encontrado: {controller_id}.",
+            code="controlador_no_encontrado",
+        )
+    return updated
 
 
 # Simulaciones y artefactos -----------------------------------------------------
@@ -495,5 +639,7 @@ __all__ = [
     "list_projects",
     "list_simulations",
     "update_plant",
+    "update_controller",
+    "update_fuzzy_system",
     "update_project",
 ]

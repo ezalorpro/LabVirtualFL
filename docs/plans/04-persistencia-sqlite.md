@@ -1,6 +1,6 @@
 # 04 · Persistencia con SQLite y evolución del modelo
 
-- **Estado:** aprobado en Fase 0 (M0); esquema, migración Alembic, cola y artefactos implementados en la Fase 2 (ver [docs/fase2-primera-entrega.md](../fase2-primera-entrega.md))
+- **Estado:** aprobado en Fase 0 (M0); esquema, migración Alembic, cola, artefactos, edición API y respaldo/restauración implementados en la Fase 2 (ver [docs/fase2-primera-entrega.md](../fase2-primera-entrega.md) y [docs/respaldo-restauracion.md](../respaldo-restauracion.md))
 - **Fecha:** 2026-12-15
 - **Decisión de base:** SQLite como motor inicial, por requisito del proyecto
 - **Documentos relacionados:** [03-arquitectura](./03-arquitectura-backend.md), [06-pruebas](./06-pruebas-verificacion-matematica.md)

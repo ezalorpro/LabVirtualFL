@@ -87,6 +87,7 @@ Si el UID/GID de tu usuario no es `1000`, copia `.env.example` a `.env` y ajusta
 | [M1 · Entorno y contrato de motores](docs/m1-implementacion.md) | Alcance, contrato de dominio, decisiones y evidencia de verificación de la primera etapa implementada |
 | [Fase 1 · Contrato y núcleo de simulación](docs/fase1-simulacion.md) | Plantas lineales, controladores, escenario, solucionador y verificación de la simulación en lazo cerrado |
 | [Fase 2 · Primera entrega operativa](docs/fase2-primera-entrega.md) | Persistencia SQLite/Alembic, API REST, trabajador con cola, artefactos, UI inicial y verificación end-to-end |
+| [Respaldo y restauración](docs/respaldo-restauracion.md) | Formato, comandos y garantías para respaldar y restaurar base SQLite y artefactos |
 
 ## Siguiente paso
 

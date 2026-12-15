@@ -93,6 +93,12 @@ Se creó una simulación TSK mediante la API real, el trabajador la ejecutó, `G
 - No hay autenticación ni cuentas (ADR 0001, modo local monousuario). Los datos no salen del contenedor salvo por los artefactos descargados.
 - No se incorporaron datos del legado; la licencia del proyecto y del corpus comparativo sigue pendiente.
 
+## Actualización de pendientes tempranos
+
+- **Edición de configuraciones:** la API admite `PATCH /fuzzy-systems/{id}` y `PATCH /controllers/{id}`. La edición de un sistema difuso conserva su tipo de inferencia, reconstruye la definición normalizada y rechaza el cambio si deja incompatibles los controladores existentes; la edición de controladores valida de nuevo la definición y la relación con el sistema difuso. La edición estructurada completa desde la UI y el editor de sistemas de varias entradas quedan para la Fase 3.
+- **Respaldo y restauración:** implementados en `labvirtual.backup` con validación de manifiesto, checksums, tamaños y rutas; el procedimiento y las garantías están en [Respaldo y restauración](respaldo-restauracion.md). Cubre el criterio de operación SQLite del plan 04.
+- **Pendiente declarado:** los datos del legado siguen pendientes de licencia; la comparación automática de UI y la importación/exportación FIS/JSON se abordan en la fase de cobertura.
+
 ## Siguientes pasos
 
 1. Ampliar la cobertura funcional de la Fase 2/3: edición de sistemas difusos y controladores, historial/comparación, FIS/JSON y análisis clásico/sintonización.

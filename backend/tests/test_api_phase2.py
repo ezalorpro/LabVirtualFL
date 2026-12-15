@@ -454,3 +454,101 @@ def test_phase2_fuzzy_system_roundtrip_and_cross_project_isolation(
     assert cross.status_code == 404
     assert cross.json()["code"] == "planta_no_encontrada"
     assert project_id
+
+
+def test_phase2_updates_fuzzy_system_and_controller(client: TestClient) -> None:
+    project_id, _plant_id, fuzzy_id, controller_id = _create_project_plant_controller(
+        client,
+        inference_type="tsk",
+    )
+    valid_update = {
+        "name": "TSK editado",
+        "description": "Regla con coeficiente corregido",
+        "rules": [
+            {
+                "label": "P2",
+                "connector": "and",
+                "enabled": True,
+                "antecedents": [{"variable": "error", "term": "all"}],
+                "consequents": [
+                    {
+                        "variable": "control",
+                        "kind": "linear",
+                        "constant": 0.5,
+                        "coefficients": {"error": 3.0},
+                        "weight": 1.0,
+                    }
+                ],
+            }
+        ],
+    }
+    updated = client.patch(f"/api/v1/fuzzy-systems/{fuzzy_id}", json=valid_update)
+    assert updated.status_code == 200, updated.text
+    body = updated.json()
+    assert body["name"] == "TSK editado"
+    assert body["rules"][0]["consequents"][0]["coefficients"] == {"error": 3.0}
+
+    incompatible = client.patch(
+        f"/api/v1/fuzzy-systems/{fuzzy_id}",
+        json={
+            "inputs": [
+                {
+                    "name": "e",
+                    "universe_min": -10,
+                    "universe_max": 10,
+                    "terms": [
+                        {
+                            "label": "all",
+                            "kind": "trapmf",
+                            "parameters": [-10, -5, 5, 10],
+                        }
+                    ],
+                }
+            ],
+            "rules": [
+                {
+                    "antecedents": [{"variable": "e", "term": "all"}],
+                    "consequents": [
+                        {
+                            "variable": "control",
+                            "kind": "linear",
+                            "constant": 0,
+                            "coefficients": {"e": 2},
+                        }
+                    ],
+                }
+            ],
+        },
+    )
+    assert incompatible.status_code == 409
+    assert incompatible.json()["code"] == "controlador_incompatible"
+    same_type = client.patch(
+        f"/api/v1/fuzzy-systems/{fuzzy_id}",
+        json={"inference_type": "mamdani"},
+    )
+    assert same_type.status_code == 409
+    assert same_type.json()["code"] == "tipo_inferencia_inmutable"
+
+    controller_update = client.patch(
+        f"/api/v1/controllers/{controller_id}",
+        json={
+            "name": "Controlador TSK editado",
+            "definition": {"output_variable": "control"},
+        },
+    )
+    assert controller_update.status_code == 200, controller_update.text
+    assert controller_update.json()["name"] == "Controlador TSK editado"
+    bad_controller = client.patch(
+        f"/api/v1/controllers/{controller_id}",
+        json={"definition": {"output_variable": "inexistente"}},
+    )
+    assert bad_controller.status_code == 422
+    assert bad_controller.json()["code"] == "salida_control_inexistente"
+    assert (
+        client.patch(
+            "/api/v1/controllers/inexistente",
+            json={"name": "Nada"},
+        ).status_code
+        == 404
+    )
+    assert project_id

@@ -174,6 +174,22 @@ def controller_from_definition(
                 code="controlador_invalido",
             )
         engine = build_engine(fuzzy_system.system)
+        system_inputs = {variable.name for variable in fuzzy_system.system.inputs}
+        system_outputs = {output.name for output in fuzzy_system.system.outputs}
+        if set(input_map.keys()) != system_inputs:
+            raise ControlValidationError(
+                "input_map debe declarar exactamente las entradas del sistema difuso.",
+                code="controlador_invalido",
+                context={
+                    "expected": sorted(system_inputs),
+                    "received": sorted(str(key) for key in input_map),
+                },
+            )
+        if output_variable not in system_outputs:
+            raise ControlValidationError(
+                f"El sistema difuso no declara la salida '{output_variable}'.",
+                code="salida_control_inexistente",
+            )
         return FuzzyController(
             engine,
             input_map={str(key): str(value) for key, value in input_map.items()},

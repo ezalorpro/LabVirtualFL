@@ -90,6 +90,16 @@ class FuzzySystemCreate(RequestModel):
     rules: list[RuleIn] = Field(default_factory=list)
 
 
+class FuzzySystemUpdate(RequestModel):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = None
+    inference_type: Literal["mamdani", "tsk"] | None = None
+    config: dict[str, Any] | None = None
+    inputs: list[VariableIn] | None = None
+    outputs: list[VariableIn] | None = None
+    rules: list[RuleIn] | None = None
+
+
 class FuzzyEvaluateRequest(RequestModel):
     inputs: dict[str, float]
     include_trace: bool = False
@@ -100,6 +110,13 @@ class ControllerCreate(RequestModel):
     description: str | None = None
     kind: Literal["pid", "fuzzy"]
     definition: dict[str, Any]
+
+
+class ControllerUpdate(RequestModel):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = None
+    kind: Literal["pid", "fuzzy"] | None = None
+    definition: dict[str, Any] | None = None
 
 
 class ReferenceIn(RequestModel):

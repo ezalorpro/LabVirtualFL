@@ -81,6 +81,15 @@ class Repository(Protocol):
         system: MamdaniSystem | TskSystem,
     ) -> FuzzySystemRecord: ...
 
+    def update_fuzzy_system(
+        self,
+        fuzzy_system_id: str,
+        *,
+        name: str,
+        description: str | None,
+        system: MamdaniSystem | TskSystem,
+    ) -> FuzzySystemRecord | None: ...
+
     def archive_fuzzy_system(self, fuzzy_system_id: str) -> bool: ...
 
     def list_controllers(
@@ -102,6 +111,12 @@ class Repository(Protocol):
         definition: Mapping[str, Any],
         fuzzy_system_id: str | None = None,
     ) -> ControllerRecord: ...
+
+    def update_controller(
+        self,
+        controller_id: str,
+        changes: Mapping[str, Any],
+    ) -> ControllerRecord | None: ...
 
     def archive_controller(self, controller_id: str) -> bool: ...
 

@@ -9,8 +9,10 @@ from fastapi import APIRouter, Request, Response
 
 from labvirtual.api.schemas import (
     ControllerCreate,
+    ControllerUpdate,
     FuzzyEvaluateRequest,
     FuzzySystemCreate,
+    FuzzySystemUpdate,
     PlantCreate,
     PlantUpdate,
     ProjectCreate,
@@ -193,6 +195,20 @@ def archive_fuzzy_system(fuzzy_system_id: str, request: Request) -> Response:
     return Response(status_code=204)
 
 
+@router.patch("/fuzzy-systems/{fuzzy_system_id}")
+def update_fuzzy_system(
+    fuzzy_system_id: str,
+    payload: FuzzySystemUpdate,
+    request: Request,
+) -> dict[str, Any]:
+    system = services.update_fuzzy_system(
+        _repository(request),
+        fuzzy_system_id,
+        payload.model_dump(exclude_unset=True),
+    )
+    return fuzzy_system_dict(system)
+
+
 @router.post("/fuzzy-systems/{fuzzy_system_id}/evaluate")
 def evaluate_fuzzy_system(
     fuzzy_system_id: str,
@@ -244,6 +260,20 @@ def get_controller(controller_id: str, request: Request) -> dict[str, Any]:
 def archive_controller(controller_id: str, request: Request) -> Response:
     services.archive_controller(_repository(request), controller_id)
     return Response(status_code=204)
+
+
+@router.patch("/controllers/{controller_id}")
+def update_controller(
+    controller_id: str,
+    payload: ControllerUpdate,
+    request: Request,
+) -> dict[str, Any]:
+    controller = services.update_controller(
+        _repository(request),
+        controller_id,
+        payload.model_dump(exclude_unset=True),
+    )
+    return controller_dict(controller)
 
 
 # Simulaciones ------------------------------------------------------------------

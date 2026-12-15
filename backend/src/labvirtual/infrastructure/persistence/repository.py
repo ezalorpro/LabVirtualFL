@@ -6,7 +6,7 @@ from collections.abc import Mapping, Sequence
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -119,6 +119,216 @@ def _artifact_record(row: ResultArtifactRow) -> ArtifactRecord:
         size_bytes=row.size_bytes,
         created_at=row.created_at,
     )
+
+
+def _fuzzy_row_values(
+    name: str,
+    description: str | None,
+    system: MamdaniSystem | TskSystem,
+) -> dict[str, Any]:
+    config = system.config
+    if isinstance(system, MamdaniSystem):
+        return {
+            "name": name,
+            "description": description,
+            "inference_type": "mamdani",
+            "and_method": config.and_method.value,
+            "or_method": config.or_method.value,
+            "negation_method": config.negation_method.value,
+            "implication_method": system.config.implication_method.value,
+            "aggregation_method": system.config.aggregation_method.value,
+            "output_resolution": system.config.output_resolution,
+            "tsk_aggregation": None,
+            "out_of_range_policy": config.out_of_range_policy.value,
+        }
+    assert isinstance(system, TskSystem)
+    return {
+        "name": name,
+        "description": description,
+        "inference_type": "tsk",
+        "and_method": config.and_method.value,
+        "or_method": config.or_method.value,
+        "negation_method": config.negation_method.value,
+        "implication_method": None,
+        "aggregation_method": None,
+        "output_resolution": None,
+        "tsk_aggregation": system.config.tsk_aggregation.value,
+        "out_of_range_policy": config.out_of_range_policy.value,
+    }
+
+
+def _insert_fuzzy_structure(
+    session: Session,
+    row: FuzzySystemRow,
+    system: MamdaniSystem | TskSystem,
+) -> None:
+    """Inserta variables, términos y reglas normalizados para un sistema."""
+
+    input_ids: dict[str, str] = {}
+    input_term_ids: dict[tuple[str, str], str] = {}
+    output_ids: dict[str, str] = {}
+    output_term_ids: dict[tuple[str, str], str] = {}
+
+    for position, variable in enumerate(system.inputs):
+        variable_row = FuzzyVariableRow(
+            fuzzy_system_id=row.id,
+            role="input",
+            name=variable.name,
+            unit=variable.unit,
+            universe_min=variable.universe_min,
+            universe_max=variable.universe_max,
+            defuzz_method=None,
+            position=position,
+        )
+        session.add(variable_row)
+        session.flush()
+        input_ids[variable.name] = variable_row.id
+        for term_position, term in enumerate(variable.terms):
+            term_row = MembershipFunctionRow(
+                variable_id=variable_row.id,
+                label=term.label,
+                kind=term.kind.value,
+                parameters_json=list(term.parameters),
+                position=term_position,
+            )
+            session.add(term_row)
+            session.flush()
+            input_term_ids[(variable.name, term.label)] = term_row.id
+
+    if isinstance(system, MamdaniSystem):
+        for position, mamdani_output in enumerate(system.outputs):
+            output_row = FuzzyVariableRow(
+                fuzzy_system_id=row.id,
+                role="output",
+                name=mamdani_output.name,
+                unit=mamdani_output.unit,
+                universe_min=mamdani_output.universe_min,
+                universe_max=mamdani_output.universe_max,
+                defuzz_method=mamdani_output.defuzz_method.value,
+                position=position,
+            )
+            session.add(output_row)
+            session.flush()
+            output_ids[mamdani_output.name] = output_row.id
+            for term_position, term in enumerate(mamdani_output.terms):
+                term_row = MembershipFunctionRow(
+                    variable_id=output_row.id,
+                    label=term.label,
+                    kind=term.kind.value,
+                    parameters_json=list(term.parameters),
+                    position=term_position,
+                )
+                session.add(term_row)
+                session.flush()
+                output_term_ids[(mamdani_output.name, term.label)] = term_row.id
+    else:
+        assert isinstance(system, TskSystem)
+        for position, tsk_output in enumerate(system.outputs):
+            output_row = FuzzyVariableRow(
+                fuzzy_system_id=row.id,
+                role="output",
+                name=tsk_output.name,
+                unit=tsk_output.unit,
+                universe_min=tsk_output.universe_min,
+                universe_max=tsk_output.universe_max,
+                defuzz_method=None,
+                position=position,
+            )
+            session.add(output_row)
+            session.flush()
+            output_ids[tsk_output.name] = output_row.id
+
+    if isinstance(system, MamdaniSystem):
+        for rule_position, mamdani_rule in enumerate(system.rules):
+            rule_row = RuleRow(
+                fuzzy_system_id=row.id,
+                label=mamdani_rule.label,
+                connector=mamdani_rule.connector.value,
+                enabled=mamdani_rule.enabled,
+                position=rule_position,
+            )
+            session.add(rule_row)
+            session.flush()
+            for antecedent_position, antecedent in enumerate(mamdani_rule.antecedents):
+                session.add(
+                    RuleAntecedentRow(
+                        rule_id=rule_row.id,
+                        variable_id=input_ids[antecedent.variable],
+                        term_id=input_term_ids[(antecedent.variable, antecedent.term)],
+                        negated=antecedent.negated,
+                        position=antecedent_position,
+                    )
+                )
+            for consequent_position, mamdani_consequent in enumerate(mamdani_rule.consequents):
+                session.add(
+                    MamdaniConsequentRow(
+                        rule_id=rule_row.id,
+                        variable_id=output_ids[mamdani_consequent.variable],
+                        term_id=output_term_ids[
+                            (mamdani_consequent.variable, mamdani_consequent.term)
+                        ],
+                        weight=mamdani_consequent.weight,
+                        position=consequent_position,
+                    )
+                )
+    else:
+        assert isinstance(system, TskSystem)
+        for rule_position, tsk_rule in enumerate(system.rules):
+            rule_row = RuleRow(
+                fuzzy_system_id=row.id,
+                label=tsk_rule.label,
+                connector=tsk_rule.connector.value,
+                enabled=tsk_rule.enabled,
+                position=rule_position,
+            )
+            session.add(rule_row)
+            session.flush()
+            for antecedent_position, antecedent in enumerate(tsk_rule.antecedents):
+                session.add(
+                    RuleAntecedentRow(
+                        rule_id=rule_row.id,
+                        variable_id=input_ids[antecedent.variable],
+                        term_id=input_term_ids[(antecedent.variable, antecedent.term)],
+                        negated=antecedent.negated,
+                        position=antecedent_position,
+                    )
+                )
+            for consequent_position, tsk_consequent in enumerate(tsk_rule.consequents):
+                coefficients = {
+                    input_ids[variable]: coefficient
+                    for variable, coefficient in tsk_consequent.coefficients
+                }
+                session.add(
+                    TskConsequentRow(
+                        rule_id=rule_row.id,
+                        variable_id=output_ids[tsk_consequent.variable],
+                        kind=tsk_consequent.kind.value,
+                        constant=tsk_consequent.constant,
+                        coefficients_json=coefficients,
+                        weight=tsk_consequent.weight,
+                        position=consequent_position,
+                    )
+                )
+
+
+def _delete_fuzzy_structure(session: Session, fuzzy_system_id: str) -> None:
+    """Elimina los hijos normalizados antes de reescribir un sistema difuso."""
+
+    rule_ids = select(RuleRow.id).where(RuleRow.fuzzy_system_id == fuzzy_system_id)
+    variable_ids = select(FuzzyVariableRow.id).where(
+        FuzzyVariableRow.fuzzy_system_id == fuzzy_system_id
+    )
+    session.execute(delete(TskConsequentRow).where(TskConsequentRow.rule_id.in_(rule_ids)))
+    session.execute(delete(MamdaniConsequentRow).where(MamdaniConsequentRow.rule_id.in_(rule_ids)))
+    session.execute(delete(RuleAntecedentRow).where(RuleAntecedentRow.rule_id.in_(rule_ids)))
+    session.execute(delete(RuleRow).where(RuleRow.fuzzy_system_id == fuzzy_system_id))
+    session.execute(
+        delete(MembershipFunctionRow).where(MembershipFunctionRow.variable_id.in_(variable_ids))
+    )
+    session.execute(
+        delete(FuzzyVariableRow).where(FuzzyVariableRow.fuzzy_system_id == fuzzy_system_id)
+    )
+    session.flush()
 
 
 class SqlAlchemyRepository:
@@ -495,38 +705,10 @@ class SqlAlchemyRepository:
         system: MamdaniSystem | TskSystem,
     ) -> FuzzySystemRecord:
         with self._database.session() as session:
-            config = system.config
-            if isinstance(system, MamdaniSystem):
-                row = FuzzySystemRow(
-                    project_id=project_id,
-                    name=name,
-                    description=description,
-                    inference_type="mamdani",
-                    and_method=config.and_method.value,
-                    or_method=config.or_method.value,
-                    negation_method=config.negation_method.value,
-                    implication_method=system.config.implication_method.value,
-                    aggregation_method=system.config.aggregation_method.value,
-                    output_resolution=system.config.output_resolution,
-                    tsk_aggregation=None,
-                    out_of_range_policy=config.out_of_range_policy.value,
-                )
-            else:
-                assert isinstance(system, TskSystem)
-                row = FuzzySystemRow(
-                    project_id=project_id,
-                    name=name,
-                    description=description,
-                    inference_type="tsk",
-                    and_method=config.and_method.value,
-                    or_method=config.or_method.value,
-                    negation_method=config.negation_method.value,
-                    implication_method=None,
-                    aggregation_method=None,
-                    output_resolution=None,
-                    tsk_aggregation=system.config.tsk_aggregation.value,
-                    out_of_range_policy=config.out_of_range_policy.value,
-                )
+            row = FuzzySystemRow(
+                project_id=project_id,
+                **_fuzzy_row_values(name, description, system),
+            )
             session.add(row)
             try:
                 session.flush()
@@ -537,156 +719,8 @@ class SqlAlchemyRepository:
                     code="nombre_duplicado",
                 ) from exc
 
-            input_ids: dict[str, str] = {}
-            input_term_ids: dict[tuple[str, str], str] = {}
-            output_ids: dict[str, str] = {}
-            output_term_ids: dict[tuple[str, str], str] = {}
+            _insert_fuzzy_structure(session, row, system)
 
-            for position, variable in enumerate(system.inputs):
-                variable_row = FuzzyVariableRow(
-                    fuzzy_system_id=row.id,
-                    role="input",
-                    name=variable.name,
-                    unit=variable.unit,
-                    universe_min=variable.universe_min,
-                    universe_max=variable.universe_max,
-                    defuzz_method=None,
-                    position=position,
-                )
-                session.add(variable_row)
-                session.flush()
-                input_ids[variable.name] = variable_row.id
-                for term_position, term in enumerate(variable.terms):
-                    term_row = MembershipFunctionRow(
-                        variable_id=variable_row.id,
-                        label=term.label,
-                        kind=term.kind.value,
-                        parameters_json=list(term.parameters),
-                        position=term_position,
-                    )
-                    session.add(term_row)
-                    session.flush()
-                    input_term_ids[(variable.name, term.label)] = term_row.id
-
-            if isinstance(system, MamdaniSystem):
-                for position, mamdani_output in enumerate(system.outputs):
-                    output_row = FuzzyVariableRow(
-                        fuzzy_system_id=row.id,
-                        role="output",
-                        name=mamdani_output.name,
-                        unit=mamdani_output.unit,
-                        universe_min=mamdani_output.universe_min,
-                        universe_max=mamdani_output.universe_max,
-                        defuzz_method=mamdani_output.defuzz_method.value,
-                        position=position,
-                    )
-                    session.add(output_row)
-                    session.flush()
-                    output_ids[mamdani_output.name] = output_row.id
-                    for term_position, term in enumerate(mamdani_output.terms):
-                        term_row = MembershipFunctionRow(
-                            variable_id=output_row.id,
-                            label=term.label,
-                            kind=term.kind.value,
-                            parameters_json=list(term.parameters),
-                            position=term_position,
-                        )
-                        session.add(term_row)
-                        session.flush()
-                        output_term_ids[(mamdani_output.name, term.label)] = term_row.id
-            else:
-                assert isinstance(system, TskSystem)
-                for position, tsk_output in enumerate(system.outputs):
-                    output_row = FuzzyVariableRow(
-                        fuzzy_system_id=row.id,
-                        role="output",
-                        name=tsk_output.name,
-                        unit=tsk_output.unit,
-                        universe_min=tsk_output.universe_min,
-                        universe_max=tsk_output.universe_max,
-                        defuzz_method=None,
-                        position=position,
-                    )
-                    session.add(output_row)
-                    session.flush()
-                    output_ids[tsk_output.name] = output_row.id
-
-            if isinstance(system, MamdaniSystem):
-                for rule_position, mamdani_rule in enumerate(system.rules):
-                    rule_row = RuleRow(
-                        fuzzy_system_id=row.id,
-                        label=mamdani_rule.label,
-                        connector=mamdani_rule.connector.value,
-                        enabled=mamdani_rule.enabled,
-                        position=rule_position,
-                    )
-                    session.add(rule_row)
-                    session.flush()
-                    for antecedent_position, antecedent in enumerate(mamdani_rule.antecedents):
-                        session.add(
-                            RuleAntecedentRow(
-                                rule_id=rule_row.id,
-                                variable_id=input_ids[antecedent.variable],
-                                term_id=input_term_ids[(antecedent.variable, antecedent.term)],
-                                negated=antecedent.negated,
-                                position=antecedent_position,
-                            )
-                        )
-                    for consequent_position, mamdani_consequent in enumerate(
-                        mamdani_rule.consequents
-                    ):
-                        session.add(
-                            MamdaniConsequentRow(
-                                rule_id=rule_row.id,
-                                variable_id=output_ids[mamdani_consequent.variable],
-                                term_id=output_term_ids[
-                                    (
-                                        mamdani_consequent.variable,
-                                        mamdani_consequent.term,
-                                    )
-                                ],
-                                weight=mamdani_consequent.weight,
-                                position=consequent_position,
-                            )
-                        )
-            else:
-                assert isinstance(system, TskSystem)
-                for rule_position, tsk_rule in enumerate(system.rules):
-                    rule_row = RuleRow(
-                        fuzzy_system_id=row.id,
-                        label=tsk_rule.label,
-                        connector=tsk_rule.connector.value,
-                        enabled=tsk_rule.enabled,
-                        position=rule_position,
-                    )
-                    session.add(rule_row)
-                    session.flush()
-                    for antecedent_position, antecedent in enumerate(tsk_rule.antecedents):
-                        session.add(
-                            RuleAntecedentRow(
-                                rule_id=rule_row.id,
-                                variable_id=input_ids[antecedent.variable],
-                                term_id=input_term_ids[(antecedent.variable, antecedent.term)],
-                                negated=antecedent.negated,
-                                position=antecedent_position,
-                            )
-                        )
-                    for consequent_position, tsk_consequent in enumerate(tsk_rule.consequents):
-                        coefficients = {
-                            input_ids[variable]: coefficient
-                            for variable, coefficient in tsk_consequent.coefficients
-                        }
-                        session.add(
-                            TskConsequentRow(
-                                rule_id=rule_row.id,
-                                variable_id=output_ids[tsk_consequent.variable],
-                                kind=tsk_consequent.kind.value,
-                                constant=tsk_consequent.constant,
-                                coefficients_json=coefficients,
-                                weight=tsk_consequent.weight,
-                                position=consequent_position,
-                            )
-                        )
             try:
                 session.commit()
             except IntegrityError as exc:
@@ -718,6 +752,50 @@ class SqlAlchemyRepository:
             row.updated_at = utcnow()
             session.commit()
             return True
+
+    def update_fuzzy_system(
+        self,
+        fuzzy_system_id: str,
+        *,
+        name: str,
+        description: str | None,
+        system: MamdaniSystem | TskSystem,
+    ) -> FuzzySystemRecord | None:
+        with self._database.session() as session:
+            row = session.get(FuzzySystemRow, fuzzy_system_id)
+            if row is None:
+                return None
+            if row.inference_type != ("mamdani" if isinstance(system, MamdaniSystem) else "tsk"):
+                raise ConflictError(
+                    "No se puede cambiar el tipo de inferencia de un sistema existente.",
+                    code="tipo_inferencia_inmutable",
+                )
+            for field, value in _fuzzy_row_values(name, description, system).items():
+                setattr(row, field, value)
+            row.updated_at = utcnow()
+            _delete_fuzzy_structure(session, fuzzy_system_id)
+            _insert_fuzzy_structure(session, row, system)
+            try:
+                session.commit()
+            except IntegrityError as exc:
+                session.rollback()
+                raise ConflictError(
+                    f"Ya existe un sistema difuso llamado '{name}' en el proyecto.",
+                    code="nombre_duplicado",
+                ) from exc
+            session.refresh(row)
+            return FuzzySystemRecord(
+                id=row.id,
+                project_id=row.project_id,
+                name=row.name,
+                description=row.description,
+                inference_type=row.inference_type,
+                system=system,
+                definition_version=row.definition_version,
+                created_at=row.created_at,
+                updated_at=row.updated_at,
+                archived_at=row.archived_at,
+            )
 
     # Controladores -------------------------------------------------------------
     def _controller_record(self, session: Session, row: ControllerRow) -> ControllerRecord:
@@ -809,6 +887,54 @@ class SqlAlchemyRepository:
             row.updated_at = utcnow()
             session.commit()
             return True
+
+    def update_controller(
+        self,
+        controller_id: str,
+        changes: Mapping[str, Any],
+    ) -> ControllerRecord | None:
+        with self._database.session() as session:
+            row = session.get(ControllerRow, controller_id)
+            if row is None:
+                return None
+            for field in ("name", "description", "kind"):
+                if field in changes:
+                    setattr(row, field, changes[field])
+            if "definition" in changes:
+                row.definition_json = dict(changes["definition"])
+            if "fuzzy_system_id" in changes:
+                relation = session.scalars(
+                    select(ControllerFuzzySystemRow).where(
+                        ControllerFuzzySystemRow.controller_id == controller_id
+                    )
+                ).first()
+                fuzzy_system_id = changes["fuzzy_system_id"]
+                if fuzzy_system_id is None:
+                    if relation is not None:
+                        session.delete(relation)
+                elif relation is None:
+                    session.add(
+                        ControllerFuzzySystemRow(
+                            controller_id=controller_id,
+                            fuzzy_system_id=fuzzy_system_id,
+                            block_role="fuzzy_system",
+                            position=0,
+                        )
+                    )
+                else:
+                    relation.fuzzy_system_id = fuzzy_system_id
+            row.updated_at = utcnow()
+            new_name = str(changes.get("name", row.name))
+            try:
+                session.commit()
+            except IntegrityError as exc:
+                session.rollback()
+                raise ConflictError(
+                    f"Ya existe un controlador llamado '{new_name}' en el proyecto.",
+                    code="nombre_duplicado",
+                ) from exc
+            session.refresh(row)
+            return self._controller_record(session, row)
 
     # Simulaciones --------------------------------------------------------------
     def create_simulation(
