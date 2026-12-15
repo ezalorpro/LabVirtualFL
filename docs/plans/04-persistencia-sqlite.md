@@ -19,7 +19,7 @@ Propone el modelo de datos, las reglas de integridad, la forma de guardar result
 
 ## Supuestos y límites de SQLite
 
-- El MVP es local y monousuario, con una API y un trabajador en el mismo servidor.
+- El producto se concibe para instalación local monousuario en la versión 1.0 y para un modo servidor posterior; la base de datos debe soportar ambos sin cambiar el dominio.
 - Las escrituras simultáneas serán pocas, pero puede haber una lectura de UI mientras el trabajador escribe.
 - SQLite aporta un archivo portátil, transacciones y un modo de operación simple; no está pensado para escrituras concurrentes intensas ni para almacenar cientos de megabytes de series por ejecución.
 - Se usarán SQLAlchemy 2 y Alembic desde el inicio. SQLite es el dialecto inicial, no el contrato del dominio.
@@ -30,7 +30,7 @@ Propone el modelo de datos, las reglas de integridad, la forma de guardar result
 - Modo WAL para permitir lectores concurrentes con un escritor.
 - Tiempo de espera de bloqueo configurado para evitar fallos inmediatos.
 - Transacciones cortas; ninguna transacción abierta mientras se calcula una simulación.
-- `synchronous` seguro por defecto; el valor final se decidirá midiendo el impacto en el MVP.
+- `synchronous` seguro por defecto; el valor final se decidirá midiendo el impacto en la primera entrega y en cargas representativas.
 - Copias mediante el mecanismo de respaldo de SQLite y copia consistente del directorio de artefactos.
 - Una sola cola de trabajos basada en la misma base de datos mientras exista un solo servidor. Si crecen la concurrencia o el número de trabajadores, se migra la cola.
 
@@ -48,11 +48,13 @@ erDiagram
     FUZZY_SYSTEMS ||--o{ RULES : define
     FUZZY_VARIABLES ||--o{ MEMBERSHIP_FUNCTIONS : contiene
     RULES ||--o{ RULE_ANTECEDENTS : tiene
-    RULES ||--o{ RULE_CONSEQUENTS : tiene
+    RULES ||--o{ MAMDANI_CONSEQUENTS : tiene
+    RULES ||--o{ TSK_CONSEQUENTS : tiene
     FUZZY_VARIABLES ||--o{ RULE_ANTECEDENTS : referenciada
-    FUZZY_VARIABLES ||--o{ RULE_CONSEQUENTS : referenciada
+    FUZZY_VARIABLES ||--o{ MAMDANI_CONSEQUENTS : referenciada
+    FUZZY_VARIABLES ||--o{ TSK_CONSEQUENTS : referenciada
     MEMBERSHIP_FUNCTIONS ||--o{ RULE_ANTECEDENTS : termino
-    MEMBERSHIP_FUNCTIONS ||--o{ RULE_CONSEQUENTS : termino
+    MEMBERSHIP_FUNCTIONS ||--o{ MAMDANI_CONSEQUENTS : termino
     SIMULATIONS ||--o| SIMULATION_RESULTS : produce
     SIMULATION_RESULTS ||--o{ RESULT_ARTIFACTS : guarda
     PLANTS |o--o{ SIMULATIONS : usa
@@ -75,7 +77,7 @@ Los nombres y campos son una propuesta de diseño, no DDL definitivo. Todos los 
 | `created_at`, `updated_at` | fecha/hora | UTC |
 | `archived_at` | fecha/hora | Nulo si está activo |
 
-En el MVP no hay propietario. Al habilitar usuarios se añadirá `owner_id` y la tabla `users`; el nombre solo será único por propietario cuando exista.
+La versión 1.0, en modo local, no tiene propietario. Al habilitar usuarios se añadirá `owner_id` y la tabla `users`; el nombre solo será único por propietario cuando exista.
 
 ### `plants`
 
@@ -100,18 +102,20 @@ La representación concreta se valida en el dominio. No se guardan expresiones a
 | `id` | UUID/texto | Clave primaria |
 | `project_id` | UUID/texto | FK a `projects` |
 | `name`, `description` | texto | Nombre único en el proyecto |
+| `inference_type` | enumerado | `mamdani` o `tsk`; obligatorio |
 | `and_method` | enumerado | Operador de conjunción |
 | `or_method` | enumerado | Operador de disyunción |
-| `negation_method` | enumerado | Negación estándar en el MVP |
-| `implication_method` | enumerado | Operador de implicación |
-| `aggregation_method` | enumerado | Operador de agregación |
-| `output_resolution` | entero positivo | Puntos de evaluación de salida |
+| `negation_method` | enumerado | Negación estándar |
+| `implication_method` | enumerado/nullable | Solo Mamdani; nulo en TSK |
+| `aggregation_method` | enumerado/nullable | Solo Mamdani; nulo en TSK |
+| `output_resolution` | entero positivo/nullable | Solo Mamdani; nulo en TSK |
+| `tsk_aggregation` | enumerado/nullable | Solo TSK; `weighted_average` en la versión 1.0; nulo en Mamdani |
 | `out_of_range_policy` | enumerado | `error` o `clip`; por defecto `error` |
 | `definition_version` | entero/texto | Versión del formato y semántica |
 | `created_at`, `updated_at` | fecha/hora | UTC |
 | `archived_at` | fecha/hora | Opcional |
 
-Los enumerados de operadores deben ser estables y validados en dominio. Un cambio de operador o resolución modifica la semántica y se refleja en la siguiente ejecución; las ejecuciones anteriores conservan su instantánea.
+Los enumerados de operadores deben ser estables y validados en dominio. Un cambio de operador o resolución modifica la semántica y se refleja en la siguiente ejecución; las ejecuciones anteriores conservan su instantánea. Las restricciones condicionales por `inference_type` se validan en dominio y, cuando sea posible, con restricciones de base comprobadas.
 
 ### `fuzzy_variables`
 
@@ -123,8 +127,10 @@ Los enumerados de operadores deben ser estables y validados en dominio. Un cambi
 | `name` | texto | Único dentro del sistema |
 | `unit` | texto | Opcional |
 | `universe_min`, `universe_max` | número | `min < max` |
-| `defuzz_method` | enumerado/nullable | Obligatorio en salidas; prohibido o nulo en entradas |
+| `defuzz_method` | enumerado/nullable | Obligatorio en salidas Mamdani; nulo en entradas y en salidas TSK |
 | `position` | entero | Orden de presentación |
+
+En TSK, las variables de salida no tienen funciones de membresía; su `universe_min` y `universe_max` representan el dominio de presentación y validación. En Mamdani, toda salida debe tener al menos un término y un método de defuzzificación válido.
 
 ### `membership_functions`
 
@@ -161,18 +167,31 @@ Restricciones: parámetros finitos, cantidad correcta para el tipo, etiqueta no 
 | `negated` | booleano | Negación del antecedente |
 | `position` | entero | Orden |
 
-### `rule_consequents`
+### `mamdani_consequents`
 
 | Campo | Tipo | Notas |
 |---|---|---|
 | `id` | UUID/texto | Clave primaria |
 | `rule_id` | UUID/texto | FK a `rules` |
-| `variable_id` | UUID/texto | Debe ser una salida del mismo sistema |
+| `variable_id` | UUID/texto | Debe ser una salida Mamdani del mismo sistema |
 | `term_id` | UUID/texto | Término de esa variable |
 | `weight` | número | Rango propuesto `[0, 1]` |
 | `position` | entero | Orden |
 
-Las restricciones de que variable, término y regla pertenezcan al mismo sistema no se pueden garantizar solo con claves foráneas simples. Se validan en el dominio/servicio y, si hace falta, con restricciones compuestas o triggers probados. No se aceptará una regla que cruce sistemas.
+### `tsk_consequents`
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `id` | UUID/texto | Clave primaria |
+| `rule_id` | UUID/texto | FK a `rules` |
+| `variable_id` | UUID/texto | Debe ser una salida TSK del mismo sistema |
+| `kind` | enumerado | `constant` u `linear` |
+| `constant` | número | Término independiente `c₀` |
+| `coefficients_json` | JSON | Mapa `id_variable_entrada → coeficiente`; vacío en orden 0 |
+| `weight` | número | Rango propuesto `[0, 1]` |
+| `position` | entero | Orden |
+
+Las restricciones de que variable, término y regla pertenezcan al mismo sistema no se pueden garantizar solo con claves foráneas simples. Se validan en el dominio/servicio y, si hace falta, con restricciones compuestas o triggers probados. No se aceptará una regla que cruce sistemas, que mezcle consecuentes Mamdani y TSK, ni una salida TSK con términos o defuzzificación. Los coeficientes de `tsk_consequents` solo pueden referenciar variables de entrada del mismo sistema; las variables eliminadas deben resolverse antes de guardar.
 
 ### `controllers`
 
@@ -219,7 +238,7 @@ Clave compuesta o restricción equivalente para evitar duplicados. La validació
 
 La instantánea es indispensable: si el usuario cambia una regla, una planta o la resolución después de ejecutar, el resultado histórico debe seguir siendo explicable por la configuración que realmente se usó. Las referencias por ID sirven para navegar y relacionar; no sustituyen a la instantánea.
 
-La propia tabla `simulations` es la cola en el MVP: sus estados, marcas de tiempo y campos de reclamación identifican el trabajo. No se propone una tabla `jobs` separada hasta que se externalice la ejecución; si eso ocurre, el adaptador de cola podrá añadirla sin cambiar el dominio.
+La propia tabla `simulations` es la cola en la versión 1.0: sus estados, marcas de tiempo y campos de reclamación identifican el trabajo. No se propone una tabla `jobs` separada hasta que se externalice la ejecución; si eso ocurre, el adaptador de cola podrá añadirla sin cambiar el dominio.
 
 ### `simulation_results`
 
@@ -251,7 +270,7 @@ La propia tabla `simulations` es la cola en el MVP: sus estados, marcas de tiemp
 | Alternativa | Ventajas | Inconvenientes | Recomendación |
 |---|---|---|---|
 | Una fila por muestra | Consultas SQL directas | Millones de filas, escritura lenta, copias de seguridad enormes | No usar |
-| Blobs comprimidos dentro de SQLite | Un solo archivo; copia simple | Base de datos pesada; bloqueos de escritura; difícil inspección y migración | Alternativa para un MVP extremadamente pequeño |
+| Blobs comprimidos dentro de SQLite | Un solo archivo; copia simple | Base de datos pesada; bloqueos de escritura; difícil inspección y migración | Alternativa para una instalación mínima |
 | Artefactos en directorio + metadatos en SQLite | Base ligera, escritura atómica, migración a objetos sencilla | Hay que coordinar respaldo y limpieza de huérfanos | **Recomendada** |
 | Almacenamiento de objetos desde el inicio | Escalable | Infraestructura adicional innecesaria | Diferida |
 
@@ -267,19 +286,19 @@ Se propone guardar series numéricas en un formato binario comprimido (por ejemp
 
 - Las entidades referenciadas por ejecuciones se archivan en lugar de borrarse en cascada.
 - Las ejecuciones y sus resultados no se eliminan automáticamente al archivar una planta o controlador.
-- El MVP puede permitir borrar entidades no referenciadas.
+- La primera entrega puede permitir borrar entidades no referenciadas.
 - La eliminación de un término usado por reglas requiere actualizar esas reglas o rechazar la operación.
 - La limpieza de artefactos huérfanos será una tarea administrativa explícita, nunca una consecuencia accidental de un fallo.
 
 ### Usuarios
 
-- **No aplica en el MVP local:** no hay tabla de usuarios ni autenticación.
+- **No aplica en el modo local de la versión 1.0:** no hay tabla de usuarios ni autenticación.
 - El modelo evita suponer un único propietario inseparable de los datos; al introducir cuentas se añadirá `users`, `projects.owner_id`, reglas de autorización y migración de datos existentes.
 - No se crearán columnas de propietario vacías hasta que se implemente esa fase, salvo decisión contraria del equipo.
 
 ## Camino de migración a otro motor
 
-### Preparación desde el MVP
+### Preparación desde la primera entrega
 
 1. Usar SQLAlchemy y Alembic; no SQL específico de SQLite fuera de la configuración/migraciones.
 2. Modelar tipos con equivalencia razonable: UUID en texto o tipo UUID portable, JSON, fechas con zona horaria, booleanos.
@@ -319,7 +338,7 @@ No se migrará por moda ni por anticipación si esas señales no aparecen.
 
 1. Detectar formato y versión.
 2. Validar estructura y valores; rechazar lo no soportado con explicación.
-3. Mapear términos, reglas y métodos; advertir sobre negaciones de salida y pesos por salida.
+3. Mapear términos, reglas, consecuentes Mamdani y consecuentes funcionales TSK; advertir sobre negaciones de salida, pesos por salida y métodos no representables.
 4. Mostrar vista previa del sistema resultante.
 5. Guardar como un sistema nuevo, sin sobrescribir uno existente.
 6. Generar un informe de diferencias y pérdidas.
@@ -327,20 +346,24 @@ No se migrará por moda ni por anticipación si esas señales no aparecen.
 ## Hitos y fases
 
 1. **Modelo conceptual:** revisar entidades, relación controlador–sistema difuso y instantánea de ejecución.
-2. **Esquema mínimo:** proyectos, plantas, controladores, sistemas difusos, variables, términos y reglas.
+2. **Esquema base:** proyectos, plantas, controladores, sistemas difusos Mamdani/TSK, variables, términos, reglas y consecuentes.
 3. **Ejecuciones y resultados:** simulación, resultado, artefactos y instantánea.
-4. **Operación SQLite:** WAL, FK, bloqueos, respaldo y recuperación.
-5. **Endurecimiento:** restricciones de integridad, pruebas de migración y limpieza de huérfanos.
-6. **Fase 5:** usuarios, propietario y, si se justifica, PostgreSQL/almacenamiento de objetos.
+4. **Intercambio:** mapeo y persistencia de importación/exportación FIS/JSON para Mamdani y TSK, con pérdidas documentadas.
+5. **Operación SQLite:** WAL, FK, bloqueos, respaldo y recuperación.
+6. **Endurecimiento:** restricciones de integridad, pruebas de migración y limpieza de huérfanos.
+7. **Fase 5:** usuarios, propietario y, si se justifica, PostgreSQL/almacenamiento de objetos.
 
 ## Tareas accionables
 
 - Convertir el modelo conceptual en un diccionario de datos revisado por dominio y backend.
 - Definir todos los enumerados y sus reglas de compatibilidad.
+- Definir las restricciones condicionales de Mamdani y TSK y sus pruebas de integridad.
 - Especificar la instantánea de una ejecución y su versión.
 - Diseñar el formato de artefactos y la política de nombres/checksums.
 - Implementar migraciones iniciales con Alembic y una prueba de creación desde cero.
 - Probar restricciones: claves foráneas, nombres únicos, universos, roles y referencias cruzadas.
+- Probar que no se puede guardar un TSK con términos de salida ni un Mamdani con consecuentes funcionales.
+- Probar el mapeo de los ejemplos JSON/FIS del legado y de un FIS TSK nuevo, con reporte de pérdidas.
 - Probar concurrencia básica: API escribiendo mientras el trabajador actualiza estado.
 - Simular reinicio del trabajador y recuperación de latidos.
 - Diseñar y ejecutar un respaldo/restauración de prueba con artefactos.
@@ -356,9 +379,10 @@ No se migrará por moda ni por anticipación si esas señales no aparecen.
 | Instantáneas inconsistentes con el resultado | Resolver y validar todo antes de encolar; guardar la instantánea usada |
 | Eliminar un término deja reglas rotas | Restricciones y validación de dominio; no borrar referencias usadas |
 | Ruta de artefacto inválida o archivo ausente | Rutas relativas, checksum, verificación antes de servir; manejo de error |
-| Se posterga la migración hasta que sea dolorosa | Interfaces desde el MVP; revisión de señales en cada hito |
+| Se posterga la migración hasta que sea dolorosa | Interfaces desde la primera entrega; revisión de señales en cada hito |
 | La importación heredada reproduce defectos | Herramienta con vista previa, validación y reporte de pérdidas |
 | Fuga de datos en respaldos | Política de almacenamiento y acceso; no versionar datos locales |
+| El esquema mezcla consecuentes Mamdani y TSK | Tipo de inferencia obligatorio, tablas separadas y validación de dominio |
 
 ## Criterios de verificación y aceptación
 
@@ -372,7 +396,9 @@ No se migrará por moda ni por anticipación si esas señales no aparecen.
 - El esquema funciona con SQLAlchemy y no depende de sintaxis exclusiva de SQLite para la lógica de aplicación.
 - Un procedimiento de respaldo y restauración está documentado y probado.
 - El procedimiento de migración a otro motor está escrito y revisado antes de que exista una necesidad urgente.
-- No se migran datos del legado en el MVP y la decisión está registrada.
+- No se migran datos del legado automáticamente en la versión 1.0 y la decisión está registrada.
+- Un sistema TSK puede guardarse y recuperarse con sus consecuentes constantes/lineales, pesos y coeficientes sin pérdida.
+- El esquema impide que un sistema TSK contenga términos de salida o métodos de defuzzificación, y que un sistema Mamdani use consecuentes funcionales.
 
 ## Preguntas abiertas
 
@@ -381,4 +407,4 @@ No se migrará por moda ni por anticipación si esas señales no aparecen.
 3. ¿Se necesita versionado de diseños (revisiones inmutables) o basta la instantánea por ejecución?
 4. ¿Cuándo se introducen usuarios y qué alcance tendrán (local, aula, institución)?
 5. ¿Qué formato de exportación es prioritario para resultados: CSV, JSON, ambos?
-6. ¿Se necesita búsqueda de proyectos/reglas en el MVP?
+6. ¿Se necesita búsqueda de proyectos/reglas en la versión 1.0?

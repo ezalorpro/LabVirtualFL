@@ -6,7 +6,7 @@
 
 ## Alcance
 
-Define cómo se preparará, ejecutará, verificará y empaquetará el proyecto, y cómo evolucionará sin convertir el MVP en una plataforma innecesariamente compleja. Incluye entorno local, gestión de dependencias, calidad de código, documentación, empaquetado, despliegue, respaldo y camino hacia fases posteriores.
+Define cómo se preparará, ejecutará, verificará y empaquetará el proyecto, y cómo evolucionará sin convertirlo en una plataforma innecesariamente compleja. Incluye entorno local, gestión de dependencias, calidad de código, documentación, empaquetado, despliegue, respaldo y camino hacia fases posteriores. El objetivo es entregar la aplicación completa; las compuertas de calidad acompañan el alcance, no lo recortan.
 
 ## Objetivos
 
@@ -25,6 +25,7 @@ Define cómo se preparará, ejecutará, verificará y empaquetará el proyecto, 
 - **Frontend:** versión LTS de Node.js y `pnpm`, fijada mediante archivo de configuración y archivo de bloqueo.
 - **Base de datos:** SQLite en un archivo de datos local; no requiere servicio externo.
 - **Trabajador:** proceso separado del mismo proyecto Python. En desarrollo puede levantarse en una terminal; no requiere Redis ni contenedores.
+- **Consola de experimentación:** no forma parte del alcance base. Si se aprueba, será un proceso o servicio aislado, con dependencias de kernel propias y sin acceso a la base ni a los artefactos.
 - **Datos:** directorio configurable, fuera del control de versiones, con base de datos y artefactos.
 - **Navegador:** navegadores modernos actualizados; la matriz exacta se acordará con UX.
 
@@ -35,7 +36,7 @@ Define cómo se preparará, ejecutará, verificará y empaquetará el proyecto, 
 | Entorno y dependencias Python | pip/venv; Poetry; uv | **uv + `pyproject.toml` + archivo de bloqueo** |
 | Gestor frontend | npm; yarn; pnpm | **pnpm** |
 | Configuración local | variables del shell; archivo `.env`; archivo de settings | `.env` no versionado + `.env.example`, variable de entorno para secretos en producción |
-| Ejecución local | procesos gestionados por guiones; Docker Compose; instalador empaquetado | Scripts documentados para el MVP; Compose opcional para reproducibilidad |
+| Ejecución local | procesos gestionados por guiones; Docker Compose; instalador empaquetado | Guiones documentados para el desarrollo local; Compose opcional para reproducibilidad |
 
 `uv` acelera instalación y resolución y produce un archivo de bloqueo reproducible; si el equipo prefiere Poetry, la decisión debe tomarse una sola vez y documentarse. Lo importante es no volver a instalar dependencias a mano a partir de una lista incompleta como en el legado.
 
@@ -75,6 +76,7 @@ El inventario definitivo se aprobará con la pila tecnológica. Las familias pre
 - Pruebas: pytest, Hypothesis, Playwright, herramienta de accesibilidad.
 - Calidad: Ruff, verificador de tipos estático, herramientas de frontend.
 - Frontend: React, TypeScript, Vite y las librerías de UI/gráficas que se elijan, sin mezclar varias soluciones equivalentes sin necesidad.
+- Consola (solo si se aprueba): cliente y kernel de Jupyter o implementación equivalente, aislados del proceso de la API.
 
 No se congelan versiones en este documento porque todavía no se ha iniciado la implementación; sí se exige que queden congeladas antes de la primera entrega.
 
@@ -85,9 +87,10 @@ No se congelan versiones en este documento porque todavía no se ha iniciado la 
 | Gestor de dependencias Python | pip/venv; Poetry; uv | uv con `pyproject.toml` y archivo de bloqueo | Rápido y reproducible; requiere adoptar una herramienta adicional |
 | Versión de Python | 3.7 como el legado; versión actual; versión soportada estable | Versión moderna fijada y probada, al menos 3.12 | Deja atrás binarios antiguos; exige validar dependencias |
 | CI | Plataforma del repositorio; servidor propio; ejecución local | Plataforma del repositorio si existe; compuertas locales equivalentes | Más automatización; depende del alojamiento elegido |
-| Empaquetado del MVP | Solo código fuente; contenedor; instalador | Código fuente con instalación documentada y contenedor opcional | Menos trabajo operativo; el contenedor puede añadirse sin cambiar el dominio |
+| Empaquetado | Solo código fuente; contenedor; instalador | Código fuente con instalación documentada y contenedor opcional | Menos trabajo operativo; el contenedor puede añadirse sin cambiar el dominio |
 | Topología de despliegue | Servicio único todo-en-uno; API + trabajador | API + trabajador en el mismo servidor, con SQLite y artefactos compartidos | Aísla CPU y permite recuperación; requiere gestionar dos procesos |
-| Backups | Copia manual; automática con retención; no hacer | Automatizada, con restauración probada y retención definida | Consume espacio y operación; evita pérdidas |
+| Copias de seguridad | Copia manual; automática con retención; no hacer | Automatizada, con restauración probada y retención definida | Consume espacio y operación; evita pérdidas |
+| Consola Jupyter | Incluirla sin más; módulo aislado; excluirla | Excluirla del alcance base; módulo aislado solo si se aprueba | Es útil para experimentación; exige mucha más superficie de seguridad y operación |
 | Evolución a escala | Migrar desde el inicio a PostgreSQL/Redis; esperar señales | Esperar señales de producto/operación y preparar interfaces | Evita complejidad innecesaria; hay que vigilar que la deuda no crezca |
 
 ## Calidad de código y documentación
@@ -126,12 +129,12 @@ La plataforma concreta se decidirá según el alojamiento. Si el código se publ
 ### Compuertas propuestas
 
 1. Lint, formato y verificación de tipos del backend y frontend.
-2. Pruebas unitarias, de propiedad y de referencia numérica.
+2. Pruebas unitarias, de propiedad y de referencia numérica, incluidas las de Mamdani y TSK.
 3. Pruebas de integración con SQLite temporal y trabajador.
 4. Migraciones desde cero y desde la versión anterior.
 5. Compilación del frontend y del paquete backend.
 6. Auditoría de dependencias y de licencias.
-7. En hitos: E2E, accesibilidad, pruebas de restauración de copia de seguridad y medición comparativas.
+7. En hitos: E2E, accesibilidad, pruebas de restauración de copia de seguridad y mediciones comparativas.
 
 Los resultados deben ser reproducibles y no depender de URLs o servicios no controlados. Las pruebas numéricas usan tolerancias, no comparación de bits, salvo que una operación exacta lo justifique.
 
@@ -142,7 +145,7 @@ Los resultados deben ser reproducibles y no depender de URLs o servicios no cont
 - Un paquete Python instalable con `pyproject.toml`.
 - Un comando de servidor para la API y otro para el trabajador.
 - Configuración por entorno, sin rutas fijas.
-- Versión de aplicación, versión de esquema y versión de semántica del motor visibles y coherentes.
+- Versión de aplicación, versión de esquema y versión de semántica de los motores visibles y coherentes.
 
 ### Frontend
 
@@ -155,15 +158,15 @@ Los resultados deben ser reproducibles y no depender de URLs o servicios no cont
 
 | Forma | Cuándo conviene | Comentario |
 |---|---|---|
-| Procesos locales con guiones documentados | Desarrollo y MVP personal | Menor complejidad; requiere gestionar API, trabajador y frontend |
+| Procesos locales con guiones documentados | Desarrollo y uso personal | Menor complejidad; requiere gestionar API, trabajador y frontend |
 | Contenedor único o Compose | Demostraciones reproducibles, servidor institucional pequeño | Debe persistir base y artefactos en volúmenes; no incluir secretos en la imagen |
 | Instalación administrada por el sistema operativo | Despliegue fijo en una máquina | Útil más adelante; define usuario de servicio, registros y respaldo |
 
-**Recomendación:** documentar primero el arranque local y ofrecer contenedor cuando el flujo MVP esté estable. No se necesita Kubernetes ni orquestación para un laboratorio de un solo servidor.
+**Recomendación:** documentar primero el arranque local y ofrecer contenedor cuando el flujo principal esté estable. No se necesita Kubernetes ni orquestación para un laboratorio de un solo servidor.
 
 ## Despliegue
 
-### Perfil del MVP
+### Perfil de despliegue de la versión 1.0
 
 - Un servidor.
 - Un proceso API.
@@ -177,7 +180,7 @@ Los resultados deben ser reproducibles y no depender de URLs o servicios no cont
 - La API y el trabajador deben iniciar con la configuración validada; si falta una ruta o una versión incompatible, se falla temprano y con mensaje claro.
 - El servicio debe reiniciarse de forma segura: los trabajos interrumpidos se recuperan o se marcan según el estado.
 - Salud de la aplicación: endpoint o mecanismo que compruebe proceso, base de datos y espacio de trabajo.
-- Logs a consola o archivo con rotación; sin datos sensibles.
+- Registros en consola o archivo con rotación; sin datos sensibles.
 - Directorio de datos con permisos restringidos.
 - Límites de disco y aviso cuando el espacio sea bajo.
 - Actualizaciones con migraciones probadas y posibilidad de volver atrás.
@@ -187,26 +190,40 @@ Los resultados deben ser reproducibles y no depender de URLs o servicios no cont
 - No exponer la instancia local a la red sin decidir antes autenticación y TLS.
 - No ejecutar como usuario con privilegios innecesarios.
 - No aceptar archivos grandes o rutas arbitrarias sin validación.
-- No permitir la ejecución de Python del usuario.
+- No permitir ejecución de Python del usuario dentro del proceso de la API; la consola, si se aprueba, se aísla por completo.
 - Mantener actualizadas las dependencias con un proceso revisado.
+
+### Consola aislada (si se aprueba)
+
+La consola Jupyter de `Main Console` no es un componente más de la API. Si el usuario decide incorporarla, necesita un perfil de despliegue propio:
+
+- un proceso o contenedor diferente, con usuario sin privilegios;
+- sin montar la base de datos ni el directorio de artefactos;
+- red deshabilitada por defecto;
+- cuotas de CPU, memoria, disco y tiempo;
+- autenticación y autorización previas;
+- terminación y limpieza de kernels;
+- registro de auditoría sin secretos.
+
+El perfil local monousuario no basta para habilitar esta consola en una red. Sin esas condiciones, permanece deshabilitada.
 
 ## Respaldo y restauración
 
 - **Base de datos:** copia consistente mediante el mecanismo de copia de seguridad de SQLite, no copiando el archivo en caliente sin garantías.
 - **Artefactos:** copia del directorio con manifiesto de checksums.
 - **Configuración:** conservar la configuración no secreta y documentar las variables necesarias para restaurar.
-- **Frecuencia:** depende del uso; en un MVP personal, al menos antes de actualizaciones y de forma periódica.
-- **Restauración de prueba:** debe ensayarse y documentarse. Un copia de seguridad no probado no es una garantía.
+- **Frecuencia:** depende del uso; en una instalación personal, al menos antes de actualizaciones y de forma periódica.
+- **Restauración de prueba:** debe ensayarse y documentarse. Una copia de seguridad no probada no es una garantía.
 - **Retención:** definir cuántas copias se conservan y durante cuánto tiempo.
 - No se versionan bases de datos ni resultados de usuarios en Git.
 
 ## Observabilidad
 
-- Logs estructurados con correlación entre petición y trabajo.
+- Registros estructurados con correlación entre petición y trabajo.
 - Identificador de trabajo, estado, duración y error tipificado.
 - Versión del motor y de la configuración en el registro de ejecución.
 - Métricas mínimas: trabajos en cola, duración, fallos, tamaño de artefactos, uso de disco.
-- No se incorpora una plataforma de observabilidad pesada en el MVP; basta con registros y consultas operativas, siempre que los datos existan.
+- No se incorpora una plataforma de observabilidad pesada en la versión 1.0; basta con registros y consultas operativas, siempre que los datos existan.
 
 ## Evolución del producto
 
@@ -246,10 +263,10 @@ Las decisiones del plan maestro se convertirán en ADR una vez aprobadas. Las pr
 ## Hitos y fases
 
 1. **Entorno reproducible:** dependencias fijadas, archivos de bloqueo, comandos locales y CI básica.
-2. **Calidad:** lint, tipos, pruebas unitarias y de integración en compuertas.
+2. **Calidad:** lint, tipos, pruebas unitarias y de integración en compuertas, incluidas Mamdani y TSK.
 3. **Empaquetado:** compilación del backend y del frontend, y arranque local documentado.
 4. **Operación:** registros, salud, copias de seguridad y restauración.
-5. **MVP desplegable:** perfil de un servidor con volumen persistente.
+5. **Versión 1.0 desplegable:** perfil de un servidor con volumen persistente, TSK, cobertura funcional completa y consola deshabilitada salvo aprobación.
 6. **Evolución:** evaluación de necesidades de escala, autenticación y migración.
 
 ## Tareas accionables
@@ -258,29 +275,31 @@ Las decisiones del plan maestro se convertirán en ADR una vez aprobadas. Las pr
 - Crear `pyproject.toml`, archivo de bloqueo de Python, `package.json` y archivo de bloqueo del frontend.
 - Configurar lint, formato y verificación de tipos.
 - Preparar un `.env.example` sin secretos y documentar las variables.
-- Configurar la CI con las compuertas del MVP.
+- Configurar la CI con las compuertas de la versión 1.0.
 - Documentar el arranque local de API, trabajador y frontend.
 - Implementar un endpoint o comando de salud.
 - Definir el directorio de datos y sus permisos.
 - Escribir el manual de operación de copias de seguridad y restauración, y probarlo.
-- Preparar la primera imagen o paquete de ejecución cuando el MVP funcione.
+- Preparar la primera imagen o paquete de ejecución cuando el flujo principal funcione.
 - Revisar licencias de dependencias y datos.
 - Crear el registro de decisiones y cambiar el estado de las propuestas aprobadas.
+- Definir el perfil de aislamiento y las pruebas de seguridad de la consola solo si se aprueba como módulo.
 
 ## Riesgos y mitigaciones
 
 | Riesgo | Mitigación |
 |---|---|
-| Entorno no reproducible | Lockfiles, versiones fijas y CI desde el inicio |
+| Entorno no reproducible | Archivos de bloqueo, versiones fijas y CI desde el inicio |
 | Dependencias actuales incompatibles con la pila tecnológica | Prueba temprana de instalación y matriz mínima de versiones |
 | Seguridad insuficiente para exponer la instancia | No exponer sin autenticación/TLS; límites; revisión antes de red |
-| Pérdida de datos por copia de seguridad no probado | Manual de operación y prueba periódica de restauración |
+| Pérdida de datos por copia de seguridad no probada | Manual de operación y prueba periódica de restauración |
 | Complejidad operativa prematura | Perfil de un servidor; contenedores solo cuando haga falta |
 | Actualizaciones que rompen resultados históricos | Versionado de motor y esquema; migraciones; compatibilidad leída/exportada |
 | Deuda de dependencias no mantenidas | Revisión periódica y política de actualización |
 | CI lenta que se desactiva | Separar compuertas rápidas y lentas; medir tiempos |
-| Docs desactualizadas | Documentación junto al cambio y revisión en hitos |
+| Documentación desactualizada | Documentación junto al cambio y revisión en hitos |
 | Licencias de datos externos | Inventario y autorización antes de redistribuir datos de prueba |
+| La consola ejecuta código arbitrario en el servidor | Fuera del alcance base; aislamiento, autenticación, cuotas y auditoría si se aprueba |
 
 ## Criterios de verificación y aceptación
 
@@ -288,18 +307,20 @@ Las decisiones del plan maestro se convertirán en ADR una vez aprobadas. Las pr
 - El entorno se reproduce con las versiones fijadas.
 - Las compuertas de lint, tipos, unitarias e integración están definidas y activas.
 - Existe una compilación reproducible del backend y del frontend.
-- El despliegue del MVP no requiere servicios externos más allá de un servidor y almacenamiento local.
+- La CI ejecuta las pruebas de Mamdani y TSK y no certifica una versión sin ambos tipos de inferencia.
+- El despliegue de la versión 1.0 no requiere servicios externos más allá de un servidor y almacenamiento local, salvo el módulo de consola si se aprueba.
 - Hay un procedimiento de copia de seguridad y restauración probado.
 - Los datos y secretos no están versionados.
 - Las versiones de aplicación, esquema y motor se pueden consultar.
 - Las decisiones aprobadas están registradas como ADR.
 - La ruta de evolución a multiusuario/PostgreSQL/objetos está documentada y condicionada a señales concretas.
+- Si la consola no se aprueba, el despliegue no expone ejecución de código; si se aprueba, cumple el aislamiento y las pruebas descritas.
 
 ## Preguntas abiertas
 
 1. ¿Cuál será la plataforma de alojamiento y el sistema operativo del servidor?
 2. ¿El proyecto se alojará en un servicio que dicte el CI (por ejemplo, GitHub) o en infraestructura propia?
-3. ¿Se prefiere un contenedor desde el MVP o basta con procesos locales documentados?
+3. ¿Se prefiere un contenedor desde la primera entrega o basta con procesos locales documentados?
 4. ¿Hay requisitos de disponibilidad, retención o tamaño de datos?
 5. ¿Quién administrará copias de seguridad y actualizaciones?
 6. ¿Qué licencia y política de contribución se adoptarán?

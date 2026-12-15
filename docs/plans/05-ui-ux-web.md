@@ -15,7 +15,7 @@ Define el producto desde el punto de vista del usuario: qué tareas debe complet
 - Reducir errores de entrada y hacer que los errores sean recuperables.
 - Cumplir un nivel de accesibilidad WCAG 2.2 AA en los flujos principales.
 - Evitar la sobrecarga de pestañas anidadas y diálogos modales del legado.
-- Servir como base para un producto que pueda crecer a análisis clásico, más esquemas y colaboración.
+- Servir como base para la aplicación completa: análisis clásico, sintonización, Mamdani, TSK, simulación, comparación y colaboración futura.
 
 ## Principios de experiencia
 
@@ -38,7 +38,7 @@ Son supuestos a validar con el usuario, no investigaciones ya realizadas.
 | Docente | Preparar demostraciones reproducibles y comparar configuraciones | Crea un ejemplo, guarda el proyecto, comparte los resultados en clase |
 | Ingeniero o investigador | Probar y documentar diseños con mayor rigor | Define un sistema, ajusta reglas, simula, exporta datos y vuelve a ejecutar |
 
-En el MVP no hay cuentas ni compartición. "Compartir" puede significar exportar o mostrar el proyecto en la misma instalación; la colaboración formal queda para una fase posterior.
+En la versión 1.0 en modo local no hay cuentas ni compartición. "Compartir" puede significar exportar o mostrar el proyecto en la misma instalación; la colaboración formal queda para una fase posterior.
 
 ## Arquitectura de información
 
@@ -54,19 +54,23 @@ Inicio / Proyectos
 │   │   ├── Lista
 │   │   └── Controlador
 │   │       ├── Estructura
-│   │       ├── Sistema difuso
+│   │       ├── Sistema difuso (Mamdani o TSK)
 │   │       │   ├── Variables y términos
 │   │       │   ├── Reglas
 │   │       │   └── Probar inferencia
 │   │       └── Composición
+│   ├── Herramientas clásicas
+│   │   ├── Análisis
+│   │   └── Sintonización PID
 │   ├── Simulaciones
 │   │   ├── Nueva simulación
 │   │   └── Ejecución / resultados
+│   ├── Comparación
 │   └── Ajustes del proyecto
 └── Ayuda y ejemplos
 ```
 
-La navegación global tiene como máximo cuatro destinos primarios: **Proyectos**, **Proyecto actual**, **Ejecuciones** y **Ayuda**. Las herramientas clásicas que se añadan en el futuro tendrán su propio espacio dentro del proyecto, no un nivel superior que compita con el flujo difuso.
+La navegación global tiene como máximo cuatro destinos primarios: **Proyectos**, **Proyecto actual**, **Ejecuciones** y **Ayuda**. Las herramientas clásicas forman parte del proyecto y no compiten con el flujo difuso. La consola de `Main Console` no se incluye en la versión 1.0; si se aprueba como módulo aislado, tendrá una entrada y una vista propias, fuera del proceso principal.
 
 ### Reglas de navegación
 
@@ -74,7 +78,7 @@ La navegación global tiene como máximo cuatro destinos primarios: **Proyectos*
 - Cambiar de sección no pierde cambios sin guardar; se avisa antes de salir.
 - Las acciones de lectura y simulación se pueden retomar desde el historial del proyecto.
 - No se usan pestañas anidadas más de dos niveles; en el editor difuso se prefieren secciones con anclas o pestañas de primer nivel.
-- La URL es compartible dentro de una instalación (por ejemplo, enlace a una ejecución concreta), aunque no haya autenticación en el MVP.
+- La URL es compartible dentro de una instalación (por ejemplo, enlace a una ejecución concreta), aunque no haya autenticación en el modo local.
 
 ## Flujos principales
 
@@ -88,23 +92,27 @@ La navegación global tiene como máximo cuatro destinos primarios: **Proyectos*
 
 Criterios de éxito: puede crear una planta válida sin escribir JSON y sin recibir un diálogo modal genérico.
 
-### Flujo 2 · Diseñar un sistema difuso
+### Flujo 2 · Diseñar un sistema difuso Mamdani o TSK
 
-1. Crea un controlador difuso en el proyecto, desde cero o desde una plantilla mínima.
-2. Define entradas y salidas, sus universos y unidades.
-3. Añade términos y ajusta funciones de membresía; ve la curva y sus valores numéricos.
-4. Crea reglas en lenguaje natural estructurado ("SI error es negativo … ENTONCES …").
-5. El sistema valida referencias, rangos y reglas incompletas.
-6. Guarda el sistema.
+1. Crea un sistema difuso en el proyecto, desde cero, desde una plantilla o desde un ejemplo importado.
+2. Elige el tipo de inferencia: **Mamdani** o **TSK**. La elección condiciona las salidas y los consecuentes.
+3. Define entradas y salidas, sus universos, dominios y unidades.
+4. Añade términos y ajusta funciones de membresía de las entradas; en Mamdani, también de las salidas. En TSK, las salidas son numéricas y no tienen términos.
+5. Crea reglas:
+   - Mamdani: "SI error es negativo … ENTONCES señal de control es baja", con peso.
+   - TSK: "SI error es negativo … ENTONCES señal de control = c₀ + c₁·error + …", con coeficientes y peso.
+6. El sistema valida referencias, rangos y reglas incompletas.
+7. Guarda el sistema.
 
-Criterios de éxito: una regla se puede crear y corregir con teclado; no hace falta arrastrar puntos para definir una función.
+Criterios de éxito: una regla de cualquier tipo se puede crear y corregir con teclado; no hace falta arrastrar puntos para definir una función ni escribir fórmulas libres.
 
 ### Flujo 3 · Probar la inferencia
 
 1. Abre **Probar inferencia** con los valores de entrada.
-2. Ve el grado de pertenencia de cada término, las reglas activadas, la contribución de cada consecuente y el valor nítido de salida.
-3. Si no se activa ninguna regla, ve una explicación clara y no un valor cero sin contexto.
-4. Puede cambiar un valor y volver a evaluar sin recargar la página.
+2. Ve el grado de pertenencia de cada término, las reglas activadas y su grado de disparo.
+3. En Mamdani ve la contribución de cada consecuente y el conjunto agregado antes de defuzzificar; en TSK ve el valor de cada consecuente y el promedio ponderado.
+4. Si no se activa ninguna regla o la suma de pesos TSK es cero, ve una explicación clara y no un valor cero sin contexto.
+5. Puede cambiar un valor y volver a evaluar sin recargar la página.
 
 Criterios de éxito: el usuario puede explicar por qué la salida cambió entre dos entradas.
 
@@ -121,7 +129,14 @@ Criterios de éxito: la interfaz nunca se bloquea; el usuario sabe si la simulac
 
 ### Flujo 5 · Revisar y comparar resultados
 
-En el MVP, el usuario revisa una ejecución y su configuración. La comparación lado a lado de dos ejecuciones y la superposición de curvas se planifican como una ampliación, porque son valiosas pero no imprescindibles para el primer corte.
+El usuario revisa una ejecución y su configuración, y puede comparar dos o más ejecuciones de un proyecto. La comparación lado a lado y la superposición de curvas forman parte de la versión 1.0; no se postergan como una función opcional.
+
+### Flujo 6 · Analizar y sintonizar un sistema clásico
+
+1. Elige una planta del proyecto o crea una específica.
+2. Ejecuta el análisis requerido: escalón, impulso, Bode, Nyquist, lugar de las raíces o Nichols.
+3. Para sintonización, elige ajuste manual, Ziegler-Nichols, Cohen-Coon o CSV.
+4. Revisa parámetros, respuesta y avisos; guarda el resultado si quiere conservarlo.
 
 ## Pantallas y componentes
 
@@ -145,28 +160,30 @@ En el MVP, el usuario revisa una ejecución y su configuración. La comparación
 - Formulario en secciones: identidad, dominio temporal, representación, parámetros y retardo.
 - Coeficientes como filas editables con orden y signo claros; alternativa de pegar una lista solo si se valida.
 - Resumen de la forma de la función de transferencia si es posible.
-- Advertencias claras para retardo continuo no soportado en el MVP.
+- Retardo continuo, dominios temporal y métodos de discretización disponibles en la versión 1.0; si una combinación no estuviera soportada, se explica antes de guardar.
 - Validación en línea antes de guardar y también en servidor.
 
 ### 4. Editor de controlador
 
-- **Estructura:** tipo de controlador y bloques. En el MVP, catálogo reducido claramente etiquetado.
+- **Estructura:** tipo de controlador y bloques. La versión 1.0 incluye el catálogo de esquemas del legado, presentado como composiciones legibles.
 - **Composición:** parámetros del bloque clásico (por ejemplo, Kp, Ki, Kd) y referencia al bloque difuso.
 - **Resumen:** qué entradas del controlador existen y qué salida produce.
-- Se evita un editor de nodos y conexiones en el MVP; se describe la composición y se podrá visualizar en un diagrama estático.
+- Se evita un editor libre de nodos y conexiones en la versión 1.0; se describe la composición y se puede visualizar en un diagrama estático.
 
 ### 5. Editor de sistema difuso
 
 La vista se organiza en un encabezado persistente con nombre, estado de validez y acciones **Guardar**, **Probar inferencia** y **Simular**. Debajo, secciones:
 
+- **Tipo:** Mamdani o TSK, con explicación de las diferencias; no se cambia de tipo sin conversión explícita.
 - **Variables:** lista de entradas y salidas; añadir, ordenar y editar.
-- **Términos:** por variable, con gráfica, tabla de parámetros y tipo de función.
+- **Términos:** por variable de entrada y, en Mamdani, por variable de salida, con gráfica, tabla de parámetros y tipo de función. En TSK, las salidas no muestran términos ni defuzzificación.
 - **Reglas:** lista de reglas legibles y editor de una regla.
 - **Resumen de inferencia:** operadores, resolución y política de entrada fuera de rango.
 
 #### Variables y términos
 
 - Formulario incompleto permitido mientras se edita, pero el estado de validez es visible.
+- En TSK, las salidas muestran su dominio y unidad, no una biblioteca de términos ni un método de defuzzificación.
 - Cada término muestra nombre, tipo, parámetros y una muestra de la curva.
 - La gráfica de funciones de membresía se puede explorar con teclado y tiene una tabla equivalente.
 - Cambiar el tipo de función advierte que la transformación de parámetros puede no ser exacta; no se hace de forma silenciosa.
@@ -176,16 +193,18 @@ La vista se organiza en un encabezado persistente con nombre, estado de validez 
 #### Reglas
 
 - Formato principal: una fila por regla con frase estructurada, conector, antecedentes, consecuentes, peso y estado habilitado.
-- Editor de regla con selectores de variable/término y casilla de negación; no se escribe sintaxis libre en el MVP.
+- Editor de regla con selectores de variable/término y casilla de negación; no se escribe sintaxis libre.
+- En TSK, el editor de consecuente muestra el valor constante y un coeficiente por variable de entrada, con controles numéricos. No es un campo de fórmula libre.
+- El editor de una regla TSK deja claro que no se aplica defuzzificación y que la salida es un promedio ponderado.
 - Advertencia si una regla no puede dispararse por falta de términos o referencias.
-- Una regla con múltiples consecuentes muestra cada peso por separado.
+- Una regla con múltiples consecuentes muestra cada peso por separado; en TSK, cada salida tiene su propia función constante o lineal.
 - Posibilidad de duplicar una regla para crear variantes sin reescribir todo.
 - La matriz de reglas (entradas contra salidas) puede ofrecerse como vista auxiliar cuando haya una o dos entradas; no es el único editor ni la estructura de datos.
 
 #### Prueba de inferencia
 
 - Entradas numéricas con unidad y rango visibles.
-- Paneles de: pertenencia, reglas activadas con su grado, salida agregada y valor nítido.
+- Paneles de: pertenencia, reglas activadas con su grado y, según el tipo, salida agregada y valor nítido (Mamdani) o valores de consecuentes y promedio ponderado (TSK).
 - Explicación cuando no hay reglas activas o la salida no está definida.
 - El resultado se actualiza tras una acción explícita o con una pequeña demora controlada; no se dispara una petición por cada pulsación sin límite.
 - La traza no se muestra por defecto en simulaciones largas; es una herramienta de inspección.
@@ -205,16 +224,37 @@ La vista se organiza en un encabezado persistente con nombre, estado de validez 
 - Progreso cuando sea fiable; si no, un mensaje de fase en lugar de un porcentaje inventado.
 - Errores con causa, configuración relevante y acción sugerida.
 - Resultados: gráfica de señales con ejes, unidades, leyenda y acceso a los datos subyacentes.
+- Resultados explicables: tipo de inferencia, operadores, resolución Mamdani y versión de motores.
 - Debajo o en panel accesible, tabla de datos (al menos resumen y primeras/últimas muestras) y descarga.
 - La configuración usada es consultable aunque la planta o el controlador se hayan editado después.
 
-### 8. Ayuda y ejemplos
+### 8. Herramientas clásicas
+
+- **Análisis:** selección de planta, dominio temporal, tipo de análisis y opciones de retardo/discretización; resultados en gráfica y tabla.
+- **Sintonización PID:** ajuste manual, Ziegler-Nichols, Cohen-Coon y flujo de importación CSV; parámetros calculados, respuesta y advertencias.
+- Los resultados del análisis y la sintonización pueden guardarse como ejecuciones o exportarse.
+
+### 9. Comparación de ejecuciones
+
+- Selección de dos o más ejecuciones del proyecto.
+- Superposición de señales con colores, patrones y leyendas diferenciadas.
+- Tabla de configuración y métricas comparadas, incluidas versiones y tipo de controlador.
+- Exportación del conjunto comparado y de las gráficas.
+
+### 10. Ayuda y ejemplos
 
 - Glosario de términos en español.
-- Ejemplo guiado de un controlador PD difuso y una planta sencilla.
-- Explicación de operadores y métodos de defuzzificación.
-- Advertencia sobre las limitaciones del MVP (por ejemplo, retardo continuo).
+- Ejemplo guiado de un controlador PD difuso Mamdani y de un controlador TSK equivalente.
+- Explicación de operadores, métodos de defuzzificación y promedio ponderado TSK.
+- Catálogo de ejemplos del legado revisados y explicados.
+- Limitaciones declaradas de la versión 1.0 y de las extensiones.
 - No sustituye documentación de referencia; debe enlazarla.
+
+### 11. Consola de experimentación (solo si se aprueba)
+
+- No forma parte de la versión 1.0. Si se incorpora, tendrá una vista separada con sesión, salida y control de limpieza.
+- Mostrará de forma inequívoca que se ejecuta en un entorno aislado y que no tiene acceso a proyectos, base de datos ni artefactos.
+- El detalle de seguridad corresponde a [03](./03-arquitectura-backend.md) y [07](./07-infraestructura-despliegue-evolucion.md).
 
 ## Criterios de usabilidad
 
@@ -229,7 +269,7 @@ La vista se organiza en un encabezado persistente con nombre, estado de validez 
 
 ## Accesibilidad
 
-El objetivo del MVP es **WCAG 2.2 nivel AA** en los flujos principales. Como mínimo:
+El objetivo de la versión 1.0 es **WCAG 2.2 nivel AA** en los flujos principales. Como mínimo:
 
 - Toda la funcionalidad es operable por teclado; no hay trampas de foco.
 - El foco es visible y el orden de tabulación sigue una secuencia lógica.
@@ -254,10 +294,10 @@ El objetivo del MVP es **WCAG 2.2 nivel AA** en los flujos principales. Como mí
 
 ## Responsive y dispositivos
 
-- **Prioridad MVP:** escritorio con ventana amplia, porque el editor de reglas y las gráficas requieren espacio.
+- **Prioridad de la versión 1.0:** escritorio con ventana amplia, porque el editor de reglas y las gráficas requieren espacio.
 - **Tableta:** consulta de proyectos, estado de ejecuciones y resultados; edición básica si la disposición lo permite.
-- **Móvil:** consulta de estado y resultados; no se promete edición completa en el MVP.
-- El layout no depende de un ancho fijo ni de arrastrar ventanas; se adapta con consultas de contenedor o recursos equivalentes.
+- **Móvil:** consulta de estado y resultados; no se promete edición completa en la versión 1.0.
+- La disposición no depende de un ancho fijo ni de arrastrar ventanas; se adapta con consultas de contenedor o recursos equivalentes.
 - No se usa desplazamiento horizontal global para ocultar tablas mal diseñadas; se ofrecen vistas o desplazamiento local accesible.
 
 ## Decisiones de interfaz, alternativas y contrapartidas
@@ -284,7 +324,7 @@ Las librerías concretas se decidirán al iniciar la implementación, no en esta
 
 ## Pruebas de usabilidad
 
-Antes de cerrar el MVP se propone:
+Antes de cerrar la versión 1.0 se propone:
 
 - Probar el flujo completo con entre 3 y 5 personas del perfil objetivo, si es posible.
 - Pedir que creen una planta, un controlador difuso, prueben una entrada y ejecuten una simulación.
@@ -294,12 +334,13 @@ Antes de cerrar el MVP se propone:
 
 ## Hitos y fases
 
-1. **Mapa de flujos y wireframes de baja fidelidad** para proyecto, diseño difuso, prueba y resultado.
-2. **Prototipo de interacción** de reglas y funciones de membresía con teclado.
-3. **MVP de interfaz:** vistas mínimas conectadas a la API; estados vacíos, de error y de carga.
-4. **Accesibilidad y responsive:** revisión WCAG, pruebas de teclado y lector de pantalla.
-5. **Validación con usuarios:** sesiones moderadas y ajustes.
-6. **Ampliaciones:** comparación de ejecuciones, análisis clásico, importación FIS y edición colaborativa, según prioridad.
+1. **Mapa de flujos y wireframes de baja fidelidad** para proyecto, diseño Mamdani/TSK, prueba, simulación, análisis clásico y comparación.
+2. **Prototipo de interacción** de reglas, consecuentes TSK y funciones de membresía con teclado.
+3. **Primera interfaz operativa:** vistas conectadas a la API para el flujo principal; estados vacíos, de error y de carga.
+4. **Cobertura de pantallas:** análisis clásico, sintonización, esquemas, FIS/JSON, comparación y superficies.
+5. **Accesibilidad y responsive:** revisión WCAG, pruebas de teclado y lector de pantalla.
+6. **Validación con usuarios:** sesiones moderadas y ajustes antes de cerrar la versión 1.0.
+7. **Consola (solo si se aprueba):** vista separada y aislada; no bloquea la entrega del laboratorio.
 
 ## Tareas accionables
 
@@ -308,18 +349,20 @@ Antes de cerrar el MVP se propone:
 - Diseñar wireframes de los cinco flujos principales.
 - Definir el lenguaje de estados y errores de interfaz.
 - Prototipar el editor de reglas y el editor de funciones de membresía para teclado.
+- Prototipar el editor de consecuentes TSK de orden 0 y 1 y su probador de inferencia.
 - Especificar las alternativas textuales de las gráficas.
 - Definir la política de guardado y de cambios sin guardar.
 - Diseñar las vistas de ejecución en cola, ejecutando, fallo y éxito.
+- Diseñar las vistas de análisis clásico, sintonización y comparación.
 - Elegir librería de componentes y de gráficas con prueba de accesibilidad.
 - Preparar una lista de verificación WCAG 2.2 AA por flujo.
-- Realizar pruebas de usabilidad antes de añadir funciones fuera del MVP.
+- Realizar pruebas de usabilidad en cada hito de entrega.
 
 ## Riesgos y mitigaciones
 
 | Riesgo | Mitigación |
 |---|---|
-| La edición de reglas se vuelve un editor de programación | Formularios estructurados; sintaxis libre fuera del MVP; validación guiada |
+| La edición de reglas o de consecuentes TSK se vuelve un editor de programación | Formularios estructurados; sin sintaxis libre; validación guiada |
 | El editor de funciones depende del ratón | Campos numéricos y tabla; arrastre opcional; pruebas de teclado |
 | Las gráficas ocultan información a usuarios con discapacidad | Tablas equivalentes, resúmenes textuales y contraste |
 | Se replica la estructura de pestañas de Qt | Revisión de arquitectura de información y pruebas de tareas |
@@ -338,15 +381,17 @@ Antes de cerrar el MVP se propone:
 - La UI distingue estados de trabajo y no bloquea la navegación durante una simulación.
 - El estado de cambios sin guardar está definido y probado.
 - La interfaz no reutiliza ni imita literalmente la disposición de la ventana Qt.
+- La interfaz permite crear, probar y simular un sistema TSK sin mostrar términos de salida ni controles de defuzzificación.
+- Las herramientas de análisis clásico y sintonización están accesibles desde el proyecto y no compiten con el editor difuso.
 - Se ha probado el flujo con usuarios o, si no fue posible, se documenta la limitación y se compensa con revisión heurística.
-- Las limitaciones del MVP son visibles y no se presentan como errores del usuario.
+- Las limitaciones conocidas del producto son visibles y no se presentan como errores del usuario.
 
 ## Preguntas abiertas
 
 1. ¿El público principal es estudiante, docente, investigador o una mezcla? ¿Qué nivel de conocimiento previo se asume?
 2. ¿Se necesita edición completa en tableta o solo consulta?
 3. ¿Se requiere idioma inglés además de español?
-4. ¿Se desea un tema oscuro desde el MVP u otra preferencia visual?
-5. ¿Qué nivel de comparación de resultados es prioritario después del MVP?
+4. ¿Se desea un tema oscuro desde la versión 1.0 u otra preferencia visual?
+5. ¿Qué métricas y visualizaciones de comparación son prioritarias dentro de la versión 1.0?
 6. ¿Se alojará en una red institucional o en una máquina personal?
 7. ¿Hay requisitos de marca, instituciones o accesibilidad adicionales?

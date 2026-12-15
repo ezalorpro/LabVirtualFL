@@ -34,9 +34,10 @@ Las referencias se jerarquizan así:
 |---|---|---|---|
 | Marco de pruebas | unittest; pytest; prueba manual | pytest con extensiones | Menos código repetitivo y mejor integración; se agrega una dependencia de desarrollo |
 | Pruebas de propiedades | Casos fijos solamente; Hypothesis | Casos fijos para la definición y Hypothesis para invariantes | Mayor cobertura de bordes; requiere acotar generadores y tiempos de ejecución |
-| Oráculo del motor | Un solo solucionadores externo; el legado; varias referencias | Al menos dos referencias independientes según el caso | Más coste de análisis; permite detectar errores de la propia referencia |
+| Oráculo del motor | Un solo solucionador externo; el legado; varias referencias | Al menos dos referencias independientes según el caso y el tipo de inferencia | Más coste de análisis; permite detectar errores de la propia referencia |
+| Oráculo TSK | scikit-fuzzy; solo cálculos a mano; MATLAB/otro solucionador | Cálculos analíticos más una herramienta externa de Sugeno (por ejemplo MATLAB), con parámetros documentados | scikit-fuzzy no cubre TSK; se evita validar el motor contra sí mismo |
 | Defuzzificación de referencia | Mismo algoritmo del motor; cálculo a mano; integración independiente de alta resolución | Casos a mano e integración independiente para los métodos basados en área | Más trabajo inicial; evita la validación circular |
-| Fixtures de la tesis | Copiar todos los archivos; no usar ninguno; corpus curado | Corpus mínimo con procedencia, condiciones y licencia | Se pierde cobertura masiva; se gana trazabilidad y mantenimiento |
+| Datos de prueba de la tesis | Copiar todos los archivos; no usar ninguno; corpus curado | Corpus mínimo con procedencia, condiciones y licencia | Se pierde cobertura masiva; se gana trazabilidad y mantenimiento |
 | Pruebas de interfaz | Solo unitarias; pruebas E2E con Playwright | Unitarias/integración para matemáticas y E2E para flujos y accesibilidad | Requiere navegador y estabilidad; cubre lo que las unitarias no ven |
 | Comparación con referencias externas | Aceptar parecido visual; automatizar solo casos con datos y configuración | Automatizar donde exista evidencia reproducible y revisar el resto manualmente | No toda la tesis queda automatizada; no se finge una tolerancia que no existe |
 | Política de rendimiento | Umbrales estrictos por commit; seguimiento periódico | Medición en hitos y tendencias; compuertas amplias en integración | Menos protección inmediata; se evita una suite frágil |
@@ -96,7 +97,24 @@ Cada método tiene casos con geometría conocida:
 
 No se confundirá la precisión de visualización con la tolerancia de cálculo. Los valores se redondean solo al presentar.
 
-### 4. Convergencia y semántica discreta
+### 4. Takagi-Sugeno-Kang
+
+TSK se valida con casos independientes de Mamdani:
+
+- Una regla TSK de orden 0 devuelve exactamente su constante.
+- Dos reglas con disparos conocidos y constantes distintas devuelven el promedio ponderado esperado.
+- Una regla de orden 1 reproduce una función lineal `c₀ + Σ cᵢxᵢ` dentro del dominio de sus entradas.
+- Varias reglas de primer orden sobre una función lineal conocida aproximan la salida y permiten comprobar la partición del espacio de entrada.
+- Los pesos por consecuente modifican la ponderación sin alterar el valor de las reglas con peso cero.
+- Una salida sin activaciones devuelve error, no cero.
+- Varias salidas se calculan de forma independiente y con sus propios pesos.
+- Los coeficientes referencian variables de entrada por identidad; reordenar la interfaz no cambia el resultado.
+- Una regla TSK no se evalúa mediante defuzzificación ni sus salidas tienen términos lingüísticos.
+- La evaluación de un consecuente TSK es invariante frente al redondeo de visualización.
+
+Se comparará con una implementación de referencia sencilla y con una herramienta externa que soporte Sugeno. La coincidencia con Mamdani en los antecedentes no exime de validar la etapa de salida.
+
+### 5. Convergencia y semántica discreta
 
 La resolución de salida es configurable. Para cada caso de referencia se calculará con al menos dos resoluciones y se observará la diferencia. Se propone:
 
@@ -108,7 +126,7 @@ La resolución de salida es configurable. Para cada caso de referencia se calcul
 
 La decisión final de resolución y algoritmo de integración se toma con esta evidencia, no por heredar 501.
 
-### 5. Comparación con el legado
+### 6. Comparación con el legado
 
 El legado se usará para:
 
@@ -124,7 +142,7 @@ No se usará para:
 
 ## Corpus de referencia
 
-### Casos propios mínimos
+### Casos propios base
 
 Se crearán casos pequeños y legibles que cubran:
 
@@ -140,10 +158,12 @@ Se crearán casos pequeños y legibles que cubran:
 10. Una planta continua con solución analítica controlada por PID.
 11. Una planta discreta con retardo entero, verificando el desplazamiento exacto de muestras.
 12. Un lazo cerrado con controlador difuso, con solución de referencia independiente.
+13. Un TSK de orden 0 con una y varias reglas, y otro de orden 1 que reproduzca una función lineal conocida.
+14. Un TSK con dos salidas, pesos distintos, una regla deshabilitada y una salida sin activaciones.
 
 ### Datos de la tesis y del repositorio
 
-El material de `comparisonFiles` y las tablas de la tesis permiten construir datos de prueba, pero no se copiarán de forma indiscriminada. Cada dato de prueba deberá incluir:
+El material de `Archivos latex - tesis`, `comparisonFiles`, `Ejemplo de controladores difusos` y las tablas de la tesis permiten construir datos de prueba, pero no se copiarán de forma indiscriminada. Cada dato de prueba deberá incluir:
 
 - Nombre y propósito.
 - Origen exacto (archivo, tabla, figura o página de la tesis).
@@ -157,7 +177,9 @@ El material de `comparisonFiles` y las tablas de la tesis permiten construir dat
 ### Casos con evidencia externa
 
 - **Tablas 6 y 7 de la tesis:** entradas y salidas de dos controladores difusos. La tabla 6 muestra una diferencia porcentual promedio pequeña entre herramientas. La tabla 7 es útil para SOM si se usa SciLab, porque la propia tesis reporta un comportamiento incorrecto de MATLAB para ese método.
-- **Archivos FIS de comparación:** permiten comprobar importación y evaluación, con las limitaciones de FIS documentadas.
+- **Fuentes LaTeX de la tesis:** las ecuaciones y tablas se citan por archivo y etiqueta, no solo por página del PDF; esto permite rastrear una fórmula hasta su definición.
+- **Archivos FIS de comparación:** permiten comprobar importación y evaluación, con las limitaciones de FIS documentadas. El corpus incluye FIS de tipo Mamdani con métodos centroid y SOM; los FIS TSK se construirán como casos nuevos.
+- **Ejemplos JSON de `Ejemplo de controladores difusos`:** 22 diseños válidos en estructura, con 1–3 entradas, 1–3 salidas y 1–29 reglas; se usan como regresiones y plantillas después de clasificarlos.
 - **Respuestas de simulación:** solo si se dispone de datos numéricos o condiciones reproducibles; las comparaciones visuales no son una tolerancia automática.
 
 La discrepancia ya reconocida del PI difuso con retardo de 0,5 s debe tratarse como un caso de investigación. No se convertirá en un test que exija "parecerse al legado". Se construirá una referencia independiente y se documentará si el nuevo resultado difiere de MATLAB/SciLab y por qué.
@@ -168,8 +190,9 @@ Las referencias se usarán de forma explícita, no como autoridad vaga:
 
 - **Tesis:** definiciones y ecuaciones de funciones de membresía (41–47), reglas, implicación, agregación y defuzzificación (48–54), tablas de comparación 6 y 7, y descripción de los esquemas de control. La tesis actúa como fuente del dominio, no como especificación de implementación.
 - **Bibliografía citada por la tesis:** Ponce (2010) para lógica difusa y defuzzificación; Riid (2002) para conjuntos difusos, operadores y sistemas transparentes. Cualquier fórmula que se adopte de allí debe quedar identificada en el caso de prueba.
-- **Implementaciones de referencia:** scikit-fuzzy, en una versión fijada para pruebas y separada del motor de producción, y una implementación de prueba deliberadamente simple para los casos clave. Su comportamiento se documenta; no se presume correcto.
-- **Herramientas externas:** MATLAB y SciLab, con versión, función utilizada, solver, parámetros y método de interpolación registrados. Sus errores conocidos se excluyen como oráculos o se señalan en el caso.
+- **Literatura TSK:** Takagi y Sugeno (1985), *Fuzzy identification of systems and its applications to modeling and control*, y Sugeno y Kang (1988), *Structure identification of fuzzy model*, para la formulación de consecuentes funcionales y el mecanismo de promedio ponderado; cualquier convención de pesos y operadores se documenta en el caso.
+- **Implementaciones de referencia:** scikit-fuzzy, en una versión fijada para pruebas de Mamdani y separada del motor de producción; una implementación de prueba deliberadamente simple para defuzzificación, Mamdani y TSK. Su comportamiento se documenta; no se presume correcto.
+- **Herramientas externas:** MATLAB y SciLab, con versión, función utilizada, solucionador, parámetros y método de interpolación registrados. Sus errores conocidos se excluyen como oráculos o se señalan en el caso.
 - **Documentación de las bibliotecas numéricas:** SciPy y `python-control` para la semántica de integración, discretización y tolerancias que use el adaptador. La versión debe quedar registrada.
 
 ## Tolerancias: propuesta inicial
@@ -181,6 +204,7 @@ Las tolerancias definitivas deben aprobarse con el equipo. Esta tabla fija el cr
 | Fórmula cerrada de función de membresía | `1e-12` absoluta o relativa en valores de escala unitaria | La implementación usa doble precisión; el caso debe ser numéricamente estable |
 | Operador booleano difuso evaluado con valores dados | `1e-12` | Comparación directa |
 | Motor contra implementación independiente con la misma malla y semántica | `1e-9` relativa en salidas de escala unitaria | Si difiere, revisar primero la semántica |
+| TSK contra cálculo analítico o implementación independiente | `1e-12` para constantes y `1e-9` relativa para funciones lineales | La operación es algebraica, sin malla de defuzzificación |
 | Defuzzificación contra referencia de alta resolución | A fijar con prueba de convergencia; objetivo inicial `1e-4` relativo para el error de malla | No usar el mismo algoritmo como única referencia |
 | Tablas publicadas con pocos decimales | Media unidad del último decimal mostrado o redondeo documentado | Por ejemplo, no exigir más de dos decimales a una tabla que muestra dos |
 | Simulación contra solución analítica de un caso lineal | Objetivo inicial: error máximo absoluto `1e-4` veces la escala de la señal y RMSE `5e-4` de la escala | Calibrar con el caso; registrar solucionador y tolerancias |
@@ -206,12 +230,12 @@ Para detectar convergencia, se comparan al menos dos resoluciones o tolerancias.
 
 - Para sistemas continuos con solucionador adaptativo: validar tolerancias, tamaño de paso máximo, eventos y salida en tiempos solicitados.
 - Para sistemas discretos: validar el índice temporal, el número de muestras y la convención de retardo. Un error de un paso es un defecto, no una tolerancia.
-- No se promete comparar retardos continuos hasta que exista una implementación definida y una referencia; se marcarán como no soportados.
+- Los retardos continuos forman parte del alcance de la versión 1.0; no se marcarán como soportados hasta contar con una implementación definida y una referencia de validación.
 - Las no linealidades duras (saturación, conmutación, reglas difusas) deben probarse con pasos controlados y con detección de eventos cuando corresponda.
 
 ### Incertidumbres y no determinismo
 
-Los cálculos deben ser deterministas para una misma configuración, versiones y plataforma dentro de tolerancias numéricas. Si una biblioteca introduce variación por BLAS u orden de operaciones, se documentará y la tolerancia lo contemplará. No se introducirá aleatoriedad en el motor sin una semilla explícita; el MVP no necesita Monte Carlo.
+Los cálculos deben ser deterministas para una misma configuración, versiones y plataforma dentro de tolerancias numéricas. Si una biblioteca introduce variación por BLAS u orden de operaciones, se documentará y la tolerancia lo contemplará. No se introducirá aleatoriedad en el motor sin una semilla explícita; la versión 1.0 no necesita Monte Carlo.
 
 ## Pruebas de regresión de los defectos del legado
 
@@ -230,17 +254,20 @@ Se proponen casos que habrían detectado los problemas observados:
 
 - Cada migración de base de datos se aplica desde cero y desde la versión anterior.
 - Se prueban restricciones de integridad y la imposibilidad de reglas cruzadas.
+- Se prueba que TSK no se guarda con términos de salida y que Mamdani no admite consecuentes funcionales.
 - La API devuelve errores consistentes y no expone trazas internas.
 - Un trabajo encolado se ejecuta, persiste artefactos y se puede recuperar.
 - Matar el trabajador durante una ejecución deja un estado recuperable y no un éxito falso.
 - Cancelar un trabajo no publica resultados parciales como completos.
 - Las descargas verifican checksum y existencia del archivo.
 - El frontend no reconstruye resultados; consume los datos persistidos.
+- La importación/exportación FIS y JSON se prueba con los ejemplos del legado y con TSK; las pérdidas esperadas se verifican y muestran.
+- Si se aprueba la consola, se prueban aislamiento, autenticación, cuotas, terminación y ausencia de acceso a la base y a los artefactos. Sin aprobación, la consola permanece deshabilitada por configuración.
 
 ## Pruebas de interfaz y accesibilidad
 
-- Pruebas E2E de los flujos 1 a 4 del plan de UI.
-- Operación por teclado en el editor de reglas y funciones.
+- Pruebas E2E de los flujos 1 a 6 del plan de UI.
+- Operación por teclado en el editor de reglas, consecuentes TSK y funciones.
 - Verificación de nombres accesibles, foco, mensajes de error y anuncios de estado.
 - Navegación de las gráficas y alternativas tabulares.
 - Pruebas de zoom y movimiento reducido.
@@ -270,29 +297,34 @@ Se proponen casos que habrían detectado los problemas observados:
 - Las de integración se ejecutan en cada propuesta de cambio o, como mínimo, antes de integrar.
 - Las E2E y de accesibilidad se ejecutan antes de cerrar un hito y antes de liberar.
 - El tipado y el linting son compuertas, no informes opcionales.
-- Los medición comparativas se ejecutan en un entorno fijo y sus resultados se registran; no se exige igualdad exacta entre plataformas.
+- Las mediciones comparativas se ejecutan en un entorno fijo y sus resultados se registran; no se exige igualdad exacta entre plataformas.
 - Una diferencia numérica no explicada bloquea la aceptación del caso correspondiente.
 
 ## Hitos y fases
 
-1. **Corpus mínimo y tolerancias:** definir casos, oráculos y tolerancias de Fase 1.
-2. **Motor:** cubrir funciones, operadores, reglas, defuzzificación y errores.
+1. **Corpus inicial y tolerancias:** definir casos, oráculos y tolerancias de la validación inicial.
+2. **Motores:** cubrir funciones, operadores, Mamdani, defuzzificación, TSK y errores.
 3. **Simulación:** cubrir plantas analíticas, discretas, retardo, saturación y convergencia.
 4. **Integración:** API, persistencia, trabajador, artefactos y recuperación.
-5. **UI:** accesibilidad y flujos E2E.
-6. **Informe de validación:** documentar evidencia, diferencias y decisiones antes de ampliar funciones.
+5. **Intercambio:** FIS/JSON para Mamdani y TSK, con pérdidas explícitas.
+6. **UI:** accesibilidad, flujos E2E y TSK.
+7. **Informe de validación:** documentar evidencia, diferencias y decisiones antes de cerrar la versión 1.0.
 
 ## Tareas accionables
 
-- Crear la matriz de casos y referencias de la Fase 1.
+- Crear la matriz de casos y referencias de Mamdani y TSK.
 - Definir las tolerancias definitivas y la escala de cada caso.
 - Implementar casos a mano con valores esperados explícitos.
 - Construir una implementación de referencia independiente para defuzzificación y evaluación de reglas.
-- Seleccionar y documentar datos de prueba de la tesis y de `comparisonFiles`.
+- Construir una implementación de referencia independiente para TSK y contrastarla con una herramienta de Sugeno.
+- Seleccionar y documentar datos de prueba de la tesis, `comparisonFiles` y `Ejemplo de controladores difusos`.
 - Reproducir el defecto de defuzzificación y el de excepción silenciosa.
 - Escribir pruebas de propiedades para rangos, simetría, identidad y monotonía.
 - Definir pruebas de convergencia de malla.
 - Probar el retardo discreto con un impulso en el índice esperado.
+- Probar TSK de orden 0 y 1, la suma de pesos cero, las salidas múltiples y la independencia de cada salida.
+- Probar edición, recarga y exportación FIS de sistemas Mamdani y TSK.
+- Probar el aislamiento de la consola si se aprueba; verificar que permanece deshabilitada si no.
 - Probar recuperación de trabajos tras fallo.
 - Definir la compuerta de CI y el informe de resultados.
 - Programar una revisión periódica de tolerancias y datos de prueba.
@@ -305,30 +337,32 @@ Se proponen casos que habrían detectado los problemas observados:
 | Comparar con MATLAB/SciLab sin condiciones equivalentes | Documentar versión, solucionador, parámetros y limitaciones; no comparar solo visualmente |
 | Tolerancias demasiado estrictas que vuelven frágil la suite | Escala definida, tolerancias justificadas y pruebas de convergencia |
 | Tolerancias demasiado laxas que ocultan errores | Casos analíticos, revisión de diferencias y compuertas de aceptación |
-| Fixtures grandes y sin licencia clara | Corpus mínimo, metadatos y revisión de licencias |
+| Datos de prueba grandes y sin licencia clara | Corpus mínimo, metadatos y revisión de licencias |
 | Diferencias entre plataformas numéricas | Tolerancias razonables y registro de entorno; no comparación bit a bit sin justificación |
 | La regresión visual sustituye la numérica | E2E para flujo, pero validación numérica con datos |
 | No se ejecuta el legado y se asume su comportamiento | Fase 1 con reproducción controlada o declaración explícita de lo que queda sin verificar |
-| La suite se vuelve lenta y se desactiva | Separar niveles, ejecución selectiva por ruta y medición comparativas fuera del ciclo rápido |
+| La suite se vuelve lenta y se desactiva | Separar niveles, ejecución selectiva por ruta y mediciones comparativas fuera del ciclo rápido |
 
 ## Criterios de verificación y aceptación
 
-- Existe una matriz de casos que cubre funciones, operadores, reglas, defuzzificación, errores y simulación.
+- Existe una matriz de casos que cubre funciones, operadores, reglas, defuzzificación Mamdani, TSK, errores y simulación.
 - Los casos analíticos tienen un valor esperado independiente y reproducible.
 - Las tolerancias están acordadas y justificadas.
 - Los cinco métodos de defuzzificación están cubiertos, incluidos los empates.
+- Los casos TSK de orden 0 y 1 están cubiertos con promedios ponderados, pesos, salidas múltiples y errores.
 - Los casos de regresión de los defectos conocidos existen y fallan con el comportamiento antiguo.
 - No se acepta un resultado sin configuración, versión de motor y tolerancia asociados.
 - Las diferencias frente a la tesis o MATLAB/SciLab están explicadas o marcadas como abiertas.
 - Las pruebas de integración cubren persistencia, trabajador, recuperación y artefactos.
+- La recuperación de sistemas TSK y la importación/exportación FIS/JSON están cubiertas por pruebas.
 - Las pruebas de accesibilidad cubren los flujos principales.
-- El informe de validación de la Fase 1 se revisa antes de ampliar el alcance matemático.
+- El informe de validación se revisa antes de declarar cerrada la cobertura matemática de la versión 1.0.
 
 ## Preguntas abiertas
 
 1. ¿Qué tolerancia es aceptable para el usuario en los resultados de simulación?
 2. ¿Se dispone de MATLAB/SciLab para regenerar datos, o solo de los archivos existentes?
-3. ¿Qué casos de la tesis son obligatorios para el MVP y cuáles pueden quedar para Fase 4?
+3. ¿Qué casos de la tesis son obligatorios para la versión 1.0 y cuáles pueden quedar como validaciones adicionales?
 4. ¿Se podrá ejecutar el legado en un entorno controlado para comparar?
 5. ¿Qué licencia y condiciones tienen los archivos de comparación?
 6. ¿Se requiere validación con estudiantes o docentes como parte de la aceptación?

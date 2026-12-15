@@ -11,6 +11,7 @@ Define la arquitectura objetivo para el cálculo, los servicios de aplicación, 
 ## Objetivos
 
 - Hacer que el dominio difuso y el simulador sean independientes de FastAPI, SQLAlchemy, Qt y del sistema de archivos.
+- Soportar Mamdani y TSK detrás de un contrato común sin convertir un tipo de inferencia en un caso especial del otro.
 - Evitar la duplicación de reglas de negocio entre *handlers*, motor, base de datos y frontend.
 - Ejecutar simulaciones costosas sin bloquear la interfaz y sin perder trabajo ante un reinicio.
 - Tener un único camino de validación y de manejo de errores.
@@ -37,6 +38,8 @@ Define la arquitectura objetivo para el cálculo, los servicios de aplicación, 
 | Contrato de API | Acoplado a la base de datos; recursos orientados a casos de uso | REST versionado con esquemas separados del dominio | Más trabajo de mapeo; evita exponer tablas y permite evolucionar |
 | Validación | Solo cliente; duplicada manualmente; dominio autoritativo | Validación de formato en bordes y de dominio en servidor | Más capas de mensajes; una única fuente de verdad |
 | Trabajo largo | Ejecutarlo síncrono; streaming de progreso en la petición; cola | Cola con estados y consulta posterior | Simplicidad de peticiones cortas; requiere una máquina de estados |
+| Motores de inferencia | Un motor Mamdani adaptado; dos motores con contratos separados | Dos implementaciones detrás de un contrato común de evaluación | Más código de dominio; evita mezclar la defuzzificación con el promedio ponderado de TSK |
+| Consola de código | En el proceso de la API; servicio aislado; no incluirla | No incluirla en el alcance base; si se aprueba, servicio aislado con autenticación y cuotas | Seguridad y complejidad; no se expone ejecución arbitraria desde el servidor principal |
 
 ## Vista de componentes
 
@@ -56,7 +59,7 @@ flowchart TB
     subgraph Proceso_trabajador["Proceso trabajador"]
         QUEUE["Reclamo de trabajos (simulaciones en cola)"]
         RUNNER["Orquestador de ejecución"]
-        DOMAIN["Dominio: motor difuso y simulador"]
+        DOMAIN["Dominio: motores Mamdani/TSK y simulador"]
         ARTSTORE["Almacén de artefactos"]
     end
 
@@ -80,7 +83,7 @@ flowchart TB
     ARTSTORE --> FILES
 ```
 
-La API y el trabajador pueden ser procesos distintos del mismo proyecto Python con el mismo paquete de dominio. No se propone un bus de mensajes ni microservicios en el MVP. La cola persistente se apoya en los registros de simulación con estado y sus campos de reclamación; no se duplica en una tabla de trabajos independiente. Si el volumen o la concurrencia crecen, se sustituye por un broker sin cambiar el dominio ([04](./04-persistencia-sqlite.md)).
+La API y el trabajador pueden ser procesos distintos del mismo proyecto Python con el mismo paquete de dominio. No se propone un bus de mensajes ni microservicios en la versión 1.0. La cola persistente se apoya en los registros de simulación con estado y sus campos de reclamación; no se duplica en una tabla de trabajos independiente. Si el volumen o la concurrencia crecen, se sustituye por un broker sin cambiar el dominio ([04](./04-persistencia-sqlite.md)).
 
 ## Estructura propuesta del repositorio
 
@@ -89,7 +92,7 @@ backend/
   pyproject.toml
   src/labvirtual/
     domain/
-      fuzzy/          # variables, términos, reglas, inferencia, defuzzificación
+      fuzzy/          # variables, términos, reglas, Mamdani, TSK y defuzzificación
       control/        # plantas, bloques, lazos, controladores
       simulation/     # escenario, resultados, errores, métricas
     application/
@@ -103,7 +106,7 @@ backend/
       artifacts/      # escritura/lectura de NPZ, CSV, JSON
       control/        # adaptador python-control/SciPy
     api/              # rutas, esquemas Pydantic, errores HTTP
-    trabajador/           # arranque del consumidor de trabajos
+    trabajador/       # arranque del consumidor de trabajos
   tests/
 frontend/
   src/
@@ -120,10 +123,12 @@ La estructura exacta puede ajustarse. Lo que no debe perderse es la dirección d
 
 Contiene los tipos y operaciones de [02-dominio-motor-difuso.md](./02-dominio-motor-difuso.md). Su interfaz conceptual es:
 
-- Validar un sistema difuso y devolver errores estructurados.
-- Evaluar una entrada nítida y devolver una o más salidas.
+- Validar un sistema difuso —Mamdani o TSK— y devolver errores estructurados.
+- Evaluar una entrada nítida y devolver una o más salidas con la semántica del tipo de inferencia.
 - Evaluar opcionalmente con traza.
-- Exponer la versión de semántica implementada.
+- Exponer la versión de semántica implementada para cada tipo.
+
+Se contemplan dos implementaciones de inferencia —Mamdani y TSK— detrás de un contrato de evaluación común. El contrato no obliga a compartir la representación del consecuente ni la forma de obtener la salida. La simulación solo necesita un bloque que reciba entradas y devuelva salidas; no debe preguntar si el bloque es Mamdani o TSK para operar.
 
 No debe contener:
 
@@ -143,7 +148,7 @@ Contiene el modelo de planta, escenario, lazo de control, estado y el contrato d
 - El solucionador y sus tolerancias.
 - El resultado (series temporales, estado final, métricas, diagnósticos).
 
-El solucionador se invoca detrás de un adaptador. En el MVP se prevé una implementación continua basada en SciPy y una implementación discreta de paso fijo. El lazo de control no debe estar implementado nueve veces, una por nombre de esquema; cada composición usa los mismos bloques.
+El solucionador se invoca detrás de un adaptador. La versión 1.0 incluye integración continua basada en SciPy y simulación discreta de paso fijo. El lazo de control no debe estar implementado nueve veces, una por nombre de esquema; cada composición usa los mismos bloques.
 
 ### Reglas de pureza
 
@@ -162,7 +167,7 @@ Los servicios de aplicación orquestan casos de uso, transacciones y puertos. Se
 
 - **Proyectos:** alta, consulta, edición, archivo y listado.
 - **Plantas:** guardar y validar representaciones lineales.
-- **Diseño difuso:** validar y guardar sistemas, listar plantillas, importar más adelante.
+- **Diseño difuso:** validar y guardar sistemas Mamdani/TSK, listar plantillas, importar y exportar con reporte de pérdidas.
 - **Simulaciones:** crear un trabajo con un escenario validado, consultar estado, solicitar cancelación y recuperar resultados.
 - **Ejecución:** reclamar un trabajo, resolver la configuración, ejecutar y persistir.
 - **Artefactos:** guardar, verificar y servir resultados con control de acceso en el futuro.
@@ -201,7 +206,7 @@ La API puede cargar datos del sistema difuso, la planta y el escenario; no conti
 - `POST /simulations/{id}/cancel`.
 - `GET /simulations/{id}/artifacts/{artifact}` o una ruta equivalente: descarga controlada.
 
-No se propone implementar todos estos recursos en el primer corte. El orden mínimo es proyecto → planta/controlador → sistema difuso → simulación → resultado.
+No se propone implementar todos estos recursos en el primer hito. El orden inicial de avance es proyecto → planta/controlador → sistema difuso → simulación → resultado; el alcance final incluye el resto.
 
 ## Ejecución de simulaciones
 
@@ -225,12 +230,12 @@ Con reglas:
 
 | Alternativa | Ventaja | Coste/riesgo | Decisión |
 |---|---|---|---|
-| Simulación en la petición HTTP | Simple | Bloquea, consume un proceso web y se pierde al cortar la conexión | Rechazada para el MVP |
+| Simulación en la petición HTTP | Simple | Bloquea, consume un proceso web y se pierde al cortar la conexión | Rechazada |
 | Hilo dentro de la API | Menos procesos | No sobrevive reinicios, compite por el GIL, difícil de cancelar | No recomendada |
-| Proceso trabajador con cola en SQLite | Persistencia y aislamiento sin infraestructura extra | Requiere implementar reclamación, latidos y recuperación | **Recomendada para el MVP** |
+| Proceso trabajador con cola en SQLite | Persistencia y aislamiento sin infraestructura extra | Requiere implementar reclamación, latidos y recuperación | **Recomendada para la base del producto** |
 | Celery/Redis u otro broker | Escala y madurez operativa | Más servicios que administrar; no se necesita con un solo servidor | Diferida |
 
-El MVP puede ejecutar un solo trabajador. La cola no es un contrato de dominio; es un adaptador.
+La primera entrega puede ejecutar un solo trabajador. La cola no es un contrato de dominio; es un adaptador.
 
 ### Recursos y aislamiento
 
@@ -272,10 +277,10 @@ Los errores de dominio no conocen HTTP. La API los traduce a códigos y estados;
 
 ## Seguridad y privacidad
 
-En el MVP local, sin autenticación:
+En modo local monousuario, sin autenticación:
 
 - La API se escucha por defecto solo en la interfaz local, salvo configuración explícita.
-- No se acepta ejecución de código Python proporcionado por el usuario.
+- No se acepta ejecución de código Python proporcionado por el usuario en el proceso de la API. La consola, si se aprueba, se ejecuta en un servicio aislado con su propio modelo de seguridad.
 - Las rutas de archivos no se construyen con entrada sin validar.
 - CORS se limita al origen de desarrollo o al frontend configurado.
 - Los registros no incluyen secretos ni contenido completo de archivos.
@@ -287,6 +292,19 @@ Antes de habilitar multiusuario:
 - Validación de tamaño y tipo de archivos importados.
 - Cuotas y aislamiento de trabajos por usuario.
 - Revisión de acceso a artefactos.
+
+### Consola de experimentación (extensión condicionada)
+
+`Main Console` demuestra que el autor ya exploró una consola Jupyter. No forma parte del alcance base de la versión 1.0. Si se aprueba, no puede ejecutarse dentro del proceso de la API ni compartir su usuario, su base de datos o el directorio de artefactos. Debe ser un servicio o proceso aislado con:
+
+- autenticación y autorización previas a cualquier ejecución;
+- un usuario del sistema o contenedor sin privilegios, sin acceso a la base ni a los artefactos;
+- límites de CPU, memoria, disco y tiempo por sesión;
+- red desactivada por defecto o allowlist explícita;
+- ciclo de vida de kernel, limpieza y terminación forzada;
+- auditoría de sesiones sin registrar secretos.
+
+Si estas condiciones no se cumplen, la consola no se habilita. El diseño detallado queda fuera de los planes base y deberá aprobarse como módulo separado.
 
 ## Observabilidad
 
@@ -300,7 +318,7 @@ Antes de habilitar multiusuario:
 
 | Opción | Ventajas | Inconvenientes | Recomendación |
 |---|---|---|---|
-| **FastAPI** | Tipado, OpenAPI, buena integración con Python científico, dependencias explícitas, trabajadores sencillos | Menos baterías incluidas que Django; hay que componer autenticación/ORM | **Recomendada para el MVP** |
+| **FastAPI** | Tipado, OpenAPI, buena integración con Python científico, dependencias explícitas, trabajadores sencillos | Menos baterías incluidas que Django; hay que componer autenticación/ORM | **Recomendada para la base del producto** |
 | Django | ORM, admin, autenticación y migraciones integradas | Más peso para una API centrada en cálculo; el admin no resuelve el editor difuso | Alternativa si el producto se vuelve una aplicación institucional con muchas funciones administrativas |
 | Flask | Mínimo y conocido | Más decisiones manuales de validación, documentación y estructura | No recomendada como base principal |
 
@@ -308,23 +326,25 @@ La recomendación es técnica y reversible: el dominio no depende de FastAPI. Si
 
 ## Hitos y fases
 
-1. **Contrato de dominio:** interfaces de motor y simulación aprobadas; errores definidos.
+1. **Contrato de dominio:** interfaces de Mamdani, TSK y simulación aprobadas; errores definidos.
 2. **Servicios de aplicación:** casos de uso con repositorios en memoria para pruebas.
-3. **Persistencia e API:** SQLite y endpoints mínimos; validación autoritativa.
+3. **Persistencia e API:** SQLite y endpoints base; validación autoritativa.
 4. **Trabajador:** cola persistente, ejecución, artefactos, cancelación y recuperación.
 5. **Integración web:** frontend consume los mismos servicios y tipos.
-6. **Endurecimiento:** seguridad local, límites, trazas, copias de seguridad y pruebas de concurrencia.
+6. **Cobertura funcional:** análisis clásico, sintonización, todos los esquemas, TSK, FIS/JSON, ejemplos y comparación.
+7. **Versión 1.0:** accesibilidad, seguridad, límites, rendimiento, copias de seguridad, empaquetado y pruebas de concurrencia.
 
 ## Tareas accionables
 
 - Escribir la regla de dependencias y comprobarla en CI o con una prueba de importaciones.
 - Definir los puertos de repositorio, almacenamiento y ejecución antes de elegir implementaciones concretas.
+- Separar los contratos de Mamdani y TSK y verificar que la simulación los consume por una interfaz común.
 - Diseñar los errores de dominio y su traducción a la API.
 - Especificar el contrato de un trabajo y su instantánea de configuración.
 - Prototipar el ciclo de vida de un trabajo con un caso trivial, incluido reinicio y cancelación.
-- Definir el esquema OpenAPI mínimo y generar el cliente tipado del frontend.
+- Definir el esquema OpenAPI inicial y generar el cliente tipado del frontend.
 - Establecer límites de recursos y política de reintentos.
-- Implementar un único bucle de simulación por composición, no uno por nombre de esquema.
+- Implementar una única composición de simulación reutilizable, no un bucle nuevo por cada nombre de esquema.
 - Revisar que ningún módulo de dominio importe infraestructura.
 - Documentar el procedimiento de arranque local y la configuración.
 
@@ -332,19 +352,21 @@ La recomendación es técnica y reversible: el dominio no depende de FastAPI. Si
 
 | Riesgo | Mitigación |
 |---|---|
-| Sobreingeniería de capas para un producto pequeño | Interfaces solo en bordes reales; evitar patrones ceremoniales |
+| Sobreingeniería de capas para el producto | Interfaces solo en bordes reales; evitar patrones ceremoniales |
 | Trabajos perdidos o duplicados al reiniciar | Reclamación transaccional, latidos, estados idempotentes y pruebas de fallo |
 | Acoplamiento oculto entre API y dominio por esquemas | Esquemas Pydantic solo en el borde; dominio independiente |
 | Base de datos bloqueada por trabajos largos | No mantener transacciones durante el cálculo; WAL y transacciones cortas |
 | Divergencia de contratos frontend/backend | OpenAPI y generación de tipos |
 | Demasiadas abstracciones para soportar SQLite y PostgreSQL a la vez | SQLAlchemy estándar; evitar SQL específico; migrar solo cuando se necesite |
-| Simulaciones no reproducibles | Snapshot de configuración y versión de motor |
+| Simulaciones no reproducibles | Instantánea de configuración y versión de motor |
+| La consola se filtra al proceso principal y expone el servidor | Fuera del alcance base; si se aprueba, servicio/kernel aislado con autenticación, cuotas y sin acceso a datos |
 | Errores del usuario mal comunicados | Códigos estables y mensajes orientados a la causa y a la acción |
 
 ## Criterios de verificación y aceptación
 
 - La dirección de dependencias se cumple y puede comprobarse automáticamente.
 - El motor difuso se prueba sin API, sin base de datos y sin interfaz.
+- Mamdani y TSK se ejecutan como bloques intercambiables en la misma simulación sin ramas acopladas a la API.
 - Una petición de simulación devuelve un trabajo aceptado y nunca ejecuta el cálculo largo en el manejador HTTP.
 - Un trabajo sobrevive a un reinicio del proceso y puede recuperarse o marcarse de forma consistente.
 - Cancelar un trabajo no deja un resultado parcial presentado como exitoso.
@@ -353,6 +375,7 @@ La recomendación es técnica y reversible: el dominio no depende de FastAPI. Si
 - La API publica OpenAPI y el frontend usa tipos coherentes.
 - No hay rutas personales, secretos ni configuración local en el repositorio.
 - El plan de pruebas de integración cubre API, base de datos, trabajador y artefactos.
+- La consola de código no está habilitada por defecto; si se implanta, cumple el aislamiento descrito.
 
 ## Preguntas abiertas
 
@@ -361,4 +384,5 @@ La recomendación es técnica y reversible: el dominio no depende de FastAPI. Si
 3. ¿Los resultados se servirán a través de la API o desde un almacenamiento estático controlado?
 4. ¿Qué límites de duración, pasos y tamaño de resultados son aceptables para el usuario?
 5. ¿Se necesita ejecución programada, comparación de lotes o API pública para experimentos?
-6. ¿Qué nivel de observabilidad y soporte operativo se espera en el MVP?
+6. ¿Qué nivel de observabilidad y soporte operativo se espera en la versión 1.0?
+7. ¿Se aprueba la consola de experimentación como módulo aislado o queda fuera de la versión 1.0?
