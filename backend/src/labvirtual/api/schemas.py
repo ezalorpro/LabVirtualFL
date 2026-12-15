@@ -141,3 +141,15 @@ class SimulationCreate(RequestModel):
     reference: ReferenceIn = Field(default_factory=ReferenceIn)
     initial_state: list[float] = Field(default_factory=list)
     solver_options: SolverOptionsIn = Field(default_factory=SolverOptionsIn)
+
+
+class StepAnalysisRequest(RequestModel):
+    horizon: float
+    step: float
+    initial_state: list[float] = Field(default_factory=list)
+    solver_options: SolverOptionsIn = Field(default_factory=SolverOptionsIn)
+
+
+class TuningRequest(RequestModel):
+    method: Literal["ziegler_nichols_ultimate"] = "ziegler_nichols_ultimate"
+    controller_type: Literal["p", "pi", "pid"] = "pid"

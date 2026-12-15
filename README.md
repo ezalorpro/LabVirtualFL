@@ -4,7 +4,7 @@ Aplicación web en construcción para reemplazar el antiguo *Laboratorio Virtual
 
 El objetivo no es portar el código ni la interfaz de Qt. Se está rediseñando el producto desde el dominio: **Mamdani y Takagi-Sugeno-Kang (TSK)**, análisis clásico, sintonización PID, simulación en lazo cerrado, historial de resultados y todas las capacidades del legado ampliadas.
 
-> **Estado: M0 cerrado — Fase 1 cerrada con brecha declarada y Fase 2 (primera entrega operativa) implementada.** Las decisiones de producto y arquitectura están aprobadas en [ADR](docs/adr/README.md). El entorno contenedor, el núcleo difuso Mamdani/TSK, la simulación, la persistencia SQLite/Alembic, la API REST, el trabajador con cola y la UI inicial están implementados y verificados de punta a punta. El corpus comparativo del legado sigue pendiente de licencias (no se copiaron datos). El detalle está en [M1](docs/m1-implementacion.md), [Fase 1 · Simulación](docs/fase1-simulacion.md) y [Fase 2 · Primera entrega operativa](docs/fase2-primera-entrega.md). La consola Jupyter de `Main Console` está excluida por completo del producto.
+> **Estado: M0 cerrado — Fase 1 cerrada con brecha declarada, Fase 2 implementada y Fase 3 iniciada (primer corte de análisis clásico).** Las decisiones de producto y arquitectura están aprobadas en [ADR](docs/adr/README.md). El entorno contenedor, el núcleo difuso Mamdani/TSK, la simulación, la persistencia SQLite/Alembic, la API REST, el trabajador con cola, la UI inicial y la edición API están implementados y verificados de punta a punta. La Fase 3 incorpora respuesta en frecuencia, márgenes, polos/ceros, escalón en lazo abierto y sintonización Ziegler-Nichols; el resto de la cobertura sigue abierto. El corpus comparativo del legado sigue pendiente de licencias (no se copiaron datos). El detalle está en [M1](docs/m1-implementacion.md), [Fase 1 · Simulación](docs/fase1-simulacion.md), [Fase 2 · Primera entrega operativa](docs/fase2-primera-entrega.md) y [Fase 3 · Análisis clásico](docs/fase3-analisis-clasico.md). La consola Jupyter de `Main Console` está excluida por completo del producto.
 
 ## Punto de partida
 
@@ -21,9 +21,9 @@ El objetivo no es portar el código ni la interfaz de Qt. Se está rediseñando 
 | Producto y alcance | Aprobados en M0 (versión 1.0 completa, sin producto mínimo) |
 | Decisiones de arquitectura | Aprobadas y registradas en [ADR](docs/adr/README.md) |
 | Planes técnicos | Aprobados; preguntas restantes no bloqueantes |
-| Código de aplicación | Dominio difuso/control/simulación, persistencia SQLite/Alembic, API REST `/api/v1`, trabajador con cola, artefactos exportables y UI inicial React |
+| Código de aplicación | Dominio difuso/control/simulación/análisis clásico, persistencia SQLite/Alembic, API REST `/api/v1`, trabajador con cola, artefactos, respaldo/restauración y UI React con herramientas clásicas |
 | Entorno y comandos de ejecución | Implementado y verificado con Docker 29.7.2 + Compose v5.5.0 y con Podman 5.7.0 sin root + podman-compose 1.5.0; versiones fijadas dentro de las imágenes |
-| Pruebas y compuertas | Suite de dominio, simulación, persistencia, API, cola y extremo a extremo en contenedor; 217 pruebas; pytest, Ruff, mypy y build del frontend activos |
+| Pruebas y compuertas | Suite de dominio, simulación, análisis clásico, persistencia, API, cola, respaldo y extremo a extremo en contenedor; 233 pruebas; pytest, Ruff, mypy y build del frontend activos |
 | Validación numérica del legado | No ejecutada; auditoría estática completada |
 | Licencia | Pendiente de definir |
 
@@ -88,10 +88,11 @@ Si el UID/GID de tu usuario no es `1000`, copia `.env.example` a `.env` y ajusta
 | [Fase 1 · Contrato y núcleo de simulación](docs/fase1-simulacion.md) | Plantas lineales, controladores, escenario, solucionador y verificación de la simulación en lazo cerrado |
 | [Fase 2 · Primera entrega operativa](docs/fase2-primera-entrega.md) | Persistencia SQLite/Alembic, API REST, trabajador con cola, artefactos, UI inicial y verificación end-to-end |
 | [Respaldo y restauración](docs/respaldo-restauracion.md) | Formato, comandos y garantías para respaldar y restaurar base SQLite y artefactos |
+| [Fase 3 · Análisis clásico](docs/fase3-analisis-clasico.md) | Primer corte de Bode, márgenes, polos/ceros, escalón en lazo abierto y sintonización Ziegler-Nichols |
 
 ## Siguiente paso
 
-Continuar con las capacidades de cobertura de la Fase 2/3: edición de sistemas difusos y controladores, comparación e historial ampliado, FIS/JSON, análisis clásico y sintonización; además, revisar licencias y ejecutar la validación comparativa con el legado cuando exista autorización. El orden y las tareas concretas están en el [handoff](docs/agent-handoff.md).
+Continuar la cobertura de la Fase 3: Nyquist, lugar de las raíces, Nichols, impulso, espacio de estados, Cohen-Coon/CSV, FIS/JSON, superficies, comparación y pruebas de UI automatizadas; además, revisar licencias y ejecutar la validación comparativa con el legado cuando exista autorización. El orden y las tareas concretas están en el [handoff](docs/agent-handoff.md).
 
 ## Licencia
 

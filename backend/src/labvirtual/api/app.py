@@ -24,7 +24,7 @@ from labvirtual.domain.fuzzy.version import (
     TSK_SEMANTICS_VERSION,
 )
 from labvirtual.infrastructure.artifacts import FileArtifactStore
-from labvirtual.infrastructure.control import realize_plant
+from labvirtual.infrastructure.control import SciPyLinearSolver, realize_plant
 from labvirtual.infrastructure.persistence.database import Database
 from labvirtual.infrastructure.persistence.migrations import upgrade_database
 from labvirtual.infrastructure.persistence.repository import SqlAlchemyRepository
@@ -82,6 +82,7 @@ def create_app(
     application.state.repository = SqlAlchemyRepository(database)
     application.state.artifact_store = FileArtifactStore(settings.artifacts_dir)
     application.state.plant_realizer = realize_plant
+    application.state.solver = SciPyLinearSolver()
     origins = {settings.frontend_origin}
     if "localhost" in settings.frontend_origin:
         origins.add(settings.frontend_origin.replace("localhost", "127.0.0.1"))

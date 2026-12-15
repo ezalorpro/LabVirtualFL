@@ -1,0 +1,500 @@
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import {
+  ApiError,
+  api,
+  type FrequencyAnalysisResponse,
+  type MarginsAnalysisResponse,
+  type Plant,
+  type PolesZerosResponse,
+  type StepAnalysisResponse,
+  type TuningResponse,
+} from "../api";
+import SimplePlot, { type PlotSeries } from "./SimplePlot";
+
+type Props = {
+  projectId: string;
+  plants: Plant[];
+};
+
+function formatNumber(value: number | null | undefined, digits = 4): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
+    return "—";
+  }
+  return value.toFixed(digits);
+}
+
+function formatComplex(pair: { real: number; imag: number }): string {
+  if (Math.abs(pair.imag) < 1e-12) {
+    return formatNumber(pair.real, 4);
+  }
+  const sign = pair.imag >= 0 ? "+" : "−";
+  return `${formatNumber(pair.real, 4)} ${sign} j${formatNumber(Math.abs(pair.imag), 4)}`;
+}
+
+function parseState(value: string): number[] {
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return [];
+  }
+  const numbers = trimmed.split(/[,\s]+/).map(Number);
+  if (numbers.some((item) => !Number.isFinite(item))) {
+    throw new Error("El estado inicial debe contener números separados por comas.");
+  }
+  return numbers;
+}
+
+function sampledIndices(length: number, count = 6): number[] {
+  if (length <= 0) {
+    return [];
+  }
+  const indices = new Set<number>();
+  for (let step = 0; step < count; step += 1) {
+    indices.add(Math.round((step * (length - 1)) / Math.max(count - 1, 1)));
+  }
+  return [...indices].sort((first, second) => first - second);
+}
+
+export default function ClassicToolsPanel({ projectId, plants }: Props) {
+  const [plantId, setPlantId] = useState("");
+  const [frequency, setFrequency] = useState<FrequencyAnalysisResponse | null>(null);
+  const [margins, setMargins] = useState<MarginsAnalysisResponse | null>(null);
+  const [polesZeros, setPolesZeros] = useState<PolesZerosResponse | null>(null);
+  const [stepResult, setStepResult] = useState<StepAnalysisResponse | null>(null);
+  const [tuning, setTuning] = useState<TuningResponse | null>(null);
+  const [horizon, setHorizon] = useState("2");
+  const [stepSize, setStepSize] = useState("0.1");
+  const [initialState, setInitialState] = useState("");
+  const [controllerType, setControllerType] = useState<"p" | "pi" | "pid">("pid");
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!plants.some((plant) => plant.id === plantId)) {
+      setPlantId(plants[0]?.id ?? "");
+    }
+  }, [plantId, plants]);
+
+  useEffect(() => {
+    setFrequency(null);
+    setMargins(null);
+    setPolesZeros(null);
+    setStepResult(null);
+    setTuning(null);
+    setError(null);
+    setMessage(null);
+  }, [plantId, projectId]);
+
+  const selectedPlant = plants.find((plant) => plant.id === plantId);
+
+  async function run<T>(
+    action: () => Promise<T>,
+    setter: (value: T) => void,
+    label: string,
+  ) {
+    if (!plantId) {
+      setError("Selecciona una planta para analizar.");
+      return;
+    }
+    setError(null);
+    setMessage(null);
+    setBusy(true);
+    try {
+      const result = await action();
+      setter(result);
+      setMessage(`${label} completado.`);
+    } catch (caught) {
+      setError(
+        caught instanceof ApiError || caught instanceof Error
+          ? caught.message
+          : "No se pudo completar el análisis.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function analyzeStep(event: FormEvent) {
+    event.preventDefault();
+    let initial: number[];
+    try {
+      initial = parseState(initialState);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Estado inicial inválido.");
+      return;
+    }
+    await run(
+      () =>
+        api.getPlantStep(plantId, {
+          horizon: Number(horizon),
+          step: Number(stepSize),
+          initial_state: initial,
+          solver_options: {},
+        }),
+      setStepResult,
+      "Respuesta al escalón",
+    );
+  }
+
+  async function analyzeFrequency() {
+    await run(() => api.getPlantFrequency(plantId), setFrequency, "Respuesta en frecuencia");
+  }
+
+  async function analyzeMargins() {
+    await run(() => api.getPlantMargins(plantId), setMargins, "Márgenes de estabilidad");
+  }
+
+  async function analyzePolesZeros() {
+    await run(
+      () => api.getPlantPolesZeros(plantId),
+      setPolesZeros,
+      "Polos y ceros",
+    );
+  }
+
+  async function analyzeTuning() {
+    await run(
+      () =>
+        api.tunePid(plantId, {
+          method: "ziegler_nichols_ultimate",
+          controller_type: controllerType,
+        }),
+      setTuning,
+      "Sintonización",
+    );
+  }
+
+  const frequencyRows = useMemo(() => {
+    if (!frequency) {
+      return [];
+    }
+    return sampledIndices(frequency.frequencies.length, 6).map((index) => [
+      formatNumber(frequency.frequencies[index], 5),
+      formatNumber(frequency.magnitude_db[index], 3),
+      formatNumber(frequency.phase_degrees[index], 2),
+    ]);
+  }, [frequency]);
+
+  const magnitudeSeries: PlotSeries[] = useMemo(
+    () =>
+      frequency
+        ? [
+            {
+              label: "Magnitud (dB)",
+              values: frequency.magnitude_db,
+              color: "#1f5f99",
+            },
+          ]
+        : [],
+    [frequency],
+  );
+  const phaseSeries: PlotSeries[] = useMemo(
+    () =>
+      frequency
+        ? [
+            {
+              label: "Fase (°)",
+              values: frequency.phase_degrees,
+              color: "#8a4b08",
+            },
+          ]
+        : [],
+    [frequency],
+  );
+
+  const stepRows = useMemo(() => {
+    if (!stepResult) {
+      return [];
+    }
+    return sampledIndices(stepResult.time.length, 8).map((index) => [
+      formatNumber(stepResult.time[index], 4),
+      formatNumber(stepResult.input[index], 4),
+      formatNumber(stepResult.output[index], 5),
+    ]);
+  }, [stepResult]);
+
+  const stepSeries: PlotSeries[] = useMemo(
+    () =>
+      stepResult
+        ? [
+            {
+              label: "Entrada",
+              values: stepResult.input,
+              color: "#8a4b08",
+              dashed: true,
+            },
+            {
+              label: "Salida de la planta",
+              values: stepResult.output,
+              color: "#1f5f99",
+            },
+          ]
+        : [],
+    [stepResult],
+  );
+
+  return (
+    <section aria-labelledby="classic-tools-title" className="panel">
+      <h2 id="classic-tools-title">Herramientas clásicas</h2>
+      <p>
+        Análisis de la planta seleccionada en lazo abierto. Bode, márgenes, polos/ceros y
+        respuesta al escalón se calculan en el servidor; la UI solo presenta los datos.
+      </p>
+      <label htmlFor="classic-plant">Planta</label>
+      <select
+        id="classic-plant"
+        value={plantId}
+        onChange={(event) => setPlantId(event.target.value)}
+      >
+        <option value="">Selecciona una planta</option>
+        {plants.map((plant) => (
+          <option key={plant.id} value={plant.id}>
+            {plant.name} ({plant.time_domain})
+          </option>
+        ))}
+      </select>
+      <div className="button-row">
+        <button type="button" onClick={() => void analyzeFrequency()} disabled={busy || !plantId}>
+          Respuesta en frecuencia
+        </button>
+        <button type="button" onClick={() => void analyzeMargins()} disabled={busy || !plantId}>
+          Márgenes de estabilidad
+        </button>
+        <button type="button" onClick={() => void analyzePolesZeros()} disabled={busy || !plantId}>
+          Polos y ceros
+        </button>
+      </div>
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+      {message && (
+        <p role="status" className="hint">
+          {message}
+        </p>
+      )}
+
+      {frequency && (
+        <div className="result-box">
+          <h3>Respuesta en frecuencia · {selectedPlant?.name}</h3>
+          <p>
+            Dominio {frequency.time_domain} · {frequency.frequencies.length} puntos de
+            frecuencia (rad/s).
+          </p>
+          <div className="chart-grid">
+            <SimplePlot
+              title="Magnitud de Bode"
+              description="Magnitud en decibelios frente a la frecuencia en escala logarítmica."
+              xValues={frequency.frequencies}
+              xLabel="Frecuencia (rad/s, escala logarítmica)"
+              yLabel="Magnitud (dB)"
+              series={magnitudeSeries}
+              logX
+              tableCaption={`Muestras de magnitud de Bode para ${selectedPlant?.name ?? "la planta"}`}
+              tableHeaders={["Frecuencia (rad/s)", "Magnitud (dB)", "Fase (°)"]}
+              tableRows={frequencyRows}
+            />
+            <SimplePlot
+              title="Fase de Bode"
+              description="Fase en grados frente a la frecuencia en escala logarítmica."
+              xValues={frequency.frequencies}
+              xLabel="Frecuencia (rad/s, escala logarítmica)"
+              yLabel="Fase (°)"
+              series={phaseSeries}
+              logX
+              tableCaption={`Muestras de fase de Bode para ${selectedPlant?.name ?? "la planta"}`}
+              tableHeaders={["Frecuencia (rad/s)", "Magnitud (dB)", "Fase (°)"]}
+              tableRows={frequencyRows}
+            />
+          </div>
+        </div>
+      )}
+
+      {margins && (
+        <div className="result-box">
+          <h3>Márgenes de estabilidad</h3>
+          <dl className="metrics-list">
+            <div>
+              <dt>Margen de ganancia</dt>
+              <dd>
+                {margins.gain_margin_db === null
+                  ? "No hay cruce de fase en el rango"
+                  : `${formatNumber(margins.gain_margin_db, 3)} dB`}
+              </dd>
+            </div>
+            <div>
+              <dt>Margen de fase</dt>
+              <dd>
+                {margins.phase_margin_degrees === null
+                  ? "No hay cruce de ganancia en el rango"
+                  : `${formatNumber(margins.phase_margin_degrees, 3)}°`}
+              </dd>
+            </div>
+            <div>
+              <dt>Frecuencia de cruce de ganancia</dt>
+              <dd>
+                {margins.gain_crossover_frequency === null
+                  ? "—"
+                  : `${formatNumber(margins.gain_crossover_frequency, 5)} rad/s`}
+              </dd>
+            </div>
+            <div>
+              <dt>Frecuencia de cruce de fase</dt>
+              <dd>
+                {margins.phase_crossover_frequency === null
+                  ? "—"
+                  : `${formatNumber(margins.phase_crossover_frequency, 5)} rad/s`}
+              </dd>
+            </div>
+          </dl>
+        </div>
+      )}
+
+      {polesZeros && (
+        <div className="result-box">
+          <h3>Polos y ceros</h3>
+          <h4>Polos</h4>
+          <ul>
+            {polesZeros.poles.length === 0 ? (
+              <li>Sin polos finitos.</li>
+            ) : (
+              polesZeros.poles.map((pole, index) => (
+                <li key={`pole-${index}`}>{formatComplex(pole)}</li>
+              ))
+            )}
+          </ul>
+          <h4>Ceros</h4>
+          <ul>
+            {polesZeros.zeros.length === 0 ? (
+              <li>Sin ceros finitos.</li>
+            ) : (
+              polesZeros.zeros.map((zero, index) => (
+                <li key={`zero-${index}`}>{formatComplex(zero)}</li>
+              ))
+            )}
+          </ul>
+        </div>
+      )}
+
+      <form
+        onSubmit={analyzeStep}
+        className="grid-form"
+        aria-labelledby="step-analysis-title"
+      >
+        <h3 id="step-analysis-title">Respuesta al escalón</h3>
+        <label htmlFor="analysis-horizon">Horizonte</label>
+        <input
+          id="analysis-horizon"
+          type="number"
+          step="any"
+          min="0.000001"
+          value={horizon}
+          onChange={(event) => setHorizon(event.target.value)}
+          required
+        />
+        <label htmlFor="analysis-step">Paso</label>
+        <input
+          id="analysis-step"
+          type="number"
+          step="any"
+          min="0.000001"
+          value={stepSize}
+          onChange={(event) => setStepSize(event.target.value)}
+          required
+        />
+        <label htmlFor="analysis-initial-state">Estado inicial</label>
+        <input
+          id="analysis-initial-state"
+          value={initialState}
+          onChange={(event) => setInitialState(event.target.value)}
+          placeholder="0"
+          aria-describedby="analysis-initial-state-hint"
+        />
+        <p id="analysis-initial-state-hint" className="hint">
+          Números separados por comas; deja vacío para el estado inicial por defecto.
+        </p>
+        <button type="submit" disabled={busy || !plantId}>
+          Simular respuesta al escalón
+        </button>
+      </form>
+      {stepResult && (
+        <div className="result-box">
+          <h3>Respuesta al escalón en lazo abierto</h3>
+          <p>
+            Dominio {stepResult.time_domain} · horizonte {stepResult.horizon} · paso{" "}
+            {stepResult.step} · versión de simulación {stepResult.simulation_version}
+          </p>
+          {stepResult.diagnostics.length > 0 && (
+            <p>Diagnósticos: {stepResult.diagnostics.join("; ")}</p>
+          )}
+          <SimplePlot
+            title="Respuesta al escalón en lazo abierto"
+            description="La entrada aplicada es un escalón unitario y la salida es la respuesta de la planta."
+            xValues={stepResult.time}
+            xLabel="Tiempo (s)"
+            yLabel="Amplitud"
+            series={stepSeries}
+            tableCaption={`Muestras de la respuesta al escalón para ${selectedPlant?.name ?? "la planta"}`}
+            tableHeaders={["Tiempo (s)", "Entrada", "Salida"]}
+            tableRows={stepRows}
+          />
+        </div>
+      )}
+
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void analyzeTuning();
+        }}
+        className="inline-form"
+        aria-labelledby="tuning-analysis-title"
+      >
+        <h3 id="tuning-analysis-title">Sintonización PID · Ziegler-Nichols</h3>
+        <label htmlFor="tuning-controller-type">Controlador</label>
+        <select
+          id="tuning-controller-type"
+          value={controllerType}
+          onChange={(event) =>
+            setControllerType(event.target.value as "p" | "pi" | "pid")
+          }
+        >
+          <option value="p">P</option>
+          <option value="pi">PI</option>
+          <option value="pid">PID</option>
+        </select>
+        <button type="submit" disabled={busy || !plantId}>
+          Calcular ganancias
+        </button>
+      </form>
+      {tuning && (
+        <div className="result-box">
+          <h3>Ganancias Ziegler-Nichols</h3>
+          <p>
+            Método {tuning.method} · tipo {tuning.controller_type.toUpperCase()} · ganancia
+            última {formatNumber(tuning.ultimate_gain, 5)} · período último{" "}
+            {formatNumber(tuning.ultimate_period, 5)} s
+          </p>
+          <dl className="metrics-list">
+            <div>
+              <dt>Kp</dt>
+              <dd>{formatNumber(tuning.gains.kp, 6)}</dd>
+            </div>
+            <div>
+              <dt>Ki</dt>
+              <dd>{formatNumber(tuning.gains.ki, 6)}</dd>
+            </div>
+            <div>
+              <dt>Kd</dt>
+              <dd>{formatNumber(tuning.gains.kd, 6)}</dd>
+            </div>
+          </dl>
+          <p className="hint">
+            Copia estos valores al crear un bloque PID en «Controladores»; el ajuste manual y
+            otros métodos se incorporarán en la cobertura de la Fase 3.
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}

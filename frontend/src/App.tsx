@@ -9,6 +9,7 @@ import {
   type Simulation,
 } from "./api";
 import ControllersPanel from "./components/ControllersPanel";
+import ClassicToolsPanel from "./components/ClassicToolsPanel";
 import FuzzySystemsPanel from "./components/FuzzySystemsPanel";
 import PlantsPanel from "./components/PlantsPanel";
 import ProjectBar from "./components/ProjectBar";
@@ -131,6 +132,7 @@ export default function App() {
             simulations={simulations}
             onChanged={loadProjectData}
           />
+          <ClassicToolsPanel projectId={selectedProjectId} plants={plants} />
         </>
       ) : (
         <p>Crea o selecciona un proyecto para comenzar.</p>

@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Query, Request, Response
 
 from labvirtual.api.schemas import (
     ControllerCreate,
@@ -18,19 +18,26 @@ from labvirtual.api.schemas import (
     ProjectCreate,
     ProjectUpdate,
     SimulationCreate,
+    StepAnalysisRequest,
+    TuningRequest,
 )
 from labvirtual.api.serializers import (
     artifact_dict,
     controller_dict,
     evaluation_dict,
+    frequency_response_dict,
     fuzzy_system_dict,
     fuzzy_system_summary,
+    margins_dict,
     plant_dict,
+    poles_zeros_dict,
     project_dict,
     result_summary_dict,
     simulation_dict,
+    step_response_dict,
+    tuning_dict,
 )
-from labvirtual.application import services
+from labvirtual.application import analysis_service, services
 from labvirtual.application.errors import NotFoundError
 from labvirtual.application.ports import Repository
 from labvirtual.application.simulations import PlantRealizer
@@ -156,6 +163,82 @@ def update_plant(
 def archive_plant(plant_id: str, request: Request) -> Response:
     services.archive_plant(_repository(request), plant_id)
     return Response(status_code=204)
+
+
+# Análisis clásico --------------------------------------------------------------
+@router.get("/plants/{plant_id}/analysis/frequency")
+def plant_frequency_analysis(
+    plant_id: str,
+    request: Request,
+    min_frequency: float | None = Query(default=None, gt=0),
+    max_frequency: float | None = Query(default=None, gt=0),
+    points: int = Query(default=200, ge=2, le=2000),
+) -> dict[str, Any]:
+    response = analysis_service.frequency_analysis(
+        _repository(request),
+        plant_id,
+        min_frequency=min_frequency,
+        max_frequency=max_frequency,
+        points=points,
+    )
+    return frequency_response_dict(plant_id, response)
+
+
+@router.get("/plants/{plant_id}/analysis/margins")
+def plant_margins_analysis(
+    plant_id: str,
+    request: Request,
+    min_frequency: float | None = Query(default=None, gt=0),
+    max_frequency: float | None = Query(default=None, gt=0),
+    points: int = Query(default=2000, ge=2, le=10000),
+) -> dict[str, Any]:
+    margins = analysis_service.margins_analysis(
+        _repository(request),
+        plant_id,
+        min_frequency=min_frequency,
+        max_frequency=max_frequency,
+        points=points,
+    )
+    return margins_dict(plant_id, margins)
+
+
+@router.get("/plants/{plant_id}/analysis/poles-zeros")
+def plant_poles_zeros_analysis(plant_id: str, request: Request) -> dict[str, Any]:
+    result = analysis_service.poles_zeros_analysis(_repository(request), plant_id)
+    return poles_zeros_dict(plant_id, result)
+
+
+@router.post("/plants/{plant_id}/analysis/step")
+def plant_step_analysis(
+    plant_id: str,
+    payload: StepAnalysisRequest,
+    request: Request,
+) -> dict[str, Any]:
+    result = analysis_service.step_analysis(
+        _repository(request),
+        plant_id,
+        horizon=payload.horizon,
+        step=payload.step,
+        initial_state=payload.initial_state,
+        solver_options=payload.solver_options.model_dump(),
+        plant_realizer=_plant_realizer(request),
+        solver=request.app.state.solver,
+    )
+    return step_response_dict(plant_id, result)
+
+
+@router.post("/plants/{plant_id}/tuning")
+def plant_tuning(
+    plant_id: str,
+    payload: TuningRequest,
+    request: Request,
+) -> dict[str, Any]:
+    result = analysis_service.tune_pid_analysis(
+        _repository(request),
+        plant_id,
+        controller_type=payload.controller_type,
+    )
+    return tuning_dict(plant_id, result)
 
 
 # Sistemas difusos --------------------------------------------------------------

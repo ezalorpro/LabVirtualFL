@@ -202,3 +202,18 @@ class FuzzyController:
                 context={"output": self._output_variable},
             )
         return float(result.outputs[self._output_variable])
+
+
+class OpenLoopController:
+    """Aplica la referencia como entrada de planta para análisis en lazo abierto."""
+
+    @property
+    def engine_versions(self) -> tuple[tuple[str, str], ...]:
+        return ()
+
+    def reset(self) -> None:
+        return None
+
+    def compute(self, signals: Mapping[str, float], dt: float) -> float:
+        _finite(dt, name="dt", code="tiempo_invalido")
+        return _signal(signals, "reference")

@@ -159,6 +159,56 @@ export type EvaluationResponse = {
   trace: Record<string, unknown> | null;
 };
 
+export type FrequencyAnalysisResponse = {
+  plant_id: string;
+  time_domain: string;
+  frequencies: number[];
+  magnitude: number[];
+  magnitude_db: (number | null)[];
+  phase_degrees: number[];
+  real: number[];
+  imag: number[];
+};
+
+export type MarginsAnalysisResponse = {
+  plant_id: string;
+  gain_margin_db: number | null;
+  phase_margin_degrees: number | null;
+  gain_crossover_frequency: number | null;
+  phase_crossover_frequency: number | null;
+  phase_crossover_magnitude: number | null;
+};
+
+export type ComplexPair = { real: number; imag: number };
+
+export type PolesZerosResponse = {
+  plant_id: string;
+  zeros: ComplexPair[];
+  poles: ComplexPair[];
+};
+
+export type StepAnalysisResponse = {
+  plant_id: string;
+  time_domain: string;
+  horizon: number;
+  step: number;
+  time: number[];
+  input: number[];
+  output: number[];
+  state: number[][];
+  diagnostics: string[];
+  simulation_version: string;
+};
+
+export type TuningResponse = {
+  plant_id: string;
+  method: string;
+  controller_type: string;
+  gains: { kp: number; ki: number; kd: number };
+  ultimate_gain: number;
+  ultimate_period: number;
+};
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(path, {
     ...options,
@@ -234,4 +284,37 @@ export const api = {
     request<Simulation>(`/api/v1/simulations/${simulationId}/cancel`, { method: "POST" }),
   getSimulationResult: (simulationId: string) =>
     request<SimulationResultResponse>(`/api/v1/simulations/${simulationId}/result`),
+  getPlantFrequency: (
+    plantId: string,
+    params: { min_frequency?: number; max_frequency?: number; points?: number } = {},
+  ) => {
+    const query = new URLSearchParams();
+    if (params.min_frequency !== undefined) {
+      query.set("min_frequency", String(params.min_frequency));
+    }
+    if (params.max_frequency !== undefined) {
+      query.set("max_frequency", String(params.max_frequency));
+    }
+    if (params.points !== undefined) {
+      query.set("points", String(params.points));
+    }
+    const suffix = query.toString() ? `?${query.toString()}` : "";
+    return request<FrequencyAnalysisResponse>(
+      `/api/v1/plants/${plantId}/analysis/frequency${suffix}`,
+    );
+  },
+  getPlantMargins: (plantId: string) =>
+    request<MarginsAnalysisResponse>(`/api/v1/plants/${plantId}/analysis/margins`),
+  getPlantPolesZeros: (plantId: string) =>
+    request<PolesZerosResponse>(`/api/v1/plants/${plantId}/analysis/poles-zeros`),
+  getPlantStep: (plantId: string, body: Record<string, unknown>) =>
+    request<StepAnalysisResponse>(`/api/v1/plants/${plantId}/analysis/step`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  tunePid: (plantId: string, body: Record<string, unknown>) =>
+    request<TuningResponse>(`/api/v1/plants/${plantId}/tuning`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
 };

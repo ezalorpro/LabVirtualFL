@@ -43,7 +43,7 @@ export default function SimulationsPanel({
   const [initialValue, setInitialValue] = useState("0");
   const [finalValue, setFinalValue] = useState("1");
   const [stepTime, setStepTime] = useState("0");
-  const [initialState, setInitialState] = useState("0");
+  const [initialState, setInitialState] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [selectedId, setSelectedId] = useState("");

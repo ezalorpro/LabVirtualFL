@@ -16,7 +16,15 @@ from labvirtual.application.models import (
     SimulationRecord,
     SimulationResultRecord,
 )
+from labvirtual.domain.analysis import (
+    ComplexPair,
+    FrequencyResponse,
+    PolesZeros,
+    StabilityMargins,
+    TuningResult,
+)
 from labvirtual.domain.fuzzy import EvaluationResult
+from labvirtual.domain.simulation import SimulationResult as DomainSimulationResult
 
 
 def _iso(value: datetime | None) -> str | None:
@@ -166,3 +174,75 @@ def evaluation_dict(result: EvaluationResult) -> dict[str, Any]:
         "trace": dataclasses.asdict(result.trace) if result.trace is not None else None,
     }
     return data
+
+
+def _complex_pairs(pairs: tuple[ComplexPair, ...]) -> list[dict[str, float]]:
+    return [{"real": pair.real, "imag": pair.imag} for pair in pairs]
+
+
+def frequency_response_dict(
+    plant_id: str,
+    response: FrequencyResponse,
+) -> dict[str, Any]:
+    return {
+        "plant_id": plant_id,
+        "time_domain": response.time_domain.value,
+        "frequencies": list(response.frequencies),
+        "magnitude": list(response.magnitude),
+        "magnitude_db": list(response.magnitude_db),
+        "phase_degrees": list(response.phase_degrees),
+        "real": list(response.real),
+        "imag": list(response.imag),
+    }
+
+
+def margins_dict(plant_id: str, margins: StabilityMargins) -> dict[str, Any]:
+    return {
+        "plant_id": plant_id,
+        "gain_margin_db": margins.gain_margin_db,
+        "phase_margin_degrees": margins.phase_margin_degrees,
+        "gain_crossover_frequency": margins.gain_crossover_frequency,
+        "phase_crossover_frequency": margins.phase_crossover_frequency,
+        "phase_crossover_magnitude": margins.phase_crossover_magnitude,
+    }
+
+
+def poles_zeros_dict(plant_id: str, result: PolesZeros) -> dict[str, Any]:
+    return {
+        "plant_id": plant_id,
+        "zeros": _complex_pairs(result.zeros),
+        "poles": _complex_pairs(result.poles),
+    }
+
+
+def tuning_dict(plant_id: str, result: TuningResult) -> dict[str, Any]:
+    return {
+        "plant_id": plant_id,
+        "method": result.method,
+        "controller_type": result.controller_type,
+        "gains": {
+            "kp": result.gains.kp,
+            "ki": result.gains.ki,
+            "kd": result.gains.kd,
+        },
+        "ultimate_gain": result.ultimate_gain,
+        "ultimate_period": result.ultimate_period,
+    }
+
+
+def step_response_dict(
+    plant_id: str,
+    result: DomainSimulationResult,
+) -> dict[str, Any]:
+    return {
+        "plant_id": plant_id,
+        "time_domain": result.time_domain.value,
+        "horizon": result.horizon,
+        "step": result.step,
+        "time": list(result.time),
+        "input": list(result.applied_control),
+        "output": list(result.output),
+        "state": [list(row) for row in result.state],
+        "diagnostics": list(result.diagnostics),
+        "simulation_version": result.simulation_version,
+    }

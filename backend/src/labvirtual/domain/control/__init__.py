@@ -1,6 +1,6 @@
 """Modelos lineales, controladores y bloques de control del dominio."""
 
-from .controllers import Controller, FuzzyController, PidController
+from .controllers import Controller, FuzzyController, OpenLoopController, PidController
 from .errors import ControlError, ControlValidationError
 from .plants import (
     StateSpaceModel,
@@ -15,6 +15,7 @@ __all__ = [
     "ControlValidationError",
     "Controller",
     "FuzzyController",
+    "OpenLoopController",
     "PidController",
     "StateSpaceModel",
     "TimeDomain",

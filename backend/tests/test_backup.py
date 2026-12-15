@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from labvirtual import backup as backup_cli
 from labvirtual.application import services
 from labvirtual.config import Settings
 from labvirtual.infrastructure.backup import (
@@ -74,3 +75,21 @@ def test_restore_rejects_archive_without_manifest(
         handle.add(payload, arcname="nota.txt")
     with pytest.raises(BackupError, match="manifest.json"):
         restore_backup(test_settings, archive, force=True)
+
+
+def test_backup_cli_create_and_restore(
+    test_settings: Settings,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _seed(test_settings)
+    monkeypatch.setenv("LABVIRTUAL_DATA_DIR", str(test_settings.data_dir))
+    monkeypatch.setenv("LABVIRTUAL_DATABASE_URL", test_settings.database_url)
+    monkeypatch.setenv("LABVIRTUAL_ARTIFACTS_DIR", str(test_settings.artifacts_dir))
+    archive = tmp_path / "desde-cli.tar.gz"
+    assert backup_cli.main(["create", "--output", str(archive)]) == 0
+    assert "Respaldo creado" in capsys.readouterr().out
+    assert archive.is_file()
+    assert backup_cli.main(["restore", str(archive), "--force"]) == 0
+    assert "Respaldo restaurado" in capsys.readouterr().out
