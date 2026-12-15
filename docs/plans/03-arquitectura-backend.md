@@ -2,6 +2,7 @@
 
 - **Estado:** aprobado en Fase 0 (M0)
 - **Fecha:** 2026-12-15
+- **Actualización:** 2026-12-15, entorno contenedor aprobado en [ADR 0007](../adr/0007-entorno-contenedor-desde-el-inicio.md)
 - **Documentos relacionados:** [02-dominio](./02-dominio-motor-difuso.md), [04-persistencia](./04-persistencia-sqlite.md), [06-pruebas](./06-pruebas-verificacion-matematica.md)
 
 ## Alcance
@@ -40,6 +41,7 @@ Define la arquitectura objetivo para el cálculo, los servicios de aplicación, 
 | Trabajo largo | Ejecutarlo síncrono; streaming de progreso en la petición; cola | Cola con estados y consulta posterior | Simplicidad de peticiones cortas; requiere una máquina de estados |
 | Motores de inferencia | Un motor Mamdani adaptado; dos motores con contratos separados | Dos implementaciones detrás de un contrato común de evaluación | Más código de dominio; evita mezclar la defuzzificación con el promedio ponderado de TSK |
 | Consola de código | En el proceso de la API; servicio aislado; excluirla | **Excluida completamente; no se implementa** | Elimina la ejecución remota de código y su superficie de seguridad |
+| Entorno de desarrollo y ejecución | Herramientas en el host; contenedores opcionales; contenedores desde el inicio | **Docker o Podman + Compose desde la Fase 1** | El host solo necesita Git y el motor; Python, Node y las herramientas viven en las imágenes |
 
 ## Vista de componentes
 
@@ -83,12 +85,14 @@ flowchart TB
     ARTSTORE --> FILES
 ```
 
-La API y el trabajador pueden ser procesos distintos del mismo proyecto Python con el mismo paquete de dominio. No se propone un bus de mensajes ni microservicios en la versión 1.0. La cola persistente se apoya en los registros de simulación con estado y sus campos de reclamación; no se duplica en una tabla de trabajos independiente. Si el volumen o la concurrencia crecen, se sustituye por un broker sin cambiar el dominio ([04](./04-persistencia-sqlite.md)).
+La API y el trabajador pueden ser procesos distintos del mismo proyecto Python con el mismo paquete de dominio, ejecutados como servicios separados del mismo entorno contenedor. No se propone un bus de mensajes ni microservicios en la versión 1.0. La cola persistente se apoya en los registros de simulación con estado y sus campos de reclamación; no se duplica en una tabla de trabajos independiente. Si el volumen o la concurrencia crecen, se sustituye por un broker sin cambiar el dominio ([04](./04-persistencia-sqlite.md)).
 
 ## Estructura propuesta del repositorio
 
 ```text
+compose.yaml          # API, trabajador y frontend; SQLite/artefactos en volumen
 backend/
+  Dockerfile          # imagen de desarrollo/ejecución del backend
   pyproject.toml
   src/labvirtual/
     domain/
@@ -109,13 +113,28 @@ backend/
     trabajador/       # arranque del consumidor de trabajos
   tests/
 frontend/
+  Dockerfile          # build y servidor de desarrollo del frontend
   src/
   package.json
 docs/
+  adr/
   plans/
 ```
 
 La estructura exacta puede ajustarse. Lo que no debe perderse es la dirección de dependencias: `domain` no conoce las demás capas y `application` no conoce FastAPI ni SQLAlchemy. Si se adopta una arquitectura más simple con menos carpetas, la regla se mantiene.
+
+### Entorno contenedor
+
+El desarrollo y la ejecución se montan con Docker o Podman y Compose desde la Fase 1 ([ADR 0007](../adr/0007-entorno-contenedor-desde-el-inicio.md)):
+
+- Servicios API, trabajador y frontend; SQLite y artefactos en un volumen persistente.
+- El backend y el frontend fijan sus herramientas y dependencias en las imágenes; no se instalan Python, `uv`, Node ni `pnpm` en el host.
+- Se usan `compose.yaml` y `Dockerfile` estándar, sin funciones exclusivas de un motor, para que funcionen con Docker o Podman.
+- El código fuente se monta para desarrollo; las dependencias y cachés se manejan dentro del contenedor.
+- El motor de contenedores y su versión se registran en el handoff de cada sesión.
+- No se monta el socket del motor dentro de los contenedores ni se ejecutan como privilegiados.
+
+La contenedorización es un mecanismo de entorno y operación; no convierte el monolito modular en microservicios ni modifica la dirección de dependencias del dominio.
 
 ## Capa de dominio
 
@@ -347,6 +366,8 @@ La recomendación es técnica y reversible: el dominio no depende de FastAPI. Si
 | Demasiadas abstracciones para soportar SQLite y PostgreSQL a la vez | SQLAlchemy estándar; evitar SQL específico; migrar solo cuando se necesite |
 | Simulaciones no reproducibles | Instantánea de configuración y versión de motor |
 | Errores del usuario mal comunicados | Códigos estables y mensajes orientados a la causa y a la acción |
+| Dependencia accidental de Docker o Podman | Usar solo funciones comunes de Compose e imágenes OCI; registrar el motor usado y probar el otro en hitos cuando esté disponible |
+| Permisos de volúmenes distintos entre motores | Documentar UID/usuario de ejecución y usar rutas relativas configurables; probar escritura de SQLite y artefactos |
 
 ## Criterios de verificación y aceptación
 
@@ -361,6 +382,8 @@ La recomendación es técnica y reversible: el dominio no depende de FastAPI. Si
 - La API publica OpenAPI y el frontend usa tipos coherentes.
 - No hay rutas personales, secretos ni configuración local en el repositorio.
 - El plan de pruebas de integración cubre API, base de datos, trabajador y artefactos.
+- API, trabajador y frontend se levantan con el mismo `compose.yaml` usando Docker o Podman, sin Python ni Node en el host.
+- SQLite y los artefactos sobreviven a la recreación de los contenedores mediante un volumen persistente.
 
 ## Preguntas abiertas no bloqueantes
 

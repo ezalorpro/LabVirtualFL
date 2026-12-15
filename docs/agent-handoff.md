@@ -18,10 +18,12 @@ La ejecución del legado **no se ha realizado**. La auditoría fue estática; no
 
 **Fase 1, inicio de M1: contrato de motores y validación inicial.**
 
+El entorno debe ser contenedor desde el primer commit (Docker o Podman + Compose; ver [ADR 0007](adr/0007-entorno-contenedor-desde-el-inicio.md)). No se instala Python ni Node en el host.
+
 Orden recomendado:
 
-1. Fijar la versión exacta de Python (>= 3.12), las dependencias y el entorno local con `uv`.
-2. Crear el esqueleto del backend y las pruebas; el dominio debe quedar sin FastAPI, SQLAlchemy, Qt ni acceso a archivos.
+1. Detectar Docker o Podman disponible y crear el entorno contenedor reproducible con Compose; fijar versiones exactas de Python (>= 3.12), Node, `uv` y `pnpm` dentro de las imágenes.
+2. Crear el esqueleto del backend y las pruebas dentro del contenedor; el dominio debe quedar sin FastAPI, SQLAlchemy, Qt ni acceso a archivos.
 3. Cerrar el [contrato de dominio](plans/02-dominio-motor-difuso.md): tipos, errores, operadores, Mamdani y TSK de orden 0/1.
 4. Cerrar los casos y tolerancias iniciales de [06-pruebas-verificacion-matematica.md](plans/06-pruebas-verificacion-matematica.md) antes de implementar los motores.
 5. Implementar el núcleo de dominio y sus pruebas; después, recién entonces, integración con simulación, API y persistencia.
@@ -30,12 +32,15 @@ No empezar por la interfaz web ni por la base de datos.
 
 ## Entorno
 
-No existen `pyproject.toml`, tests, archivos de paquete ni comandos de ejecución. El primer trabajo de Fase 1 es crearlos y documentar los comandos reales en el README y en este handoff.
+No existen `pyproject.toml`, tests, archivos de paquete, `compose.yaml`, Dockerfiles ni comandos de ejecución. El primer trabajo de Fase 1 es crear el entorno contenedor y documentar los comandos reales, el motor usado y su versión en el README y en este handoff.
+
+En la sesión de planificación del 2026-12-15 estaban disponibles `docker` y `podman`, ambos con soporte de Compose. Verificar su disponibilidad al retomar; el proyecto debe funcionar con el que esté presente y no depender de una característica exclusiva de uno.
 
 ## Primeras tareas concretas
 
-- Crear `backend/pyproject.toml` y la estructura de paquete descrita en [03-arquitectura-backend.md](plans/03-arquitectura-backend.md).
-- Configurar pytest, cobertura mínima de los casos de dominio, formateo y verificación de tipos.
+- Crear `compose.yaml`, Dockerfiles y la estructura de paquete descrita en [03-arquitectura-backend.md](plans/03-arquitectura-backend.md).
+- Instalar `uv`, Node y `pnpm` dentro de las imágenes, no en el host; persistir SQLite y artefactos en un volumen.
+- Configurar pytest, cobertura mínima de los casos de dominio, formateo y verificación de tipos dentro del contenedor.
 - Escribir pruebas de funciones de membresía, operadores, Mamdani y TSK con valores calculados a mano.
 - Decidir si se puede ejecutar el legado en un entorno aislado; documentar el resultado.
 - Seleccionar un primer subconjunto de datos de prueba desde la tesis, `comparisonFiles` y `Ejemplo de controladores difusos`.

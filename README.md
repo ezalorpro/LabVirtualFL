@@ -12,6 +12,7 @@ El objetivo no es portar el código ni la interfaz de Qt. Se está rediseñando 
 - **Tesis:** *Laboratorio virtual de sistemas de control clásicos y difusos utilizando software libre* (marzo de 2020, 153 páginas), disponible en el repositorio legado dentro de `Archivos latex - tesis`. Incluye el PDF, fuentes LaTeX, bibliografía, tablas, anexos y figuras; también hay archivos de comparación y ejemplos de controladores.
 - **Referencia técnica del legado:** Python 3.7, PySide2 5.13, NumPy/SciPy y copias locales de bibliotecas (scikit-fuzzy 0.4.1, python-control 0.8.2 y PyQtGraph). El código mezcla dominio, interfaz y persistencia en archivos; no tiene pruebas de aplicación.
 - **Decisión de producto:** el rediseño no reutiliza el código como arquitectura. La [auditoría del legado](docs/plans/01-auditoria-legado.md) separa lo que debe servir de referencia de lo que no debe heredarse.
+- **Entorno:** desde la Fase 1 el desarrollo y la ejecución serán contenedores con **Docker o Podman** y Compose, usando el motor disponible. El host solo necesita Git y el motor; Python, Node y las herramientas viven en las imágenes. El detalle está en la [ADR 0007](docs/adr/0007-entorno-contenedor-desde-el-inicio.md).
 
 ## Estado actual
 
@@ -21,7 +22,7 @@ El objetivo no es portar el código ni la interfaz de Qt. Se está rediseñando 
 | Decisiones de arquitectura | Aprobadas y registradas en [ADR](docs/adr/README.md) |
 | Planes técnicos | Aprobados; preguntas restantes no bloqueantes |
 | Código de aplicación | No iniciado |
-| Entorno y comandos de ejecución | No definidos todavía |
+| Entorno y comandos de ejecución | Enfoque contenedor aprobado (Docker o Podman + Compose); archivos y comandos aún no creados |
 | Validación numérica del legado | No ejecutada; auditoría estática completada |
 | Licencia | Pendiente de definir |
 
@@ -58,9 +59,9 @@ El objetivo no es portar el código ni la interfaz de Qt. Se está rediseñando 
 
 ## Siguiente paso
 
-Iniciar la Fase 1 con el entorno reproducible, el contrato de los motores Mamdani/TSK y los casos iniciales de validación. El orden y las tareas concretas están en el [handoff](docs/agent-handoff.md).
+Iniciar la Fase 1 con el entorno contenedor reproducible (Docker o Podman + Compose), el contrato de los motores Mamdani/TSK y los casos iniciales de validación. El orden y las tareas concretas están en el [handoff](docs/agent-handoff.md).
 
-No hay comandos de instalación, pruebas o arranque todavía; deberán incorporarse al README y al handoff cuando se cree el entorno.
+No hay `compose.yaml`, Dockerfiles ni comandos de instalación, pruebas o arranque todavía; deberán incorporarse al README y al handoff cuando se cree el entorno. No se instalará Python o Node en el host para desarrollar el proyecto.
 
 ## Licencia
 

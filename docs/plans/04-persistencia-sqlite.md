@@ -20,6 +20,7 @@ Propone el modelo de datos, las reglas de integridad, la forma de guardar result
 ## Supuestos y límites de SQLite
 
 - El producto se concibe para instalación local monousuario en la versión 1.0 y para un modo servidor posterior; la base de datos debe soportar ambos sin cambiar el dominio.
+- SQLite y los artefactos viven en un volumen persistente compartido por los servicios API y trabajador; no se usa un contenedor de base de datos.
 - Las escrituras simultáneas serán pocas, pero puede haber una lectura de UI mientras el trabajador escribe.
 - SQLite aporta un archivo portátil, transacciones y un modo de operación simple; no está pensado para escrituras concurrentes intensas ni para almacenar cientos de megabytes de series por ejecución.
 - Se usarán SQLAlchemy 2 y Alembic desde el inicio. SQLite es el dialecto inicial, no el contrato del dominio.
@@ -33,6 +34,17 @@ Propone el modelo de datos, las reglas de integridad, la forma de guardar result
 - `synchronous` seguro por defecto; el valor final se decidirá midiendo el impacto en la primera entrega y en cargas representativas.
 - Copias mediante el mecanismo de respaldo de SQLite y copia consistente del directorio de artefactos.
 - Una sola cola de trabajos basada en la misma base de datos mientras exista un solo servidor. Si crecen la concurrencia o el número de trabajadores, se migra la cola.
+
+### Volúmenes y contenedores
+
+El entorno contenedor ([ADR 0007](../adr/0007-entorno-contenedor-desde-el-inicio.md)) no cambia el esquema, pero sí dónde viven los datos:
+
+- SQLite y artefactos comparten un volumen persistente montado en un mismo directorio de datos para API y trabajador.
+- En desarrollo local se recomienda un directorio enlazado del host, fuera de Git, para poder inspeccionar y respaldar los datos con facilidad; en un servicio puede usarse un volumen nominado. El código recibe la misma ruta lógica en ambos casos.
+- No se coloca la base SQLite en un sistema de archivos de red: el modo WAL depende de bloqueos locales.
+- El usuario de ejecución debe poder escribir en el volumen; no se resuelve con permisos de root ni montando el socket del motor.
+- Recrear o actualizar contenedores no debe eliminar el volumen. Las copias de seguridad y restauraciones se hacen sobre la base y el directorio de artefactos, no copiando el contenedor.
+- Las pruebas de integración deben verificar que los datos y artefactos sobreviven a la recreación de los servicios.
 
 ## Modelo conceptual
 
@@ -383,6 +395,8 @@ No se migrará por moda ni por anticipación si esas señales no aparecen.
 | La importación heredada reproduce defectos | Herramienta con vista previa, validación y reporte de pérdidas |
 | Fuga de datos en respaldos | Política de almacenamiento y acceso; no versionar datos locales |
 | El esquema mezcla consecuentes Mamdani y TSK | Tipo de inferencia obligatorio, tablas separadas y validación de dominio |
+| El volumen del contenedor se pierde al recrear servicios | Volumen fuera del ciclo de vida de la imagen; pruebas de persistencia y respaldo documentado |
+| Permisos de escritura incorrectos en SQLite/artefactos | Usuario de contenedor no root con UID documentado; prueba de escritura y recuperación |
 
 ## Criterios de verificación y aceptación
 
@@ -399,6 +413,7 @@ No se migrará por moda ni por anticipación si esas señales no aparecen.
 - No se migran datos del legado automáticamente en la versión 1.0 y la decisión está registrada.
 - Un sistema TSK puede guardarse y recuperarse con sus consecuentes constantes/lineales, pesos y coeficientes sin pérdida.
 - El esquema impide que un sistema TSK contenga términos de salida o métodos de defuzzificación, y que un sistema Mamdani use consecuentes funcionales.
+- Recrear los contenedores conserva SQLite y los artefactos del volumen; una copia de seguridad se puede restaurar en otro volumen.
 
 ## Preguntas abiertas no bloqueantes
 

@@ -1,6 +1,6 @@
 # 0003 · Pila tecnológica, persistencia y ejecución
 
-- **Estado:** aprobada
+- **Estado:** aprobada; entorno de ejecución complementado por la [ADR 0007](./0007-entorno-contenedor-desde-el-inicio.md)
 - **Fecha:** 2026-12-15
 - **Ámbito:** arquitectura, backend, frontend, operación
 
@@ -25,6 +25,8 @@ Se aprueba la alternativa 1:
 - Ejecución: proceso trabajador separado con cola persistida en SQLite.
 - Entorno: uv con `pyproject.toml` y archivo de bloqueo para Python; pnpm para el frontend.
 - Motores de inferencia y simulación: dominio Python propio, con `python-control` detrás de un adaptador y SciPy para integración numérica.
+
+El entorno de ejecución descrito se monta dentro de contenedores Docker o Podman con Compose desde la Fase 1; la [ADR 0007](./0007-entorno-contenedor-desde-el-inicio.md) complementa esta decisión.
 
 Estas decisiones se limitan a la primera versión y pueden sustituirse por nuevas ADR si cambian los requisitos de escala o de administración.
 

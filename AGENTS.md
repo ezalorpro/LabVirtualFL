@@ -23,6 +23,7 @@ No necesitas cargar todos los planes a la vez. El plan maestro y las ADR fijan e
 - **Sin heredar código.** No se copian *handlers*, binarios, librerías incorporadas ni el esquema JSON como arquitectura. El legado se consulta como evidencia; la [auditoría](docs/plans/01-auditoria-legado.md) indica qué revisar.
 - **Mamdani y TSK son motores distintos.** TSK de orden 0/1 usa consecuentes constantes o lineales y promedio ponderado; no se defuzzifica ni se modela como Mamdani con otro nombre. Un fallo o una ausencia de reglas activadas es un error explícito, nunca un cero silencioso.
 - **Modo local monousuario en la versión 1.0.** No se añaden cuentas, roles ni compartición sin una ADR que cambie la [ADR 0001](docs/adr/0001-producto-local-monousuario.md).
+- **Entorno contenedor desde la Fase 1.** Desarrollo, pruebas y ejecución usan Docker o Podman con Compose, el que esté disponible. El host no necesita Python ni Node; las herramientas viven en las imágenes. No se usan funciones exclusivas de un motor, ni se monta el socket del motor dentro de los contenedores. Ver [ADR 0007](docs/adr/0007-entorno-contenedor-desde-el-inicio.md).
 - **SQLite primero.** La persistencia usa SQLAlchemy 2 y Alembic; no se introduce PostgreSQL, una cola externa ni almacenamiento de objetos sin una señal operativa y una decisión nueva. Los resultados se guardan como artefactos, no como una fila por muestra.
 - **Dominio puro.** Los módulos de `domain/` no importan FastAPI, SQLAlchemy, Qt, archivos ni configuración de entorno. Los motores propios no dependen de scikit-fuzzy en ejecución; scikit-fuzzy es, como mucho, un oráculo de pruebas de Mamdani.
 - **La UI no calcula.** El servidor valida y ejecuta; la interfaz no reimplementa fórmulas, reglas ni defuzzificación.
@@ -45,7 +46,7 @@ Una ADR aprobada manda sobre el plan maestro; el plan maestro manda sobre los pl
 ## Flujo de trabajo
 
 1. **Delimita la tarea.** Identifica el plan, las ADR y los criterios de aceptación aplicables. Si la petición cambia el alcance o una decisión aprobada, escribe una ADR nueva antes de implementar.
-2. **Empieza por el dominio.** En la Fase 1, el orden es: entorno reproducible, contrato de motores, casos de cálculo y pruebas; después API, persistencia y UI. No empieces por pantallas o tablas antes de tener un contrato verificable.
+2. **Empieza por el dominio.** En la Fase 1, el orden es: entorno contenedor reproducible, contrato de motores, casos de cálculo y pruebas; después API, persistencia y UI. No empieces por pantallas o tablas antes de tener un contrato verificable.
 3. **Haz un cambio coherente.** Prefiere una mejora pequeña y completa a varias capas a medio hacer. Añade o actualiza pruebas en el mismo cambio que el comportamiento.
 4. **Verifica y deja evidencia.** Ejecuta las comprobaciones disponibles (tests, tipado, lint, migraciones, build). Si el comando falla o no existe todavía, dilo; no presentes una suposición como resultado.
 5. **Cierra la sesión.** Actualiza [docs/agent-handoff.md](docs/agent-handoff.md) con el estado real, lo hecho, lo que falta y cualquier decisión nueva. Confirma con un commit cuando la tarea esté cerrada.
@@ -54,7 +55,9 @@ Una tarea está terminada cuando el comportamiento pedido existe, las pruebas re
 
 ## Entorno y comandos
 
-El repositorio aún no tiene código, gestión de dependencias ni comandos de ejecución. Al iniciar la Fase 1 habrá que fijar la versión exacta de Python (>= 3.12), el gestor de entorno (`uv`) y las compuertas de calidad; el README y el handoff deben reflejar entonces los comandos reales.
+El repositorio aún no tiene código, contenedores, gestión de dependencias ni comandos de ejecución. Al iniciar la Fase 1 habrá que fijar la versión exacta de Python (>= 3.12) y de Node, crear la definición de Compose, instalar `uv`/`pnpm` dentro de las imágenes y fijar las compuertas de calidad. El host solo necesita Git, un motor Docker o Podman y soporte de Compose; el README y el handoff deben reflejar los comandos reales y el motor usado.
+
+Cuando el entorno exista, comprueba qué motor está disponible, usa el que corresponda y registra en el handoff el motor y la versión con los que verificaste. No cambies de motor sin motivo y no agregues features exclusivas de uno.
 
 No inventes comandos de instalación, test o arranque en documentación antes de que existan.
 

@@ -55,6 +55,8 @@ Las referencias se jerarquizan así:
 | Accesibilidad | Operación por teclado, semántica, contraste y alternativas a gráficas | axe u equivalente + revisión manual | En cada vista nueva y antes de liberar |
 | No funcionales | Rendimiento, tamaño de resultados, límites, recuperación | Benchmarks reproducibles y pruebas de carga acotadas | Antes de hitos y en seguimiento periódico |
 
+Todas las pruebas se ejecutan dentro del entorno contenedor definido en [ADR 0007](../adr/0007-entorno-contenedor-desde-el-inicio.md); el host no necesita Python ni Node. Las pruebas de integración usan el mismo `compose.yaml` que la aplicación, con un volumen temporal o aislado.
+
 ## Estrategia de verificación matemática
 
 ### 1. Funciones de membresía
@@ -293,6 +295,7 @@ Se proponen casos que habrían detectado los problemas observados:
 ## Integración continua y compuertas de calidad
 
 - Las pruebas unitarias, de propiedad y de referencia se ejecutan en cada cambio.
+- El CI construye las imágenes y ejecuta las pruebas dentro de ellas con Docker o Podman; no instala el stack Python/Node en el host del runner.
 - Las de integración se ejecutan en cada propuesta de cambio o, como mínimo, antes de integrar.
 - Las E2E y de accesibilidad se ejecutan antes de cerrar un hito y antes de liberar.
 - El tipado y el linting son compuertas, no informes opcionales.
@@ -324,6 +327,8 @@ Se proponen casos que habrían detectado los problemas observados:
 - Probar TSK de orden 0 y 1, la suma de pesos cero, las salidas múltiples y la independencia de cada salida.
 - Probar edición, recarga y exportación FIS de sistemas Mamdani y TSK.
 - Probar recuperación de trabajos tras fallo.
+- Probar con el otro motor de contenedores cuando esté disponible y registrar diferencias; las pruebas no deben depender de una función exclusiva.
+- Verificar que las pruebas y las migraciones corren dentro de la imagen y no requieren herramientas instaladas en el host.
 - Definir la compuerta de CI y el informe de resultados.
 - Programar una revisión periódica de tolerancias y datos de prueba.
 
@@ -355,6 +360,7 @@ Se proponen casos que habrían detectado los problemas observados:
 - La recuperación de sistemas TSK y la importación/exportación FIS/JSON están cubiertas por pruebas.
 - Las pruebas de accesibilidad cubren los flujos principales.
 - El informe de validación se revisa antes de declarar cerrada la cobertura matemática de la versión 1.0.
+- La suite puede ejecutarse desde el entorno contenedor con Docker o Podman, sin dependencias de ejecución instaladas en el host.
 
 ## Preguntas abiertas no bloqueantes
 

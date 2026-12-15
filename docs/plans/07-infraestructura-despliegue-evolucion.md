@@ -1,12 +1,13 @@
 # 07 · Infraestructura, calidad, despliegue y evolución
 
-- **Estado:** aprobado en Fase 0 (M0)
+- **Estado:** aprobado en Fase 0 (M0); entorno contenedor aprobado en [ADR 0007](../adr/0007-entorno-contenedor-desde-el-inicio.md)
 - **Fecha:** 2026-12-15
+- **Actualización:** 2026-12-15
 - **Documentos relacionados:** [03-arquitectura](./03-arquitectura-backend.md), [06-pruebas](./06-pruebas-verificacion-matematica.md)
 
 ## Alcance
 
-Define cómo se preparará, ejecutará, verificará y empaquetará el proyecto, y cómo evolucionará sin convertirlo en una plataforma innecesariamente compleja. Incluye entorno local, gestión de dependencias, calidad de código, documentación, empaquetado, despliegue, respaldo y camino hacia fases posteriores. El objetivo es entregar la aplicación completa; las compuertas de calidad acompañan el alcance, no lo recortan.
+Define cómo se preparará, ejecutará, verificará y empaquetará el proyecto, y cómo evolucionará sin convertirlo en una plataforma innecesariamente compleja. Incluye entorno contenedor, gestión de dependencias, calidad de código, documentación, empaquetado, despliegue, respaldo y camino hacia fases posteriores. El objetivo es entregar la aplicación completa; las compuertas de calidad acompañan el alcance, no lo recortan.
 
 ## Objetivos
 
@@ -17,27 +18,29 @@ Define cómo se preparará, ejecutará, verificará y empaquetará el proyecto, 
 - Proteger los datos del usuario con un procedimiento de respaldo y restauración probado.
 - Permitir que la arquitectura crezca a multiusuario y más escala solo cuando exista una necesidad real.
 
-## Entorno local
+## Entorno contenedor
 
 ### Componentes
 
-- **Backend:** Python moderno. Se propone Python 3.12 o superior, con una versión exacta fijada en CI y documentada; no se usará una versión "flotante" sin pruebas. La versión final se confirmará al iniciar la implementación por compatibilidad de NumPy, SciPy, `python-control` y el resto de dependencias.
-- **Frontend:** versión LTS de Node.js y `pnpm`, fijada mediante archivo de configuración y archivo de bloqueo.
-- **Base de datos:** SQLite en un archivo de datos local; no requiere servicio externo.
-- **Trabajador:** proceso separado del mismo proyecto Python. En desarrollo puede levantarse en una terminal; no requiere Redis ni contenedores.
-- **Datos:** directorio configurable, fuera del control de versiones, con base de datos y artefactos.
+- **Anfitrión:** Git y un motor de contenedores con Compose (Docker o Podman, el disponible). El host no necesita Python, Node, `uv` ni `pnpm` para el proyecto.
+- **Backend:** contenedor con Python moderno. Se propone Python 3.12 o superior, con una versión exacta fijada en el `Dockerfile` y documentada; no se usará una versión "flotante" sin pruebas. La versión final se confirmará al iniciar la implementación por compatibilidad de NumPy, SciPy, `python-control` y el resto de dependencias.
+- **Frontend:** contenedor con versión LTS de Node.js y `pnpm`, fijada mediante archivo de configuración y archivo de bloqueo.
+- **Base de datos:** SQLite en un archivo dentro de un volumen persistente; no hay contenedor de base de datos ni servicio externo.
+- **Trabajador:** contenedor separado del mismo proyecto Python, con el mismo código y volumen de datos que la API. No requiere Redis.
+- **Datos:** volumen persistente configurable, fuera del ciclo de vida de las imágenes, con base de datos y artefactos.
 - **Navegador:** navegadores modernos actualizados; la matriz exacta se acordará con UX.
 
 ### Recomendación de entorno
 
 | Necesidad | Alternativa | Recomendación |
 |---|---|---|
-| Entorno y dependencias Python | pip/venv; Poetry; uv | **uv + `pyproject.toml` + archivo de bloqueo** |
+| Motor de contenedores | Docker; Podman; ambos | **Docker o Podman, el que esté disponible**, con Compose |
+| Entorno y dependencias Python | pip/venv; Poetry; uv | **uv + `pyproject.toml` + archivo de bloqueo, dentro de la imagen** |
 | Gestor frontend | npm; yarn; pnpm | **pnpm** |
-| Configuración local | variables del shell; archivo `.env`; archivo de settings | `.env` no versionado + `.env.example`, variable de entorno para secretos en producción |
-| Ejecución local | procesos gestionados por guiones; Docker Compose; instalador empaquetado | Guiones documentados para el desarrollo local; Compose opcional para reproducibilidad |
+| Configuración local | variables del shell; archivo `.env`; archivo de settings | `.env` no versionado + `.env.example`, leído por Compose; secretos fuera de la imagen |
+| Ejecución local | procesos del host; Compose con Docker/Podman | **Compose desde la Fase 1** con API, trabajador y frontend |
 
-`uv` acelera instalación y resolución y produce un archivo de bloqueo reproducible; si el equipo prefiere Poetry, la decisión debe tomarse una sola vez y documentarse. Lo importante es no volver a instalar dependencias a mano a partir de una lista incompleta como en el legado.
+`uv` acelera instalación y resolución y produce un archivo de bloqueo reproducible dentro de la imagen de backend; si el equipo prefiere Poetry, la decisión debe tomarse una sola vez y documentarse. Lo importante es no volver a instalar dependencias a mano a partir de una lista incompleta como en el legado. La imagen de frontend instala Node y `pnpm`; no se usan los del host.
 
 ### Variables de configuración
 
@@ -84,9 +87,10 @@ No se congelan versiones en este documento porque todavía no se ha iniciado la 
 |---|---|---|---|
 | Gestor de dependencias Python | pip/venv; Poetry; uv | uv con `pyproject.toml` y archivo de bloqueo | Rápido y reproducible; requiere adoptar una herramienta adicional |
 | Versión de Python | 3.7 como el legado; versión actual; versión soportada estable | Versión moderna fijada y probada, al menos 3.12 | Deja atrás binarios antiguos; exige validar dependencias |
-| CI | Plataforma del repositorio; servidor propio; ejecución local | Plataforma del repositorio si existe; compuertas locales equivalentes | Más automatización; depende del alojamiento elegido |
-| Empaquetado | Solo código fuente; contenedor; instalador | Código fuente con instalación documentada y contenedor opcional | Menos trabajo operativo; el contenedor puede añadirse sin cambiar el dominio |
-| Topología de despliegue | Servicio único todo-en-uno; API + trabajador | API + trabajador en el mismo servidor, con SQLite y artefactos compartidos | Aísla CPU y permite recuperación; requiere gestionar dos procesos |
+| Entorno de desarrollo y ejecución | Herramientas en el host; contenedores opcionales; contenedores desde el inicio | **Docker o Podman + Compose desde la Fase 1** | El host solo necesita Git y el motor; las herramientas viven en imágenes reproducibles |
+| CI | Plataforma del repositorio; servidor propio; ejecución local | Plataforma del repositorio si existe; las compuertas corren dentro de las imágenes | Más automatización; depende del alojamiento elegido |
+| Empaquetado | Solo código fuente; contenedor; instalador | **Imágenes OCI (backend y frontend) y `compose.yaml`; el paquete de código se instala dentro de la imagen** | Requiere construir y mantener imágenes; elimina diferencias de entorno del host |
+| Topología de despliegue | Servicio único todo-en-uno; API + trabajador | API, trabajador y frontend como servicios del mismo Compose, con SQLite y artefactos en un volumen compartido | Aísla CPU y permite recuperación; requiere gestionar servicios y volúmenes |
 | Copias de seguridad | Copia manual; automática con retención; no hacer | Automatizada, con restauración probada y retención definida | Consume espacio y operación; evita pérdidas |
 | Consola Jupyter | Incluirla; módulo aislado; excluirla | **Excluida completamente del producto**; no requiere dependencias ni perfil de despliegue | Elimina la ejecución remota de código y su superficie de seguridad |
 | Evolución a escala | Migrar desde el inicio a PostgreSQL/Redis; esperar señales | Esperar señales de producto/operación y preparar interfaces | Evita complejidad innecesaria; hay que vigilar que la deuda no crezca |
@@ -126,13 +130,14 @@ La plataforma concreta se decidirá según el alojamiento. Si el código se publ
 
 ### Compuertas de calidad
 
-1. Lint, formato y verificación de tipos del backend y frontend.
-2. Pruebas unitarias, de propiedad y de referencia numérica, incluidas las de Mamdani y TSK.
-3. Pruebas de integración con SQLite temporal y trabajador.
-4. Migraciones desde cero y desde la versión anterior.
-5. Compilación del frontend y del paquete backend.
-6. Auditoría de dependencias y de licencias.
-7. En hitos: E2E, accesibilidad, pruebas de restauración de copia de seguridad y mediciones comparativas.
+1. Construcción de las imágenes con Docker o Podman y ejecución de las compuertas dentro de ellas.
+2. Lint, formato y verificación de tipos del backend y frontend.
+3. Pruebas unitarias, de propiedad y de referencia numérica, incluidas las de Mamdani y TSK.
+4. Pruebas de integración con SQLite temporal y trabajador.
+5. Migraciones desde cero y desde la versión anterior.
+6. Compilación del frontend y del paquete backend.
+7. Auditoría de dependencias y de licencias.
+8. En hitos: E2E, accesibilidad, pruebas de restauración de copia de seguridad y mediciones comparativas.
 
 Los resultados deben ser reproducibles y no depender de URLs o servicios no controlados. Las pruebas numéricas usan tolerancias, no comparación de bits, salvo que una operación exacta lo justifique.
 
@@ -140,6 +145,7 @@ Los resultados deben ser reproducibles y no depender de URLs o servicios no cont
 
 ### Backend
 
+- Una imagen OCI construida a partir de `backend/Dockerfile`, con Python, `uv`, dependencias y herramientas de ejecución.
 - Un paquete Python instalable con `pyproject.toml`.
 - Un comando de servidor para la API y otro para el trabajador.
 - Configuración por entorno, sin rutas fijas.
@@ -147,6 +153,7 @@ Los resultados deben ser reproducibles y no depender de URLs o servicios no cont
 
 ### Frontend
 
+- Una imagen OCI construida a partir de `frontend/Dockerfile`, con Node, `pnpm` y el build o servidor de desarrollo.
 - Compilación estática reproducible con Vite.
 - Servido por la API o por un servidor estático en la misma máquina, según convenga. Si se separa, hay que configurar CORS de forma restrictiva.
 - No se distribuye el código fuente de desarrollo ni `node_modules`.
@@ -156,21 +163,21 @@ Los resultados deben ser reproducibles y no depender de URLs o servicios no cont
 
 | Forma | Cuándo conviene | Comentario |
 |---|---|---|
-| Procesos locales con guiones documentados | Desarrollo y uso personal | Menor complejidad; requiere gestionar API, trabajador y frontend |
-| Contenedor único o Compose | Demostraciones reproducibles, servidor institucional pequeño | Debe persistir base y artefactos en volúmenes; no incluir secretos en la imagen |
-| Instalación administrada por el sistema operativo | Despliegue fijo en una máquina | Útil más adelante; define usuario de servicio, registros y respaldo |
+| Compose con Docker o Podman (API, trabajador, frontend) | Desarrollo, pruebas y despliegue de un solo servidor | **Camino documentado desde la Fase 1**; SQLite y artefactos en volumen persistente; no incluir secretos en la imagen |
+| Imágenes individuales en un orquestador | Escala futura | Diferido; no se necesita Kubernetes para el alcance actual |
+| Procesos del host | Solo diagnóstico excepcional | No es el flujo soportado: reintroduce la deriva de dependencias que se quiere evitar |
 
-**Recomendación:** documentar primero el arranque local y ofrecer contenedor cuando el flujo principal esté estable. No se necesita Kubernetes ni orquestación para un laboratorio de un solo servidor.
+**Decisión:** el flujo documentado es el contenedor desde la Fase 1, con Docker o Podman. No se necesita Kubernetes ni orquestación para un laboratorio de un solo servidor.
 
 ## Despliegue
 
 ### Perfil de despliegue de la versión 1.0
 
-- Un servidor.
-- Un proceso API.
-- Un proceso trabajador.
-- SQLite y artefactos en un volumen persistente.
-- Frontend estático servido por la API o por el mismo servidor.
+- Un servidor con Docker o Podman y Compose.
+- Contenedores para API, trabajador y frontend.
+- SQLite y artefactos en un volumen persistente compartido.
+- Frontend estático servido desde su contenedor o por la API.
+- Sin Python ni Node instalados en el host para ejecutar la aplicación.
 - Sin Redis, sin PostgreSQL y sin almacenamiento de objetos.
 
 ### Requisitos operativos
@@ -187,6 +194,8 @@ Los resultados deben ser reproducibles y no depender de URLs o servicios no cont
 
 - No exponer la instancia local a la red sin decidir antes autenticación y TLS.
 - No ejecutar como usuario con privilegios innecesarios.
+- No montar el socket de Docker o Podman dentro de los contenedores de la aplicación.
+- Usar usuario no root en las imágenes y preferir Podman sin root cuando esté disponible.
 - No aceptar archivos grandes o rutas arbitrarias sin validación.
 - No permitir ejecución de Python del usuario; la consola Jupyter está excluida por [ADR 0002](../adr/0002-excluir-consola-jupyter.md).
 - Mantener actualizadas las dependencias con un proceso revisado.
@@ -194,6 +203,7 @@ Los resultados deben ser reproducibles y no depender de URLs o servicios no cont
 ## Respaldo y restauración
 
 - **Base de datos:** copia consistente mediante el mecanismo de copia de seguridad de SQLite, no copiando el archivo en caliente sin garantías.
+- **Volumen:** respaldar el volumen persistente completo o los directorios que contiene, con las herramientas del motor de contenedores o desde un contenedor de respaldo; conservar la base y los artefactos juntos.
 - **Artefactos:** copia del directorio con manifiesto de checksums.
 - **Configuración:** conservar la configuración no secreta y documentar las variables necesarias para restaurar.
 - **Frecuencia:** depende del uso; en una instalación personal, al menos antes de actualizaciones y de forma periódica.
@@ -246,25 +256,26 @@ Las decisiones aprobadas del plan maestro están registradas en [docs/adr/README
 
 ## Hitos y fases
 
-1. **Entorno reproducible:** dependencias fijadas, archivos de bloqueo, comandos locales y CI básica.
+1. **Entorno reproducible:** Compose y Dockerfiles con Docker o Podman, dependencias fijadas dentro de las imágenes, CI básica.
 2. **Calidad:** lint, tipos, pruebas unitarias y de integración en compuertas, incluidas Mamdani y TSK.
-3. **Empaquetado:** compilación del backend y del frontend, y arranque local documentado.
+3. **Empaquetado:** imágenes OCI del backend y del frontend y arranque con Compose documentado.
 4. **Operación:** registros, salud, copias de seguridad y restauración.
-5. **Versión 1.0 desplegable:** perfil de un servidor con volumen persistente, TSK y cobertura funcional completa, sin consola Jupyter.
+5. **Versión 1.0 desplegable:** perfil de un servidor con Docker o Podman, Compose, volumen persistente, TSK y cobertura funcional completa, sin consola Jupyter.
 6. **Evolución:** evaluación de necesidades de escala, autenticación y migración.
 
 ## Tareas accionables
 
 - Elegir y fijar versiones de Python, Node y dependencias.
+- Crear `compose.yaml`, Dockerfiles y servicios para API, trabajador y frontend; fijar SQLite y artefactos en un volumen persistente.
 - Crear `pyproject.toml`, archivo de bloqueo de Python, `package.json` y archivo de bloqueo del frontend.
 - Configurar lint, formato y verificación de tipos.
 - Preparar un `.env.example` sin secretos y documentar las variables.
 - Configurar la CI con las compuertas de la versión 1.0.
-- Documentar el arranque local de API, trabajador y frontend.
+- Documentar el arranque con Docker o Podman + Compose, sin instalar Python/Node en el host.
 - Implementar un endpoint o comando de salud.
 - Definir el directorio de datos y sus permisos.
 - Escribir el manual de operación de copias de seguridad y restauración, y probarlo.
-- Preparar la primera imagen o paquete de ejecución cuando el flujo principal funcione.
+- Construir y verificar las imágenes de ejecución de backend y frontend.
 - Revisar licencias de dependencias y datos.
 - Mantener actualizado el registro de ADR y registrar nuevas decisiones cuando cambien los supuestos.
 
@@ -272,11 +283,13 @@ Las decisiones aprobadas del plan maestro están registradas en [docs/adr/README
 
 | Riesgo | Mitigación |
 |---|---|
-| Entorno no reproducible | Archivos de bloqueo, versiones fijas y CI desde el inicio |
+| Entorno no reproducible | Imágenes fijadas, archivos de bloqueo y CI dentro de contenedores |
 | Dependencias actuales incompatibles con la pila tecnológica | Prueba temprana de instalación y matriz mínima de versiones |
 | Seguridad insuficiente para exponer la instancia | No exponer sin autenticación/TLS; límites; revisión antes de red |
 | Pérdida de datos por copia de seguridad no probada | Manual de operación y prueba periódica de restauración |
-| Complejidad operativa prematura | Perfil de un servidor; contenedores solo cuando haga falta |
+| Diferencias entre Docker y Podman | Usar solo funciones comunes, registrar el motor usado y probar el otro en hitos cuando esté disponible |
+| Permisos de volúmenes entre host y contenedor | Usuario no root con UID documentado; pruebas de escritura de SQLite y artefactos |
+| Primer build lento o imágenes grandes | Cachés, etapas múltiples y revisión del tamaño en hitos; no retirar los contenedores del flujo |
 | Actualizaciones que rompen resultados históricos | Versionado de motor y esquema; migraciones; compatibilidad leída/exportada |
 | Deuda de dependencias no mantenidas | Revisión periódica y política de actualización |
 | CI lenta que se desactiva | Separar compuertas rápidas y lentas; medir tiempos |
@@ -285,12 +298,14 @@ Las decisiones aprobadas del plan maestro están registradas en [docs/adr/README
 
 ## Criterios de verificación y aceptación
 
-- Un miembro nuevo del equipo puede instalar dependencias y levantar API, trabajador y frontend siguiendo el README.
+- Un miembro nuevo del equipo puede levantar API, trabajador y frontend con Docker o Podman y Compose siguiendo el README, sin instalar Python ni Node en el host.
 - El entorno se reproduce con las versiones fijadas.
 - Las compuertas de lint, tipos, unitarias e integración están definidas y activas.
+- Las compuertas de calidad se ejecutan dentro de las imágenes y el CI no instala el stack Python/Node en el host.
 - Existe una compilación reproducible del backend y del frontend.
 - La CI ejecuta las pruebas de Mamdani y TSK y no certifica una versión sin ambos tipos de inferencia.
 - El despliegue de la versión 1.0 no requiere servicios externos más allá de un servidor y almacenamiento local.
+- API, trabajador y frontend funcionan con el mismo `compose.yaml` en Docker o Podman, y SQLite/artefactos sobreviven a la recreación de servicios.
 - Hay un procedimiento de copia de seguridad y restauración probado.
 - Los datos y secretos no están versionados.
 - Las versiones de aplicación, esquema y motor se pueden consultar.
@@ -301,8 +316,7 @@ Las decisiones aprobadas del plan maestro están registradas en [docs/adr/README
 
 1. ¿Cuál será la plataforma de alojamiento y el sistema operativo del servidor?
 2. ¿El proyecto se alojará en un servicio que dicte el CI (por ejemplo, GitHub) o en infraestructura propia?
-3. ¿Se prefiere un contenedor desde la primera entrega o basta con procesos locales documentados?
-4. ¿Hay requisitos de disponibilidad, retención o tamaño de datos?
-5. ¿Quién administrará copias de seguridad y actualizaciones?
-6. ¿Qué licencia y política de contribución se adoptarán?
-7. ¿Se necesita integración con una plataforma educativa o institucional?
+3. ¿Hay requisitos de disponibilidad, retención o tamaño de datos?
+4. ¿Quién administrará copias de seguridad y actualizaciones?
+5. ¿Qué licencia y política de contribución se adoptarán?
+6. ¿Se necesita integración con una plataforma educativa o institucional?

@@ -3,6 +3,7 @@
 - **Estado:** aprobado en Fase 0 (M0 cerrado); Fase 1 pendiente de inicio
 - **Fecha de redacción:** 2026-12-15
 - **Fecha de aprobación:** 2026-12-15
+- **Actualización:** 2026-12-15, entorno contenedor aprobado en [ADR 0007](../adr/0007-entorno-contenedor-desde-el-inicio.md)
 - **Nombre de trabajo:** Laboratorio Virtual de Control con Lógica Difusa
 - **Alcance de este documento:** visión, límites, capacidades objetivo, decisiones aprobadas, estrategia de entrega y criterios de aceptación.
 - **Decisiones registradas:** [docs/adr/README.md](../adr/README.md)
@@ -79,9 +80,9 @@ El producto objetivo es la aplicación completa de laboratorio. Las fases de ent
 - La consola Jupyter de `Main Console` queda **completamente excluida** del producto. No se implementa como módulo opcional ni como extensión futura. `Main Console` se conserva únicamente como evidencia histórica de una exploración del autor.
 - Multiusuario, compartición y administración institucional se incorporan cuando se confirme el modo de despliegue; el modelo y la arquitectura deben dejar esa puerta abierta.
 
-## Decisiones aprobadas en M0
+## Decisiones aprobadas
 
-Las tecnologías no se eligen por inercia. Cada decisión tiene alternativa y contrapartida; las aprobadas en M0 están registradas en ADR y las preguntas abiertas restantes son detalles que no bloquean el inicio de la Fase 1. La consola Jupyter quedó **completamente excluida** del producto por decisión expresa.
+Las tecnologías no se eligen por inercia. Cada decisión tiene alternativa y contrapartida; las aprobadas en M0 y la actualización posterior de entorno están registradas en ADR. Las preguntas abiertas restantes son detalles que no bloquean el inicio de la Fase 1. La consola Jupyter quedó **completamente excluida** del producto por decisión expresa.
 
 | Tema | Opciones evaluadas | Decisión aprobada | Motivo principal | Plan |
 |---|---|---|---|---|
@@ -95,6 +96,7 @@ Las tecnologías no se eligen por inercia. Cada decisión tiene alternativa y co
 | Consola de código | Incorporarla al laboratorio; excluirla; módulo aislado | **Excluida completamente del producto; no se implementa** | Ejecuta código arbitrario y exige un modelo de seguridad ajeno al laboratorio de control | [ADR 0002](../adr/0002-excluir-consola-jupyter.md) |
 | Pruebas | unittest; pytest; pruebas manuales | **pytest + Hypothesis + Playwright** | Cobertura unitaria, propiedades numéricas e integración de UI | [06](./06-pruebas-verificacion-matematica.md) |
 | Entorno y dependencias | pip/venv; Poetry; uv | **uv + pyproject.toml** para Python; pnpm para frontend | Resolución reproducible y rapidez; alternativa: Poetry si el equipo lo prefiere | [07](./07-infraestructura-despliegue-evolucion.md) |
+| Entorno de desarrollo y ejecución | herramientas en el host; contenedores opcionales; contenedores desde el inicio | **Contenedores con Docker o Podman y Compose desde la Fase 1** | El host solo necesita Git y el motor; Python, Node y herramientas viven en imágenes reproducibles | [ADR 0007](../adr/0007-entorno-contenedor-desde-el-inicio.md) |
 
 ### Decisiones semánticas que no deben quedar implícitas
 
@@ -133,7 +135,7 @@ Las fases ordenan el trabajo y permiten validar temprano, pero el alcance final 
 | Fase | Resultado esperado | Tareas principales | Criterio de salida |
 |---|---|---|---|
 | 0. Planificación | Decisiones y alcance discutibles | Auditar legado y fuentes LaTeX; revisar comparaciones; cerrar preguntas de producto; aprobar pila tecnológica | Plan maestro aprobado; decisiones críticas registradas |
-| 1. Núcleo verificable | Motores Mamdani y TSK y casos de prueba sin UI | Definir vocabulario; implementar funciones de membresía, operadores, Mamdani y TSK; construir oráculos y casos numéricos; definir simulación | Casos analíticos y comparativos aprobados; sin dependencias de interfaz |
+| 1. Núcleo verificable | Entorno contenedor, motores Mamdani y TSK y casos de prueba sin UI | Crear Compose/Dockerfiles con Docker o Podman; definir vocabulario; implementar funciones de membresía, operadores, Mamdani y TSK; construir oráculos y casos numéricos; definir simulación | Entorno reproducible con Docker o Podman; casos analíticos y comparativos aprobados; sin dependencias de interfaz |
 | 2. Primera entrega operativa | Primer recorrido completo de proyecto a resultado | Persistencia SQLite; API; trabajador; planta TF; Mamdani y TSK; UI inicial del flujo; historial y exportación | Una simulación se crea, ejecuta, guarda, recupera y exporta de punta a punta; no implica alcance final |
 | 3. Cobertura completa del laboratorio | Todas las capacidades funcionales del legado y TSK | Análisis clásico, sintonización, todos los esquemas, estado, retardos, discretización, FIS/JSON, ejemplos, comparación y superficies | Matriz de cobertura aprobada; pruebas de paridad y regresión |
 | 4. Versión 1.0 | Producto completo, endurecido y documentado | Accesibilidad, seguridad, rendimiento, copias de seguridad, empaquetado, documentación, E2E y validación numérica completa | Criterios de aceptación de 1.0 cumplidos; instalación reproducible |
@@ -142,7 +144,7 @@ Las fases ordenan el trabajo y permiten validar temprano, pero el alcance final 
 ## Hitos y entregables
 
 1. **M0 — Plan aprobado (cumplido):** este conjunto de documentos y las decisiones bloqueantes aprobadas; la consola Jupyter excluida. El detalle de casos y tolerancias se cierra en M1.
-2. **M1 — Contrato de motores:** interfaces, semántica, tolerancias y casos de aceptación de Mamdani y TSK.
+2. **M1 — Entorno y contrato de motores:** entorno contenedor reproducible, interfaces, semántica, tolerancias y casos de aceptación de Mamdani y TSK.
 3. **M2 — Primera entrega operativa:** recorrido completo con persistencia real; sirve para validar arquitectura y experiencia, no para recortar el alcance.
 4. **M3 — Cobertura funcional completa:** todas las capacidades del laboratorio y TSK integradas.
 5. **M4 — Versión 1.0:** calidad, accesibilidad, seguridad, rendimiento, documentación y empaquetado; el producto se considera completo.
@@ -150,6 +152,7 @@ Las fases ordenan el trabajo y permiten validar temprano, pero el alcance final 
 ## Tareas inmediatas de la Fase 1
 
 - Usar las fuentes LaTeX de la tesis como referencia principal de ecuaciones y tablas; el PDF queda como comprobación visual.
+- Crear el entorno contenedor con Docker o Podman y Compose; fijar Python/Node/uv/pnpm dentro de las imágenes y persistir SQLite y artefactos en volúmenes.
 - Preparar un corpus de validación curado a partir de la tesis, `comparisonFiles` y `Ejemplo de controladores difusos`, sin copiar el repositorio completo.
 - Definir el contrato de dominio —Mamdani y TSK— antes de escribir la primera ruta HTTP o la primera tabla.
 - Crear casos de simulación de referencia con solución analítica o numérica independiente.
@@ -198,7 +201,7 @@ Las fases ordenan el trabajo y permiten validar temprano, pero el alcance final 
 - **Supuesto:** la versión 1.0 cubre las funcionalidades de `Main aplication` y añade TSK; `Main Console` y su consola Jupyter quedan fuera, sin importar sus prototipos.
 - **Supuesto:** el proyecto no debe comunicarse con hardware externo ni SCADA en el horizonte de la versión 1.0.
 - **Supuesto:** los datos experimentales del legado pueden usarse como datos de prueba de validación, pero no se copiarán masivamente en el nuevo repositorio.
-- **Supuesto:** el despliegue inicial puede ser local y un solo proceso de API más un trabajador.
+- **Supuesto:** el despliegue inicial puede ser local, con API y trabajador en contenedores y SQLite/artefactos en un volumen persistente.
 - **Supuesto:** se prefiere una solución explícita y verificable a una compatibilidad aparente con bibliotecas cuya versión haya cambiado de comportamiento.
 
 ## Criterios de aceptación de esta fase
