@@ -13,13 +13,17 @@ from labvirtual.application.simulations import (
     solver_options_from_dict,
 )
 from labvirtual.domain.analysis import (
+    AnalysisValidationError,
     FrequencyResponse,
     PolesZeros,
+    RootLocusResult,
     StabilityMargins,
     TuningResult,
     frequency_response,
+    impulse_response,
     log_frequency_grid,
     poles_zeros,
+    root_locus,
     stability_margins,
     step_response,
     ziegler_nichols_ultimate,
@@ -106,6 +110,46 @@ def step_analysis(
         solver=solver,
         solver_options=options,
     )
+
+
+def impulse_analysis(
+    repository: Repository,
+    plant_id: str,
+    *,
+    horizon: float,
+    step: float,
+    initial_state: Sequence[float] = (),
+    solver_options: Mapping[str, object] | None = None,
+    plant_realizer: PlantRealizer,
+    solver: ContinuousSolver | None,
+) -> SimulationResult:
+    plant = plant_from_record(get_plant(repository, plant_id))
+    if plant.time_domain is TimeDomain.CONTINUOUS and plant.delay_samples != 0:
+        raise AnalysisValidationError(
+            "El retardo continuo no está soportado en la respuesta al impulso.",
+            code="retardo_continuo_no_soportado",
+        )
+    model = plant_realizer(plant)
+    options, _ = solver_options_from_dict(solver_options)
+    return impulse_response(
+        model,
+        horizon=horizon,
+        step=step,
+        initial_state=initial_state,
+        solver=solver,
+        solver_options=options,
+    )
+
+
+def root_locus_analysis(
+    repository: Repository,
+    plant_id: str,
+    *,
+    max_gain: float = 100.0,
+    points: int = 200,
+) -> RootLocusResult:
+    plant = _plant_tf(repository, plant_id)
+    return root_locus(plant, max_gain=max_gain, points=points)
 
 
 def tune_pid_analysis(

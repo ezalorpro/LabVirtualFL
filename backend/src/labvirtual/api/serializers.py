@@ -20,6 +20,7 @@ from labvirtual.domain.analysis import (
     ComplexPair,
     FrequencyResponse,
     PolesZeros,
+    RootLocusResult,
     StabilityMargins,
     TuningResult,
 )
@@ -227,6 +228,18 @@ def tuning_dict(plant_id: str, result: TuningResult) -> dict[str, Any]:
         },
         "ultimate_gain": result.ultimate_gain,
         "ultimate_period": result.ultimate_period,
+    }
+
+
+def root_locus_dict(plant_id: str, result: RootLocusResult) -> dict[str, Any]:
+    return {
+        "plant_id": plant_id,
+        "time_domain": result.time_domain.value,
+        "gains": list(result.gains),
+        "roots": [
+            [{"real": pair.real, "imag": pair.imag} for pair in root_set]
+            for root_set in result.roots
+        ],
     }
 
 

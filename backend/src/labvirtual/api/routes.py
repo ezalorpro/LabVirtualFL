@@ -33,6 +33,7 @@ from labvirtual.api.serializers import (
     poles_zeros_dict,
     project_dict,
     result_summary_dict,
+    root_locus_dict,
     simulation_dict,
     step_response_dict,
     tuning_dict,
@@ -225,6 +226,41 @@ def plant_step_analysis(
         solver=request.app.state.solver,
     )
     return step_response_dict(plant_id, result)
+
+
+@router.post("/plants/{plant_id}/analysis/impulse")
+def plant_impulse_analysis(
+    plant_id: str,
+    payload: StepAnalysisRequest,
+    request: Request,
+) -> dict[str, Any]:
+    result = analysis_service.impulse_analysis(
+        _repository(request),
+        plant_id,
+        horizon=payload.horizon,
+        step=payload.step,
+        initial_state=payload.initial_state,
+        solver_options=payload.solver_options.model_dump(),
+        plant_realizer=_plant_realizer(request),
+        solver=request.app.state.solver,
+    )
+    return step_response_dict(plant_id, result)
+
+
+@router.get("/plants/{plant_id}/analysis/root-locus")
+def plant_root_locus_analysis(
+    plant_id: str,
+    request: Request,
+    max_gain: float = Query(default=100.0, gt=0),
+    points: int = Query(default=200, ge=2, le=2000),
+) -> dict[str, Any]:
+    result = analysis_service.root_locus_analysis(
+        _repository(request),
+        plant_id,
+        max_gain=max_gain,
+        points=points,
+    )
+    return root_locus_dict(plant_id, result)
 
 
 @router.post("/plants/{plant_id}/tuning")

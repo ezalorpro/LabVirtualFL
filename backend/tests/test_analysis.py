@@ -7,8 +7,10 @@ import pytest
 from labvirtual.domain.analysis import (
     AnalysisValidationError,
     frequency_response,
+    impulse_response,
     log_frequency_grid,
     poles_zeros,
+    root_locus,
     stability_margins,
     step_response,
     ziegler_nichols_ultimate,
@@ -170,6 +172,62 @@ def test_step_response_discrete_plant() -> None:
     result = step_response(model, horizon=0.3, step=0.1)
     assert result.output == pytest.approx([0.0, 0.5, 0.75, 0.875])
     assert result.time == pytest.approx([0.0, 0.1, 0.2, 0.3])
+
+
+def test_impulse_response_continuous_and_discrete() -> None:
+    model = StateSpaceModel(
+        A=((-1.0,),),
+        B=((1.0,),),
+        C=((1.0,),),
+        D=((0.0,),),
+        time_domain=TimeDomain.CONTINUOUS,
+    )
+    continuous = impulse_response(
+        model,
+        horizon=2.0,
+        step=0.01,
+        solver=SciPyLinearSolver(),
+    )
+    assert continuous.output[0] == 0.0
+    assert continuous.applied_control[0] == pytest.approx(100.0)
+    assert continuous.output[100] == pytest.approx(math.exp(-1.0), abs=0.01)
+    assert continuous.output[-1] == pytest.approx(math.exp(-2.0), abs=0.01)
+
+    discrete_model = StateSpaceModel(
+        A=((0.5,),),
+        B=((1.0,),),
+        C=((0.5,),),
+        D=((0.0,),),
+        time_domain=TimeDomain.DISCRETE,
+        sample_time=0.1,
+    )
+    discrete = impulse_response(discrete_model, horizon=0.3, step=0.1)
+    assert discrete.applied_control == pytest.approx([1.0, 0.0, 0.0, 0.0])
+    assert discrete.output == pytest.approx([0.0, 0.5, 0.25, 0.125])
+
+
+def test_root_locus_known_cubic() -> None:
+    # G(s) = 1 / (s (s + 1) (s + 2)); con K=6 el polinomio es s^3 + 3s^2 + 2s + 6.
+    plant = _continuous([1.0], [1.0, 3.0, 2.0, 0.0])
+    result = root_locus(plant, max_gain=6.0, points=2)
+    assert result.gains == (0.0, 6.0)
+    assert len(result.roots) == 2
+    open_loop = [(pair.real, pair.imag) for pair in result.roots[0]]
+    assert open_loop == [(-2.0, 0.0), (-1.0, 0.0), (0.0, 0.0)]
+    closed_loop = result.roots[1]
+    assert len(closed_loop) == 3
+    root_sum = sum(complex(pair.real, pair.imag) for pair in closed_loop)
+    assert root_sum.real == pytest.approx(-3.0, abs=1e-10)
+    assert root_sum.imag == pytest.approx(0.0, abs=1e-10)
+    with pytest.raises(AnalysisValidationError) as error:
+        root_locus(plant, max_gain=0.0)
+    assert error.value.code == "ganancia_invalida"
+    with pytest.raises(AnalysisValidationError) as error:
+        root_locus(plant, points=1)
+    assert error.value.code == "ganancia_invalida"
+    with pytest.raises(AnalysisValidationError) as error:
+        root_locus(_discrete([1.0], [1.0, -0.5], delay_samples=1))
+    assert error.value.code == "retardo_no_soportado"
 
 
 def test_ziegler_nichols_ultimate_known_plant() -> None:

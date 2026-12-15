@@ -11,7 +11,8 @@ from .frequency import (
     poles_zeros,
     stability_margins,
 )
-from .step import step_response
+from .rootlocus import RootLocusResult, root_locus
+from .step import impulse_response, step_response
 from .tuning import PidGains, TuningResult, ziegler_nichols_ultimate
 
 __all__ = [
@@ -21,11 +22,14 @@ __all__ = [
     "FrequencyResponse",
     "PidGains",
     "PolesZeros",
+    "RootLocusResult",
     "StabilityMargins",
     "TuningResult",
     "frequency_response",
+    "impulse_response",
     "log_frequency_grid",
     "poles_zeros",
+    "root_locus",
     "stability_margins",
     "step_response",
     "ziegler_nichols_ultimate",

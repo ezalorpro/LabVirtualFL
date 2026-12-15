@@ -6,9 +6,11 @@ import {
   type MarginsAnalysisResponse,
   type Plant,
   type PolesZerosResponse,
+  type RootLocusResponse,
   type StepAnalysisResponse,
   type TuningResponse,
 } from "../api";
+import RootLocusPlot from "./RootLocusPlot";
 import SimplePlot, { type PlotSeries } from "./SimplePlot";
 
 type Props = {
@@ -59,7 +61,9 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
   const [frequency, setFrequency] = useState<FrequencyAnalysisResponse | null>(null);
   const [margins, setMargins] = useState<MarginsAnalysisResponse | null>(null);
   const [polesZeros, setPolesZeros] = useState<PolesZerosResponse | null>(null);
+  const [rootLocus, setRootLocus] = useState<RootLocusResponse | null>(null);
   const [stepResult, setStepResult] = useState<StepAnalysisResponse | null>(null);
+  const [impulseResult, setImpulseResult] = useState<StepAnalysisResponse | null>(null);
   const [tuning, setTuning] = useState<TuningResponse | null>(null);
   const [horizon, setHorizon] = useState("2");
   const [stepSize, setStepSize] = useState("0.1");
@@ -79,7 +83,9 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
     setFrequency(null);
     setMargins(null);
     setPolesZeros(null);
+    setRootLocus(null);
     setStepResult(null);
+    setImpulseResult(null);
     setTuning(null);
     setError(null);
     setMessage(null);
@@ -114,13 +120,21 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
     }
   }
 
-  async function analyzeStep(event: FormEvent) {
-    event.preventDefault();
+  function readInitialState(): number[] | null {
     let initial: number[];
     try {
       initial = parseState(initialState);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Estado inicial inválido.");
+      return null;
+    }
+    return initial;
+  }
+
+  async function analyzeStep(event: FormEvent) {
+    event.preventDefault();
+    const initial = readInitialState();
+    if (initial === null) {
       return;
     }
     await run(
@@ -133,6 +147,24 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
         }),
       setStepResult,
       "Respuesta al escalón",
+    );
+  }
+
+  async function analyzeImpulse() {
+    const initial = readInitialState();
+    if (initial === null) {
+      return;
+    }
+    await run(
+      () =>
+        api.getPlantImpulse(plantId, {
+          horizon: Number(horizon),
+          step: Number(stepSize),
+          initial_state: initial,
+          solver_options: {},
+        }),
+      setImpulseResult,
+      "Respuesta al impulso",
     );
   }
 
@@ -149,6 +181,14 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
       () => api.getPlantPolesZeros(plantId),
       setPolesZeros,
       "Polos y ceros",
+    );
+  }
+
+  async function analyzeRootLocus() {
+    await run(
+      () => api.getPlantRootLocus(plantId, { max_gain: 100, points: 200 }),
+      setRootLocus,
+      "Lugar de las raíces",
     );
   }
 
@@ -202,6 +242,56 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
     [frequency],
   );
 
+  const nyquistRows = useMemo(() => {
+    if (!frequency) {
+      return [];
+    }
+    return sampledIndices(frequency.frequencies.length, 6).map((index) => [
+      formatNumber(frequency.frequencies[index], 5),
+      formatNumber(frequency.real[index], 5),
+      formatNumber(frequency.imag[index], 5),
+    ]);
+  }, [frequency]);
+
+  const nicholsRows = useMemo(() => {
+    if (!frequency) {
+      return [];
+    }
+    return sampledIndices(frequency.frequencies.length, 6).map((index) => [
+      formatNumber(frequency.frequencies[index], 5),
+      formatNumber(frequency.phase_degrees[index], 2),
+      formatNumber(frequency.magnitude_db[index], 3),
+    ]);
+  }, [frequency]);
+
+  const nyquistSeries: PlotSeries[] = useMemo(
+    () =>
+      frequency
+        ? [
+            {
+              label: "Nyquist",
+              values: frequency.imag,
+              color: "#1f5f99",
+            },
+          ]
+        : [],
+    [frequency],
+  );
+
+  const nicholsSeries: PlotSeries[] = useMemo(
+    () =>
+      frequency
+        ? [
+            {
+              label: "Nichols",
+              values: frequency.magnitude_db,
+              color: "#8a4b08",
+            },
+          ]
+        : [],
+    [frequency],
+  );
+
   const stepRows = useMemo(() => {
     if (!stepResult) {
       return [];
@@ -233,12 +323,44 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
     [stepResult],
   );
 
+  const impulseRows = useMemo(() => {
+    if (!impulseResult) {
+      return [];
+    }
+    return sampledIndices(impulseResult.time.length, 8).map((index) => [
+      formatNumber(impulseResult.time[index], 4),
+      formatNumber(impulseResult.input[index], 4),
+      formatNumber(impulseResult.output[index], 5),
+    ]);
+  }, [impulseResult]);
+
+  const impulseSeries: PlotSeries[] = useMemo(
+    () =>
+      impulseResult
+        ? [
+            {
+              label: "Entrada",
+              values: impulseResult.input,
+              color: "#8a4b08",
+              dashed: true,
+            },
+            {
+              label: "Salida de la planta",
+              values: impulseResult.output,
+              color: "#1f5f99",
+            },
+          ]
+        : [],
+    [impulseResult],
+  );
+
   return (
     <section aria-labelledby="classic-tools-title" className="panel">
       <h2 id="classic-tools-title">Herramientas clásicas</h2>
       <p>
-        Análisis de la planta seleccionada en lazo abierto. Bode, márgenes, polos/ceros y
-        respuesta al escalón se calculan en el servidor; la UI solo presenta los datos.
+        Análisis de la planta seleccionada en lazo abierto. Bode, Nyquist, Nichols,
+        márgenes, polos/ceros, respuesta al escalón/impulso y lugar de las raíces se
+        calculan en el servidor; la UI solo presenta los datos.
       </p>
       <label htmlFor="classic-plant">Planta</label>
       <select
@@ -262,6 +384,9 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
         </button>
         <button type="button" onClick={() => void analyzePolesZeros()} disabled={busy || !plantId}>
           Polos y ceros
+        </button>
+        <button type="button" onClick={() => void analyzeRootLocus()} disabled={busy || !plantId}>
+          Lugar de las raíces
         </button>
       </div>
       {error && (
@@ -306,6 +431,30 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
               tableCaption={`Muestras de fase de Bode para ${selectedPlant?.name ?? "la planta"}`}
               tableHeaders={["Frecuencia (rad/s)", "Magnitud (dB)", "Fase (°)"]}
               tableRows={frequencyRows}
+            />
+          </div>
+          <div className="chart-grid">
+            <SimplePlot
+              title="Diagrama de Nyquist"
+              description="Parte imaginaria frente a la parte real de la respuesta en frecuencia."
+              xValues={frequency.real}
+              xLabel="Parte real"
+              yLabel="Parte imaginaria"
+              series={nyquistSeries}
+              tableCaption={`Muestras de Nyquist para ${selectedPlant?.name ?? "la planta"}`}
+              tableHeaders={["Frecuencia (rad/s)", "Parte real", "Parte imaginaria"]}
+              tableRows={nyquistRows}
+            />
+            <SimplePlot
+              title="Diagrama de Nichols"
+              description="Magnitud en decibelios frente a la fase en grados."
+              xValues={frequency.phase_degrees}
+              xLabel="Fase (°)"
+              yLabel="Magnitud (dB)"
+              series={nicholsSeries}
+              tableCaption={`Muestras de Nichols para ${selectedPlant?.name ?? "la planta"}`}
+              tableHeaders={["Frecuencia (rad/s)", "Fase (°)", "Magnitud (dB)"]}
+              tableRows={nicholsRows}
             />
           </div>
         </div>
@@ -377,12 +526,24 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
         </div>
       )}
 
+      {rootLocus && (
+        <div className="result-box">
+          <h3>Lugar de las raíces</h3>
+          <p>
+            Dominio {rootLocus.time_domain} · {rootLocus.gains.length} ganancias hasta{" "}
+            {formatNumber(rootLocus.gains[rootLocus.gains.length - 1], 4)}. Las raíces se
+            devuelven ordenadas por ganancia; no se dibujan ramas ni puntos de bifurcación.
+          </p>
+          <RootLocusPlot result={rootLocus} />
+        </div>
+      )}
+
       <form
         onSubmit={analyzeStep}
         className="grid-form"
         aria-labelledby="step-analysis-title"
       >
-        <h3 id="step-analysis-title">Respuesta al escalón</h3>
+        <h3 id="step-analysis-title">Respuesta temporal en lazo abierto</h3>
         <label htmlFor="analysis-horizon">Horizonte</label>
         <input
           id="analysis-horizon"
@@ -414,9 +575,18 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
         <p id="analysis-initial-state-hint" className="hint">
           Números separados por comas; deja vacío para el estado inicial por defecto.
         </p>
-        <button type="submit" disabled={busy || !plantId}>
-          Simular respuesta al escalón
-        </button>
+        <div className="button-row">
+          <button type="submit" disabled={busy || !plantId}>
+            Simular respuesta al escalón
+          </button>
+          <button
+            type="button"
+            onClick={() => void analyzeImpulse()}
+            disabled={busy || !plantId}
+          >
+            Simular respuesta al impulso
+          </button>
+        </div>
       </form>
       {stepResult && (
         <div className="result-box">
@@ -438,6 +608,35 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
             tableCaption={`Muestras de la respuesta al escalón para ${selectedPlant?.name ?? "la planta"}`}
             tableHeaders={["Tiempo (s)", "Entrada", "Salida"]}
             tableRows={stepRows}
+          />
+        </div>
+      )}
+
+      {impulseResult && (
+        <div className="result-box">
+          <h3>Respuesta al impulso en lazo abierto</h3>
+          <p>
+            Dominio {impulseResult.time_domain} · horizonte {impulseResult.horizon} · paso{" "}
+            {impulseResult.step} · versión de simulación{" "}
+            {impulseResult.simulation_version}
+          </p>
+          <p className="hint">
+            En dominio continuo el impulso se aproxima por un pulso de duración igual al
+            paso y área unitaria; en dominio discreto vale 1 en la primera muestra.
+          </p>
+          {impulseResult.diagnostics.length > 0 && (
+            <p>Diagnósticos: {impulseResult.diagnostics.join("; ")}</p>
+          )}
+          <SimplePlot
+            title="Respuesta al impulso en lazo abierto"
+            description="La entrada es un impulso unitario (o su aproximación de área unitaria) y la salida es la respuesta de la planta."
+            xValues={impulseResult.time}
+            xLabel="Tiempo (s)"
+            yLabel="Amplitud"
+            series={impulseSeries}
+            tableCaption={`Muestras de la respuesta al impulso para ${selectedPlant?.name ?? "la planta"}`}
+            tableHeaders={["Tiempo (s)", "Entrada", "Salida"]}
+            tableRows={impulseRows}
           />
         </div>
       )}

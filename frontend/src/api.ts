@@ -209,6 +209,13 @@ export type TuningResponse = {
   ultimate_period: number;
 };
 
+export type RootLocusResponse = {
+  plant_id: string;
+  time_domain: string;
+  gains: number[];
+  roots: ComplexPair[][];
+};
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(path, {
     ...options,
@@ -312,6 +319,27 @@ export const api = {
       method: "POST",
       body: JSON.stringify(body),
     }),
+  getPlantImpulse: (plantId: string, body: Record<string, unknown>) =>
+    request<StepAnalysisResponse>(`/api/v1/plants/${plantId}/analysis/impulse`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  getPlantRootLocus: (
+    plantId: string,
+    params: { max_gain?: number; points?: number } = {},
+  ) => {
+    const query = new URLSearchParams();
+    if (params.max_gain !== undefined) {
+      query.set("max_gain", String(params.max_gain));
+    }
+    if (params.points !== undefined) {
+      query.set("points", String(params.points));
+    }
+    const suffix = query.toString() ? `?${query.toString()}` : "";
+    return request<RootLocusResponse>(
+      `/api/v1/plants/${plantId}/analysis/root-locus${suffix}`,
+    );
+  },
   tunePid: (plantId: string, body: Record<string, unknown>) =>
     request<TuningResponse>(`/api/v1/plants/${plantId}/tuning`, {
       method: "POST",

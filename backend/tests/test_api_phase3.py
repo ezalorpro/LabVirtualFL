@@ -139,3 +139,31 @@ def test_phase3_step_response_and_tuning(client: TestClient) -> None:
     )
     assert no_crossover.status_code == 422
     assert no_crossover.json()["code"] == "margen_infinito"
+
+
+def test_phase3_impulse_response_and_root_locus(client: TestClient) -> None:
+    _project_id, plants = _project_and_plants(client)
+    impulse = client.post(
+        f"/api/v1/plants/{plants['first']}/analysis/impulse",
+        json={"horizon": 2.0, "step": 0.01, "initial_state": [0.0]},
+    )
+    assert impulse.status_code == 200, impulse.text
+    body = impulse.json()
+    assert len(body["time"]) == 201
+    assert body["output"][0] == 0.0
+    assert body["output"][100] == pytest.approx(math.exp(-1.0), abs=0.015)
+    assert body["input"][0] == pytest.approx(100.0)
+
+    locus = client.get(
+        f"/api/v1/plants/{plants['third']}/analysis/root-locus",
+        params={"max_gain": 6.0, "points": 20},
+    )
+    assert locus.status_code == 200, locus.text
+    locus_body = locus.json()
+    assert locus_body["time_domain"] == "continuous"
+    assert len(locus_body["gains"]) == 20
+    assert len(locus_body["roots"]) == 20
+    open_loop = sorted(round(item["real"], 4) for item in locus_body["roots"][0])
+    assert open_loop == [-2.0, -1.0, 0.0]
+    assert len(locus_body["roots"][-1]) == 3
+    assert client.get(f"/api/v1/plants/{plants['discrete']}/analysis/root-locus").status_code == 200
