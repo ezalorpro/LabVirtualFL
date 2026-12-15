@@ -1,0 +1,79 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.pyd
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Entornos virtuales
+.venv/
+venv/
+env/
+ENV/
+
+# Herramientas Python
+.pytest_cache/
+.mypy_cache/
+.pyright/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+*.log
+*.pot
+*.mo
+
+# Configuración local y secretos
+.env
+.env.*
+!.env.example
+*.local
+
+# Datos en ejecución / bases de datos locales
+*.sqlite
+*.sqlite3
+*.db
+data/
+artifacts/
+
+# Frontend
+node_modules/
+dist-ssr/
+*.tsbuildinfo
+.vite/
+.vitest/
+playwright-report/
+test-results/
+coverage/
+
+# Editores e IDEs
+.vscode/
+.idea/
+*.swp
+*~
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+
+# Documentos temporales / volcados
+*.tmp
+*.bak
+*.orig

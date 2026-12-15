@@ -1,0 +1,29 @@
+# Planes del proyecto
+
+Documentación de la Fase 0 (planificación). Los planes son propuestas de trabajo, no especificaciones ya aprobadas. Las decisiones tecnológicas y de producto están señaladas como **pendientes de confirmación** en cada documento.
+
+| Documento | Propósito |
+|---|---|
+| [00-plan-maestro.md](./00-plan-maestro.md) | Visión, alcance, decisiones, fases y gobierno del plan |
+| [01-auditoria-legado.md](./01-auditoria-legado.md) | Evidencia del código y la tesis; hallazgos y límites de reutilización |
+| [02-dominio-motor-difuso.md](./02-dominio-motor-difuso.md) | Reinterpretación del dominio y semántica del motor difuso |
+| [03-arquitectura-backend.md](./03-arquitectura-backend.md) | Límites, capas, servicios, API y ejecución de simulaciones |
+| [04-persistencia-sqlite.md](./04-persistencia-sqlite.md) | Modelo de datos, SQLite y ruta de migración |
+| [05-ui-ux-web.md](./05-ui-ux-web.md) | Flujos, vistas, usabilidad y accesibilidad |
+| [06-pruebas-verificacion-matematica.md](./06-pruebas-verificacion-matematica.md) | Pruebas y validación numérica contra oráculos independientes |
+| [07-infraestructura-despliegue-evolucion.md](./07-infraestructura-despliegue-evolucion.md) | Entorno, dependencias, calidad, empaquetado y evolución |
+
+## Convenciones de lectura
+
+- **Hecho verificado:** respaldado por una inspección directa del repositorio legado o del PDF de la tesis.
+- **Propuesta:** decisión recomendada por este conjunto de planes, aún no confirmada.
+- **Supuesto:** hipótesis de trabajo necesaria para avanzar.
+- **Pendiente:** información, recurso o decisión que falta.
+
+## Estado de la tesis
+
+El encargo inicial indicaba que el documento de tesis no estaba incluido. Durante la ejecución se comprobó que el PDF adjunto *principalTesis (2).pdf* sí estaba disponible y que su SHA-256 es idéntico al de `Archivos latex - tesis/principalTesis.pdf` dentro del repositorio legado. Por tanto, la tesis se ha usado como fuente primaria y **no** queda registrada como documentación ausente. Sí quedan pendientes varias decisiones de producto y la ejecución del software legado, que no se realizó en esta fase.
+
+## Alcance de esta fase
+
+Solo se ha inicializado el repositorio y redactado documentación. No se ha implementado backend, motor, base de datos, API ni interfaz.

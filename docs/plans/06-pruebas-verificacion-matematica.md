@@ -1,0 +1,334 @@
+# 06 · Pruebas y verificación matemática
+
+- **Estado:** propuesta para revisión
+- **Fecha:** 2026-12-15
+- **Documentos relacionados:** [01-auditoría](./01-auditoria-legado.md), [02-dominio](./02-dominio-motor-difuso.md), [03-arquitectura](./03-arquitectura-backend.md)
+
+## Alcance
+
+Define cómo se comprobará que el motor difuso y el simulador producen resultados correctos, repetibles y explicables. Cubre pruebas unitarias, de propiedades, de integración, de interfaz y la comparación con oráculos independientes. No implementa las pruebas ni certifica todavía resultados.
+
+## Objetivos
+
+- Evitar que el nuevo motor reproduzca silenciosamente los errores del legado.
+- Distinguir un error de implementación de una diferencia legítima de semántica o de herramienta.
+- Verificar cada fórmula con casos calculables a mano y con implementaciones independientes.
+- Detectar regresiones numéricas, de persistencia y de experiencia.
+- Dejar evidencia reproducible de qué se comparó, con qué configuración y con qué tolerancia.
+
+## Principio de validación
+
+**El código legado no es el oráculo.** Es el objeto auditado. Un resultado es aceptable si coincide con una definición matemática, con una implementación independiente o con una referencia externa usando condiciones equivalentes y documentadas. Cuando dos referencias discrepan, la discrepancia se investiga; no se elige la que más se acerca al legado.
+
+Las referencias se jerarquizan así:
+
+1. **Definición matemática y cálculo a mano** para casos pequeños.
+2. **Implementación de referencia independiente**, deliberadamente simple y separada del código de producción.
+3. **Herramienta externa** (scikit-fuzzy actual, MATLAB o SciLab) con versión, configuración y limitaciones documentadas.
+4. **Datos publicados en la tesis o el repositorio**, tratados como evidencia, no como verdad.
+5. **Resultados del laboratorio legado**, útiles para compatibilidad y regresión, nunca como estándar de corrección.
+
+## Decisiones propuestas
+
+| Decisión | Alternativas | Recomendación | Contrapartida |
+|---|---|---|---|
+| Marco de pruebas | unittest; pytest; prueba manual | pytest con extensiones | Menos código repetitivo y mejor integración; se agrega una dependencia de desarrollo |
+| Pruebas de propiedades | Casos fijos solamente; Hypothesis | Casos fijos para la definición y Hypothesis para invariantes | Mayor cobertura de bordes; requiere acotar generadores y tiempos de ejecución |
+| Oráculo del motor | Un solo solucionadores externo; el legado; varias referencias | Al menos dos referencias independientes según el caso | Más coste de análisis; permite detectar errores de la propia referencia |
+| Defuzzificación de referencia | Mismo algoritmo del motor; cálculo a mano; integración independiente de alta resolución | Casos a mano e integración independiente para los métodos basados en área | Más trabajo inicial; evita la validación circular |
+| Fixtures de la tesis | Copiar todos los archivos; no usar ninguno; corpus curado | Corpus mínimo con procedencia, condiciones y licencia | Se pierde cobertura masiva; se gana trazabilidad y mantenimiento |
+| Pruebas de interfaz | Solo unitarias; pruebas E2E con Playwright | Unitarias/integración para matemáticas y E2E para flujos y accesibilidad | Requiere navegador y estabilidad; cubre lo que las unitarias no ven |
+| Comparación con referencias externas | Aceptar parecido visual; automatizar solo casos con datos y configuración | Automatizar donde exista evidencia reproducible y revisar el resto manualmente | No toda la tesis queda automatizada; no se finge una tolerancia que no existe |
+| Política de rendimiento | Umbrales estrictos por commit; seguimiento periódico | Medición en hitos y tendencias; compuertas amplias en integración | Menos protección inmediata; se evita una suite frágil |
+
+## Niveles de prueba
+
+| Nivel | Qué cubre | Herramientas propuestas | Cuándo se ejecuta |
+|---|---|---|---|
+| Unitarias | Funciones de membresía, operadores, reglas, defuzzificación, validaciones, serialización | pytest | En cada cambio |
+| Propiedades | Invariantes matemáticas y de rangos con entradas generadas | Hypothesis | En cada cambio o al menos en la integración |
+| Referencia numérica | Casos con solución analítica, implementación de referencia y datos externos | pytest + datos de prueba versionados | En cada cambio que toque cálculo |
+| Integración | API, repositorio, trabajador, artefactos, migraciones | pytest, cliente HTTP de pruebas, SQLite temporal | En integración continua |
+| Contrato | Esquemas de API y compatibilidad con el frontend | OpenAPI, pruebas de contrato, generación de tipos | En integración continua |
+| End-to-end | Flujos de usuario en navegador | Playwright | En integración y antes de liberar |
+| Accesibilidad | Operación por teclado, semántica, contraste y alternativas a gráficas | axe u equivalente + revisión manual | En cada vista nueva y antes de liberar |
+| No funcionales | Rendimiento, tamaño de resultados, límites, recuperación | Benchmarks reproducibles y pruebas de carga acotadas | Antes de hitos y en seguimiento periódico |
+
+## Estrategia de verificación matemática
+
+### 1. Funciones de membresía
+
+Para cada tipo se verifica:
+
+- Valor en los puntos característicos (extremos, pico, meseta, puntos de cruce).
+- Salida dentro de `[0, 1]` en todo el universo.
+- Comportamiento fuera del universo.
+- Parámetros degenerados o inválidos.
+- Coincidencia con la fórmula de la tesis o con la referencia bibliográfica.
+- Que la evaluación vectorizada coincida con la evaluación en un punto.
+
+Los casos se construyen con números exactos cuando sea posible para que el resultado esperado no dependa de otra implementación.
+
+### 2. Operadores y reglas
+
+Se prueban tablas de verdad de los operadores o sus propiedades equivalentes; por ejemplo:
+
+- Min/máximo con valores `0`, `0.25`, `0.5`, `1`.
+- Producto, si se incorpora: propiedad de que un grado cero anula la conjunción.
+- Negación: doble negación devuelve el valor original dentro de la precisión.
+- Conmutatividad y asociatividad de los operadores que las posean.
+- Regla con un antecedente simple, dos antecedentes, negación, conector AND y OR.
+- Efecto del peso: peso cero no contribuye; disminuir el peso no aumenta el disparo resultante.
+- Reglas sin disparo; reglas con conflicto; varias reglas sobre el mismo consecuente.
+- Referencias inválidas entre variables, términos y sistemas.
+
+### 3. Defuzzificación
+
+Cada método tiene casos con geometría conocida:
+
+- Conjunto triangular simétrico: centroide y bisector en el eje de simetría.
+- Meseta plana: MOM, SOM y LOM con meseta no degenerada.
+- Dos picos: MOM es el promedio de la meseta de máximo, SOM el extremo izquierdo y LOM el derecho.
+- Conjunto agregado con intersección de reglas: resultado comparado con una implementación por integración de referencia.
+- Conjunto vacío o área nula: error.
+- Universo con desplazamiento: el centroide se desplaza igual que el conjunto.
+- Refinamiento de malla: los métodos basados en área deben converger; MOM/SOM/LOM se evalúan con cuidado porque su dependencia de la discretización es distinta.
+
+No se confundirá la precisión de visualización con la tolerancia de cálculo. Los valores se redondean solo al presentar.
+
+### 4. Convergencia y semántica discreta
+
+La resolución de salida es configurable. Para cada caso de referencia se calculará con al menos dos resoluciones y se observará la diferencia. Se propone:
+
+- Registrar la resolución usada en toda salida.
+- Definir una tolerancia de convergencia antes de fijar el valor por defecto.
+- No aceptar un cambio de resultado grande al pasar de 501 a 1001 puntos sin explicación.
+- Separar el error de aproximación de la malla del error de implementación.
+- Comparar la suma discreta de la ecuación (54) de la tesis con la integración trapezoidal cuando se reproduzcan casos antiguos.
+
+La decisión final de resolución y algoritmo de integración se toma con esta evidencia, no por heredar 501.
+
+### 5. Comparación con el legado
+
+El legado se usará para:
+
+- Reproducir defectos conocidos y demostrar que el rediseño no los hereda.
+- Comprobar compatibilidad donde la semántica y las condiciones estén documentadas.
+- Explicar diferencias, no esconderlas.
+
+No se usará para:
+
+- Declarar correcta una fórmula porque coincide con la implementación antigua.
+- Aceptar los ceros silenciosos o la falta de diagnóstico.
+- Considerar que el comportamiento de una copia vendorizada equivale a la especificación.
+
+## Corpus de referencia
+
+### Casos propios mínimos
+
+Se crearán casos pequeños y legibles que cubran:
+
+1. Un sistema de una entrada, una salida, una regla no ponderada.
+2. Dos reglas con implicación mínimo y agregación máximo.
+3. Una regla con antecedente negado.
+4. Una regla con dos consecuentes y pesos distintos.
+5. Una regla con dos antecedentes combinados por AND y otra por OR.
+6. Los cinco métodos de defuzzificación sobre un conjunto de referencia.
+7. Una entrada fuera del universo con política de error y con política de clip.
+8. Un sistema sin reglas activas.
+9. Un controlador evaluado en una secuencia de entradas, para verificar que no hay estado oculto indebido.
+10. Una planta continua con solución analítica controlada por PID.
+11. Una planta discreta con retardo entero, verificando el desplazamiento exacto de muestras.
+12. Un lazo cerrado con controlador difuso, con solución de referencia independiente.
+
+### Datos de la tesis y del repositorio
+
+El material de `comparisonFiles` y las tablas de la tesis permiten construir datos de prueba, pero no se copiarán de forma indiscriminada. Cada dato de prueba deberá incluir:
+
+- Nombre y propósito.
+- Origen exacto (archivo, tabla, figura o página de la tesis).
+- Fecha de extracción.
+- Condiciones de simulación (planta, controlador, solucionador, tolerancias, paso, horizonte, referencia).
+- Método de referencia y versión de la herramienta.
+- Limitaciones conocidas.
+- Tolerancia de aceptación y justificación.
+- Licencia o autorización de uso cuando corresponda.
+
+### Casos con evidencia externa
+
+- **Tablas 6 y 7 de la tesis:** entradas y salidas de dos controladores difusos. La tabla 6 muestra una diferencia porcentual promedio pequeña entre herramientas. La tabla 7 es útil para SOM si se usa SciLab, porque la propia tesis reporta un comportamiento incorrecto de MATLAB para ese método.
+- **Archivos FIS de comparación:** permiten comprobar importación y evaluación, con las limitaciones de FIS documentadas.
+- **Respuestas de simulación:** solo si se dispone de datos numéricos o condiciones reproducibles; las comparaciones visuales no son una tolerancia automática.
+
+La discrepancia ya reconocida del PI difuso con retardo de 0,5 s debe tratarse como un caso de investigación. No se convertirá en un test que exija "parecerse al legado". Se construirá una referencia independiente y se documentará si el nuevo resultado difiere de MATLAB/SciLab y por qué.
+
+## Fuentes de contraste
+
+Las referencias se usarán de forma explícita, no como autoridad vaga:
+
+- **Tesis:** definiciones y ecuaciones de funciones de membresía (41–47), reglas, implicación, agregación y defuzzificación (48–54), tablas de comparación 6 y 7, y descripción de los esquemas de control. La tesis actúa como fuente del dominio, no como especificación de implementación.
+- **Bibliografía citada por la tesis:** Ponce (2010) para lógica difusa y defuzzificación; Riid (2002) para conjuntos difusos, operadores y sistemas transparentes. Cualquier fórmula que se adopte de allí debe quedar identificada en el caso de prueba.
+- **Implementaciones de referencia:** scikit-fuzzy, en una versión fijada para pruebas y separada del motor de producción, y una implementación de prueba deliberadamente simple para los casos clave. Su comportamiento se documenta; no se presume correcto.
+- **Herramientas externas:** MATLAB y SciLab, con versión, función utilizada, solver, parámetros y método de interpolación registrados. Sus errores conocidos se excluyen como oráculos o se señalan en el caso.
+- **Documentación de las bibliotecas numéricas:** SciPy y `python-control` para la semántica de integración, discretización y tolerancias que use el adaptador. La versión debe quedar registrada.
+
+## Tolerancias: propuesta inicial
+
+Las tolerancias definitivas deben aprobarse con el equipo. Esta tabla fija el criterio de trabajo y evita que cada prueba invente la suya.
+
+| Tipo de comparación | Tolerancia inicial propuesta | Nota |
+|---|---|---|
+| Fórmula cerrada de función de membresía | `1e-12` absoluta o relativa en valores de escala unitaria | La implementación usa doble precisión; el caso debe ser numéricamente estable |
+| Operador booleano difuso evaluado con valores dados | `1e-12` | Comparación directa |
+| Motor contra implementación independiente con la misma malla y semántica | `1e-9` relativa en salidas de escala unitaria | Si difiere, revisar primero la semántica |
+| Defuzzificación contra referencia de alta resolución | A fijar con prueba de convergencia; objetivo inicial `1e-4` relativo para el error de malla | No usar el mismo algoritmo como única referencia |
+| Tablas publicadas con pocos decimales | Media unidad del último decimal mostrado o redondeo documentado | Por ejemplo, no exigir más de dos decimales a una tabla que muestra dos |
+| Simulación contra solución analítica de un caso lineal | Objetivo inicial: error máximo absoluto `1e-4` veces la escala de la señal y RMSE `5e-4` de la escala | Calibrar con el caso; registrar solucionador y tolerancias |
+| Simulación contra solucionador de referencia de alta precisión | Convergencia al reducir tolerancia/paso y acuerdo dentro de la tolerancia acordada | No comparar contra un solucionador de baja precisión y llamarlo verdad |
+| Resultados de MATLAB/SciLab | Tolerancia específica por caso | Depende de versión, solucionador, parámetros y errores conocidos de la herramienta |
+
+La escala de la señal debe definirse por caso (por ejemplo, amplitud del escalón). No se usará `error porcentual` ingenuo cuando el valor de referencia sea cercano a cero.
+
+Para detectar convergencia, se comparan al menos dos resoluciones o tolerancias. El error debe disminuir o estabilizarse dentro de lo esperado; una diferencia errática indica un problema de implementación o una discontinuidad no tratada.
+
+## Validación de la simulación de lazos cerrados
+
+### Casos base
+
+- Planta de primer orden sin retardo con PID clásico; respuesta analítica para comprobar el lazo, la señal de control y la integración del error.
+- Planta de segundo orden subamortiguada con PID; contraste con una integración de referencia de alta precisión.
+- Planta discreta de primer orden con retardo; comprobación de que un impulso aparece en la muestra correcta, sin desplazamiento de un paso.
+- Saturación del accionador: comprobar que la señal de control respeta el límite y que el integrador no se comporta de forma no documentada.
+- Controlador difuso PD con planta sencilla: verificar la señal de control en varios pasos contra dos implementaciones independientes.
+- Horizonte corto, paso grande, condiciones iniciales no nulas y entradas constantes.
+
+### Sistemas continuos y discretos
+
+- Para sistemas continuos con solucionador adaptativo: validar tolerancias, tamaño de paso máximo, eventos y salida en tiempos solicitados.
+- Para sistemas discretos: validar el índice temporal, el número de muestras y la convención de retardo. Un error de un paso es un defecto, no una tolerancia.
+- No se promete comparar retardos continuos hasta que exista una implementación definida y una referencia; se marcarán como no soportados.
+- Las no linealidades duras (saturación, conmutación, reglas difusas) deben probarse con pasos controlados y con detección de eventos cuando corresponda.
+
+### Incertidumbres y no determinismo
+
+Los cálculos deben ser deterministas para una misma configuración, versiones y plataforma dentro de tolerancias numéricas. Si una biblioteca introduce variación por BLAS u orden de operaciones, se documentará y la tolerancia lo contemplará. No se introducirá aleatoriedad en el motor sin una semilla explícita; el MVP no necesita Monte Carlo.
+
+## Pruebas de regresión de los defectos del legado
+
+Se proponen casos que habrían detectado los problemas observados:
+
+1. **Método de defuzzificación:** cambiar el método de la salida, evaluar sin recargar y comprobar que el resultado corresponde al nuevo método. Repetir con más salidas que entradas.
+2. **Fallo de inferencia:** construir un sistema que no pueda evaluarse y comprobar que devuelve un error de dominio, no una lista de ceros.
+3. **Sin reglas activadas:** entrada que deja todas las reglas en grado cero; comprobar el error y el contexto.
+4. **Fuera de rango:** comprobar política de error y política de clip; verificar que el camino por defecto no recorta.
+5. **Resolución:** verificar que el valor de resolución guardado es el usado y que no se sustituye por una constante interna.
+6. **Referencias rotas:** renombrar o eliminar un término usado y comprobar que la regla no queda silenciosamente inválida.
+7. **Persistencia y recarga:** guardar, recargar y evaluar; comprobar que la semántica es la misma.
+8. **Reproducibilidad histórica:** editar una regla después de ejecutar y verificar que el resultado anterior sigue mostrando la configuración usada.
+
+## Red de seguridad de integración
+
+- Cada migración de base de datos se aplica desde cero y desde la versión anterior.
+- Se prueban restricciones de integridad y la imposibilidad de reglas cruzadas.
+- La API devuelve errores consistentes y no expone trazas internas.
+- Un trabajo encolado se ejecuta, persiste artefactos y se puede recuperar.
+- Matar el trabajador durante una ejecución deja un estado recuperable y no un éxito falso.
+- Cancelar un trabajo no publica resultados parciales como completos.
+- Las descargas verifican checksum y existencia del archivo.
+- El frontend no reconstruye resultados; consume los datos persistidos.
+
+## Pruebas de interfaz y accesibilidad
+
+- Pruebas E2E de los flujos 1 a 4 del plan de UI.
+- Operación por teclado en el editor de reglas y funciones.
+- Verificación de nombres accesibles, foco, mensajes de error y anuncios de estado.
+- Navegación de las gráficas y alternativas tabulares.
+- Pruebas de zoom y movimiento reducido.
+- Pruebas con un lector de pantalla en los flujos críticos.
+
+## Rendimiento y límites
+
+- Medir separadamente: evaluación difusa, pasos de simulación, persistencia y serialización.
+- Comparar con el legado solo como referencia histórica; los tiempos absolutos dependen del hardware.
+- Definir límites de variables, reglas, pasos y tamaño de resultado.
+- Comprobar que un sistema grande no provoca un bloqueo indefinido ni un consumo no acotado.
+- Medir la degradación con 501/1001/2001 puntos y con distintos números de reglas.
+- No usar pruebas de rendimiento estrictas en cada commit si son inestables; usar umbrales amplios en integración y seguimiento de tendencias.
+
+## Gobernanza de datos y reproducibilidad
+
+- Los datos de prueba numéricos se guardan como datos versionados, no como capturas de pantalla.
+- Se registra la versión de Python, dependencias, solucionador, tolerancias, configuración efectiva y versión del motor.
+- Las comparaciones con herramientas externas se documentan con versión y parámetros.
+- Si se usan resultados de la tesis, se cita la tabla/página y se respeta su nivel de precisión.
+- No se incluyen datos personales ni rutas de usuario en los datos de prueba.
+- La licencia se revisa antes de incorporar archivos de MATLAB/SciLab al repositorio.
+
+## Integración continua y compuertas de calidad
+
+- Las pruebas unitarias, de propiedad y de referencia se ejecutan en cada cambio.
+- Las de integración se ejecutan en cada propuesta de cambio o, como mínimo, antes de integrar.
+- Las E2E y de accesibilidad se ejecutan antes de cerrar un hito y antes de liberar.
+- El tipado y el linting son compuertas, no informes opcionales.
+- Los medición comparativas se ejecutan en un entorno fijo y sus resultados se registran; no se exige igualdad exacta entre plataformas.
+- Una diferencia numérica no explicada bloquea la aceptación del caso correspondiente.
+
+## Hitos y fases
+
+1. **Corpus mínimo y tolerancias:** definir casos, oráculos y tolerancias de Fase 1.
+2. **Motor:** cubrir funciones, operadores, reglas, defuzzificación y errores.
+3. **Simulación:** cubrir plantas analíticas, discretas, retardo, saturación y convergencia.
+4. **Integración:** API, persistencia, trabajador, artefactos y recuperación.
+5. **UI:** accesibilidad y flujos E2E.
+6. **Informe de validación:** documentar evidencia, diferencias y decisiones antes de ampliar funciones.
+
+## Tareas accionables
+
+- Crear la matriz de casos y referencias de la Fase 1.
+- Definir las tolerancias definitivas y la escala de cada caso.
+- Implementar casos a mano con valores esperados explícitos.
+- Construir una implementación de referencia independiente para defuzzificación y evaluación de reglas.
+- Seleccionar y documentar datos de prueba de la tesis y de `comparisonFiles`.
+- Reproducir el defecto de defuzzificación y el de excepción silenciosa.
+- Escribir pruebas de propiedades para rangos, simetría, identidad y monotonía.
+- Definir pruebas de convergencia de malla.
+- Probar el retardo discreto con un impulso en el índice esperado.
+- Probar recuperación de trabajos tras fallo.
+- Definir la compuerta de CI y el informe de resultados.
+- Programar una revisión periódica de tolerancias y datos de prueba.
+
+## Riesgos y mitigaciones
+
+| Riesgo | Mitigación |
+|---|---|
+| Validación circular contra el mismo motor | Implementación de referencia separada y casos a mano |
+| Comparar con MATLAB/SciLab sin condiciones equivalentes | Documentar versión, solucionador, parámetros y limitaciones; no comparar solo visualmente |
+| Tolerancias demasiado estrictas que vuelven frágil la suite | Escala definida, tolerancias justificadas y pruebas de convergencia |
+| Tolerancias demasiado laxas que ocultan errores | Casos analíticos, revisión de diferencias y compuertas de aceptación |
+| Fixtures grandes y sin licencia clara | Corpus mínimo, metadatos y revisión de licencias |
+| Diferencias entre plataformas numéricas | Tolerancias razonables y registro de entorno; no comparación bit a bit sin justificación |
+| La regresión visual sustituye la numérica | E2E para flujo, pero validación numérica con datos |
+| No se ejecuta el legado y se asume su comportamiento | Fase 1 con reproducción controlada o declaración explícita de lo que queda sin verificar |
+| La suite se vuelve lenta y se desactiva | Separar niveles, ejecución selectiva por ruta y medición comparativas fuera del ciclo rápido |
+
+## Criterios de verificación y aceptación
+
+- Existe una matriz de casos que cubre funciones, operadores, reglas, defuzzificación, errores y simulación.
+- Los casos analíticos tienen un valor esperado independiente y reproducible.
+- Las tolerancias están acordadas y justificadas.
+- Los cinco métodos de defuzzificación están cubiertos, incluidos los empates.
+- Los casos de regresión de los defectos conocidos existen y fallan con el comportamiento antiguo.
+- No se acepta un resultado sin configuración, versión de motor y tolerancia asociados.
+- Las diferencias frente a la tesis o MATLAB/SciLab están explicadas o marcadas como abiertas.
+- Las pruebas de integración cubren persistencia, trabajador, recuperación y artefactos.
+- Las pruebas de accesibilidad cubren los flujos principales.
+- El informe de validación de la Fase 1 se revisa antes de ampliar el alcance matemático.
+
+## Preguntas abiertas
+
+1. ¿Qué tolerancia es aceptable para el usuario en los resultados de simulación?
+2. ¿Se dispone de MATLAB/SciLab para regenerar datos, o solo de los archivos existentes?
+3. ¿Qué casos de la tesis son obligatorios para el MVP y cuáles pueden quedar para Fase 4?
+4. ¿Se podrá ejecutar el legado en un entorno controlado para comparar?
+5. ¿Qué licencia y condiciones tienen los archivos de comparación?
+6. ¿Se requiere validación con estudiantes o docentes como parte de la aceptación?
