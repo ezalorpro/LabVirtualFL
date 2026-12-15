@@ -1,6 +1,6 @@
 # 04 · Persistencia con SQLite y evolución del modelo
 
-- **Estado:** propuesta para revisión
+- **Estado:** aprobado en Fase 0 (M0)
 - **Fecha:** 2026-12-15
 - **Decisión de base:** SQLite como motor inicial, por requisito del proyecto
 - **Documentos relacionados:** [03-arquitectura](./03-arquitectura-backend.md), [06-pruebas](./06-pruebas-verificacion-matematica.md)
@@ -267,7 +267,7 @@ La propia tabla `simulations` es la cola en la versión 1.0: sus estados, marcas
 
 ### Resultados: archivos y metadatos, no filas por muestra
 
-| Alternativa | Ventajas | Inconvenientes | Recomendación |
+| Alternativa | Ventajas | Inconvenientes | Decisión |
 |---|---|---|---|
 | Una fila por muestra | Consultas SQL directas | Millones de filas, escritura lenta, copias de seguridad enormes | No usar |
 | Blobs comprimidos dentro de SQLite | Un solo archivo; copia simple | Base de datos pesada; bloqueos de escritura; difícil inspección y migración | Alternativa para una instalación mínima |
@@ -327,7 +327,7 @@ No se migrará por moda ni por anticipación si esas señales no aparecen.
 
 ## Migración de datos del legado
 
-**Decisión propuesta:** no migrar datos automáticamente.
+**Decisión aprobada:** no migrar datos automáticamente.
 
 - No existe una base de datos heredada que importar.
 - Los archivos JSON/FIS de controladores son formatos de intercambio.
@@ -400,11 +400,10 @@ No se migrará por moda ni por anticipación si esas señales no aparecen.
 - Un sistema TSK puede guardarse y recuperarse con sus consecuentes constantes/lineales, pesos y coeficientes sin pérdida.
 - El esquema impide que un sistema TSK contenga términos de salida o métodos de defuzzificación, y que un sistema Mamdani use consecuentes funcionales.
 
-## Preguntas abiertas
+## Preguntas abiertas no bloqueantes
 
-1. ¿Se acepta guardar resultados como artefactos en disco o se prefiere un archivo SQLite único para portabilidad?
-2. ¿Qué retención y cuota de resultados necesita el usuario?
-3. ¿Se necesita versionado de diseños (revisiones inmutables) o basta la instantánea por ejecución?
-4. ¿Cuándo se introducen usuarios y qué alcance tendrán (local, aula, institución)?
-5. ¿Qué formato de exportación es prioritario para resultados: CSV, JSON, ambos?
-6. ¿Se necesita búsqueda de proyectos/reglas en la versión 1.0?
+1. ¿Qué retención y cuota de resultados necesita el usuario?
+2. ¿Se necesita versionado de diseños (revisiones inmutables) o basta la instantánea por ejecución?
+3. ¿Cuándo se introducen usuarios y qué alcance tendrán (local, aula, institución)?
+4. ¿Qué formato de exportación es prioritario para resultados: CSV, JSON, ambos?
+5. ¿Se necesita búsqueda de proyectos/reglas en la versión 1.0?

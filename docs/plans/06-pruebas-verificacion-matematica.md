@@ -1,6 +1,6 @@
 # 06 · Pruebas y verificación matemática
 
-- **Estado:** propuesta para revisión
+- **Estado:** aprobado en Fase 0 (M0); los casos y tolerancias se cierran en M1
 - **Fecha:** 2026-12-15
 - **Documentos relacionados:** [01-auditoría](./01-auditoria-legado.md), [02-dominio](./02-dominio-motor-difuso.md), [03-arquitectura](./03-arquitectura-backend.md)
 
@@ -28,9 +28,9 @@ Las referencias se jerarquizan así:
 4. **Datos publicados en la tesis o el repositorio**, tratados como evidencia, no como verdad.
 5. **Resultados del laboratorio legado**, útiles para compatibilidad y regresión, nunca como estándar de corrección.
 
-## Decisiones propuestas
+## Decisiones aprobadas
 
-| Decisión | Alternativas | Recomendación | Contrapartida |
+| Decisión | Alternativas | Decisión aprobada | Contrapartida |
 |---|---|---|---|
 | Marco de pruebas | unittest; pytest; prueba manual | pytest con extensiones | Menos código repetitivo y mejor integración; se agrega una dependencia de desarrollo |
 | Pruebas de propiedades | Casos fijos solamente; Hypothesis | Casos fijos para la definición y Hypothesis para invariantes | Mayor cobertura de bordes; requiere acotar generadores y tiempos de ejecución |
@@ -262,7 +262,6 @@ Se proponen casos que habrían detectado los problemas observados:
 - Las descargas verifican checksum y existencia del archivo.
 - El frontend no reconstruye resultados; consume los datos persistidos.
 - La importación/exportación FIS y JSON se prueba con los ejemplos del legado y con TSK; las pérdidas esperadas se verifican y muestran.
-- Si se aprueba la consola, se prueban aislamiento, autenticación, cuotas, terminación y ausencia de acceso a la base y a los artefactos. Sin aprobación, la consola permanece deshabilitada por configuración.
 
 ## Pruebas de interfaz y accesibilidad
 
@@ -324,7 +323,6 @@ Se proponen casos que habrían detectado los problemas observados:
 - Probar el retardo discreto con un impulso en el índice esperado.
 - Probar TSK de orden 0 y 1, la suma de pesos cero, las salidas múltiples y la independencia de cada salida.
 - Probar edición, recarga y exportación FIS de sistemas Mamdani y TSK.
-- Probar el aislamiento de la consola si se aprueba; verificar que permanece deshabilitada si no.
 - Probar recuperación de trabajos tras fallo.
 - Definir la compuerta de CI y el informe de resultados.
 - Programar una revisión periódica de tolerancias y datos de prueba.
@@ -358,7 +356,7 @@ Se proponen casos que habrían detectado los problemas observados:
 - Las pruebas de accesibilidad cubren los flujos principales.
 - El informe de validación se revisa antes de declarar cerrada la cobertura matemática de la versión 1.0.
 
-## Preguntas abiertas
+## Preguntas abiertas no bloqueantes
 
 1. ¿Qué tolerancia es aceptable para el usuario en los resultados de simulación?
 2. ¿Se dispone de MATLAB/SciLab para regenerar datos, o solo de los archivos existentes?

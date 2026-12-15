@@ -1,9 +1,11 @@
 # 00 · Plan maestro
 
-- **Estado:** propuesta para revisión (Fase 0)
+- **Estado:** aprobado en Fase 0 (M0 cerrado); Fase 1 pendiente de inicio
 - **Fecha de redacción:** 2026-12-15
+- **Fecha de aprobación:** 2026-12-15
 - **Nombre de trabajo:** Laboratorio Virtual de Control con Lógica Difusa
-- **Alcance de este documento:** visión, límites, capacidades objetivo, decisiones propuestas, estrategia de entrega y criterios de aceptación.
+- **Alcance de este documento:** visión, límites, capacidades objetivo, decisiones aprobadas, estrategia de entrega y criterios de aceptación.
+- **Decisiones registradas:** [docs/adr/README.md](../adr/README.md)
 - **Planes derivados:** [01-auditoría](./01-auditoria-legado.md), [02-dominio y motores de inferencia](./02-dominio-motor-difuso.md), [03-arquitectura](./03-arquitectura-backend.md), [04-persistencia](./04-persistencia-sqlite.md), [05-UI/UX](./05-ui-ux-web.md), [06-pruebas y verificación](./06-pruebas-verificacion-matematica.md), [07-infraestructura](./07-infraestructura-despliegue-evolucion.md).
 
 ## Resumen ejecutivo
@@ -25,7 +27,7 @@ La tesis **sí estuvo disponible** para esta planificación. El PDF adjunto y `A
 7. Hay defectos observables en el código: `FuzzyController.cambiar_metodo()` escribe el método de defuzzificación sobre `fuzz_inputs[o]` en vez de `fuzz_outputs[o]`, aunque el *handler* actualiza la lista de salidas; varias rutas capturan excepciones sin diagnóstico y la simulación devuelve ceros si falla la inferencia. El análisis detallado está en [01-auditoria-legado.md](./01-auditoria-legado.md).
 8. La tesis documenta diferencias no explicadas frente a MATLAB/SciLab en el PI difuso con retardo de 0,5 s y en otras configuraciones, y señala que el origen de al menos una discrepancia era desconocido. Además advierte que MATLAB produjo resultados erróneos en la defuzzificación SOM del segundo controlador de comparación. Por tanto, **ningún software externo aislado es un oráculo absoluto**.
 9. El repositorio contiene más materiales de los usados en el análisis inicial: fuentes LaTeX de la tesis (`Archivos latex - tesis`), 443 archivos de comparación en `comparisonFiles`, 30 ejemplos de controladores en `Ejemplo de controladores difusos` (22 JSON y 8 FIS), programas sueltos en `Codigos utiles`, diagramas y presentaciones, y una aplicación alternativa `Main Console` con una pestaña de consola Jupyter. También incluye una tesis en PDF y su código LaTeX, lo que permite verificar ecuaciones y tablas directamente en la fuente.
-10. `Main Console` añade una consola Jupyter y utilidades de visualización experimental, pero conserva la misma arquitectura acoplada, las dependencias incorporadas y los binarios de Python 3.7/Windows. La consola ejecuta código arbitrario y su propio widget está limitado a ejecuciones con el Python del usuario, no a paquetes autocontenidos. Se documenta como material útil y como decisión de seguridad, no como una capacidad que deba entrar sin más en el producto.
+10. `Main Console` añade una consola Jupyter y utilidades de visualización experimental, pero conserva la misma arquitectura acoplada, las dependencias incorporadas y los binarios de Python 3.7/Windows. La consola ejecuta código arbitrario y su propio widget está limitado a ejecuciones con el Python del usuario, no a paquetes autocontenidos. Por decisión expresa, la consola queda excluida del producto; se conserva como evidencia histórica.
 
 ## Problema y propósito
 
@@ -74,14 +76,14 @@ El producto objetivo es la aplicación completa de laboratorio. Las fases de ent
 - No es objetivo sustituir a MATLAB ni a un SCADA, ni controlar hardware en tiempo real.
 - No se promete reproducir exactamente cada resultado de MATLAB/SciLab; se documentan diferencias y semántica.
 - Takagi-Sugeno de orden superior, Tsukamoto, Larsen, control adaptativo y métodos de razonamiento adicionales quedan como extensiones posteriores, salvo que se aprueben antes de la implementación.
-- La consola Jupyter de `Main Console` no forma parte del alcance base del laboratorio de control. Su incorporación es una decisión aparte que exige aislamiento de ejecución, autenticación y límites de recursos; ver [07](./07-infraestructura-despliegue-evolucion.md) y las preguntas abiertas.
+- La consola Jupyter de `Main Console` queda **completamente excluida** del producto. No se implementa como módulo opcional ni como extensión futura. `Main Console` se conserva únicamente como evidencia histórica de una exploración del autor.
 - Multiusuario, compartición y administración institucional se incorporan cuando se confirme el modo de despliegue; el modelo y la arquitectura deben dejar esa puerta abierta.
 
-## Decisiones que deben confirmarse
+## Decisiones aprobadas en M0
 
-Las tecnologías no se eligen por inercia. Cada recomendación tiene alternativa, contrapartida y responsable de confirmación pendiente. Las decisiones se desarrollan en los planes específicos y deben quedar registradas como ADR cuando se aprueben.
+Las tecnologías no se eligen por inercia. Cada decisión tiene alternativa y contrapartida; las aprobadas en M0 están registradas en ADR y las preguntas abiertas restantes son detalles que no bloquean el inicio de la Fase 1. La consola Jupyter quedó **completamente excluida** del producto por decisión expresa.
 
-| Tema | Opciones evaluadas | Recomendación (por confirmar) | Motivo principal | Plan |
+| Tema | Opciones evaluadas | Decisión aprobada | Motivo principal | Plan |
 |---|---|---|---|---|
 | Marco web | FastAPI; Django; Flask | **FastAPI + Pydantic** | API explícita, validación tipada, buen encaje con cálculo Python y trabajos en segundo plano | [03](./03-arquitectura-backend.md) |
 | Enfoque de interfaz web | SPA React/TypeScript; plantillas con HTMX; Next.js | **React + TypeScript + Vite** | Editores interactivos, reglas, TSK y gráficas; separación clara de la API | [05](./05-ui-ux-web.md) |
@@ -90,7 +92,7 @@ Las tecnologías no se eligen por inercia. Cada recomendación tiene alternativa
 | Sistemas lineales | python-control; SciPy.signal; implementación propia | **python-control detrás de un adaptador, SciPy para EDO** | Evita reimplementar conversiones y análisis de control; mantiene el dominio aislado | [02](./02-dominio-motor-difuso.md) |
 | Persistencia | SQLite + SQLAlchemy/Alembic; SQLite crudo; PostgreSQL desde el inicio | **SQLite + SQLAlchemy 2 + Alembic** | Cumple el requisito inicial y prepara migración sin acoplar el dominio | [04](./04-persistencia-sqlite.md) |
 | Ejecución de simulaciones | hilo de la API; proceso trabajador con cola en SQLite; Celery/Redis | **Proceso trabajador separado y cola persistida en SQLite** | Aísla CPU, sobrevive reinicios y evita infraestructura extra | [03](./03-arquitectura-backend.md) |
-| Consola de código | Incorporarla al laboratorio; excluirla; módulo aislado opcional | **Módulo aislado opcional, no requisito del alcance base; decisión pendiente** | Es útil para experimentación, pero ejecuta código arbitrario y exige un modelo de seguridad mucho mayor | [03](./03-arquitectura-backend.md), [07](./07-infraestructura-despliegue-evolucion.md) |
+| Consola de código | Incorporarla al laboratorio; excluirla; módulo aislado | **Excluida completamente del producto; no se implementa** | Ejecuta código arbitrario y exige un modelo de seguridad ajeno al laboratorio de control | [ADR 0002](../adr/0002-excluir-consola-jupyter.md) |
 | Pruebas | unittest; pytest; pruebas manuales | **pytest + Hypothesis + Playwright** | Cobertura unitaria, propiedades numéricas e integración de UI | [06](./06-pruebas-verificacion-matematica.md) |
 | Entorno y dependencias | pip/venv; Poetry; uv | **uv + pyproject.toml** para Python; pnpm para frontend | Resolución reproducible y rapidez; alternativa: Poetry si el equipo lo prefiere | [07](./07-infraestructura-despliegue-evolucion.md) |
 
@@ -135,26 +137,24 @@ Las fases ordenan el trabajo y permiten validar temprano, pero el alcance final 
 | 2. Primera entrega operativa | Primer recorrido completo de proyecto a resultado | Persistencia SQLite; API; trabajador; planta TF; Mamdani y TSK; UI inicial del flujo; historial y exportación | Una simulación se crea, ejecuta, guarda, recupera y exporta de punta a punta; no implica alcance final |
 | 3. Cobertura completa del laboratorio | Todas las capacidades funcionales del legado y TSK | Análisis clásico, sintonización, todos los esquemas, estado, retardos, discretización, FIS/JSON, ejemplos, comparación y superficies | Matriz de cobertura aprobada; pruebas de paridad y regresión |
 | 4. Versión 1.0 | Producto completo, endurecido y documentado | Accesibilidad, seguridad, rendimiento, copias de seguridad, empaquetado, documentación, E2E y validación numérica completa | Criterios de aceptación de 1.0 cumplidos; instalación reproducible |
-| 5. Evolución | Extensiones y escala | Multiusuario/roles si aplica, consola aislada si se aprueba, PostgreSQL, almacenamiento de objetos, más tipos de inferencia | Migraciones ensayadas; operación monitoreada; deuda técnica controlada |
+| 5. Evolución | Extensiones y escala | Multiusuario/roles si aplica, PostgreSQL, almacenamiento de objetos, más tipos de inferencia | Migraciones ensayadas; operación monitoreada; deuda técnica controlada |
 
 ## Hitos y entregables
 
-1. **M0 — Plan aprobado:** este conjunto de documentos revisado y las decisiones marcadas como pendientes resueltas o aceptadas como supuestos.
+1. **M0 — Plan aprobado (cumplido):** este conjunto de documentos y las decisiones bloqueantes aprobadas; la consola Jupyter excluida. El detalle de casos y tolerancias se cierra en M1.
 2. **M1 — Contrato de motores:** interfaces, semántica, tolerancias y casos de aceptación de Mamdani y TSK.
 3. **M2 — Primera entrega operativa:** recorrido completo con persistencia real; sirve para validar arquitectura y experiencia, no para recortar el alcance.
 4. **M3 — Cobertura funcional completa:** todas las capacidades del laboratorio y TSK integradas.
 5. **M4 — Versión 1.0:** calidad, accesibilidad, seguridad, rendimiento, documentación y empaquetado; el producto se considera completo.
 
-## Tareas inmediatas posteriores a la aprobación
+## Tareas inmediatas de la Fase 1
 
-- Confirmar el alcance de la versión 1.0 y responder las preguntas abiertas de este documento.
-- Convertir las recomendaciones del plan en ADR aprobadas, con fecha y responsable.
 - Usar las fuentes LaTeX de la tesis como referencia principal de ecuaciones y tablas; el PDF queda como comprobación visual.
 - Preparar un corpus de validación curado a partir de la tesis, `comparisonFiles` y `Ejemplo de controladores difusos`, sin copiar el repositorio completo.
 - Definir el contrato de dominio —Mamdani y TSK— antes de escribir la primera ruta HTTP o la primera tabla.
 - Crear casos de simulación de referencia con solución analítica o numérica independiente.
-- Acordar una política de licencias para cualquier reutilización de datos o código heredado.
-- Decidir si la consola Jupyter de `Main Console` será un módulo de la versión 1.0 o una extensión posterior.
+- Acordar la política de licencias para cualquier reutilización de datos del legado.
+- Cerrar en M1 los casos y tolerancias iniciales de validación.
 
 ## Riesgos y mitigaciones
 
@@ -166,7 +166,7 @@ Las fases ordenan el trabajo y permiten validar temprano, pero el alcance final 
 | La interfaz de edición de reglas, funciones y consecuentes TSK es demasiado compleja | Baja adopción; errores del usuario | Prototipos con usuarios; formularios numéricos accesibles; validación inmediata; editores guiados por tipo de inferencia |
 | SQLite se satura con múltiples escrituras o resultados grandes | Bloqueos y pérdida de rendimiento | Transacciones cortas; WAL; trabajos fuera de transacción; resultados como artefactos; límites y medición |
 | El alcance completo se percibe como un clon de MATLAB | Retraso y deuda de alcance | Alcance funcional explícito; hitos con puertas; no confundir "completo" con "idéntico a MATLAB"; revisar alcance en cada hito |
-| La incorporación de una consola ejecuta código arbitrario | Riesgo de seguridad y fuga de datos | No incluirla en el alcance base; si se aprueba, aislar en proceso/entorno sin acceso a base ni artefactos, con autenticación, cuotas y sin red por defecto |
+| Presiones posteriores para incorporar ejecución de código arbitrario | Riesgo de seguridad y fuga de datos | La consola está excluida por ADR; cualquier cambio requiere revisar el alcance y crear una nueva decisión de seguridad, no añadirla como parche |
 | Reutilización no permitida por licencias | Riesgo legal | Inventario de licencias; no copiar código incorporado; documentar procedencia de datos de prueba |
 | Falta de decisiones sobre usuarios y despliegue | Rediseño tardío de autenticación y datos | Diseño que permita añadir propietario; autenticación diferida explícitamente; revisar antes del hito 5 |
 | Rendimiento insuficiente en barrido de reglas o simulación | Mala experiencia | Vectorización; presupuesto de rendimiento; medición temprana; motores puros testeables |
@@ -174,23 +174,28 @@ Las fases ordenan el trabajo y permiten validar temprano, pero el alcance final 
 
 ## Preguntas abiertas y supuestos
 
-### Preguntas que deben responderse antes de implementar
+### Decisiones ya cerradas en M0
 
-1. ¿Se incorpora la consola Jupyter de `Main Console` a la versión 1.0 como módulo aislado, o se deja como extensión posterior? La propuesta base es dejarla fuera del alcance inicial y evaluar su seguridad.
-2. ¿El producto será una herramienta local para un estudiante, una instalación docente con varios usuarios o un servicio institucional? La propuesta asume modo local monousuario al inicio, con diseño que permita añadir cuentas y propietario.
-3. ¿Se acepta TSK de orden 0 y 1 en la versión 1.0 y dejar orden superior para una extensión? La propuesta es sí.
-4. ¿Qué operadores alternativos (producto, suma probabilística, etc.) se exponen en la versión 1.0 además de los clásicos mínimo/máximo?
-5. ¿Qué prioridad tienen FIS, JSON del legado y otros formatos de intercambio? La propuesta incluye FIS y JSON con reporte de pérdidas.
-6. ¿Debe haber cuentas de usuario y compartición en una fase posterior? ¿Qué normativa de privacidad aplica?
-7. ¿Se soportarán varios idiomas o el producto será solo en español?
-8. ¿Qué licencia tendrá el nuevo proyecto y quién conserva la titularidad del legado?
-9. ¿Cuál será la plataforma de alojamiento, el navegador objetivo y el mecanismo de respaldo?
-10. ¿Se desean importar también los ejemplos y prototipos de `Main Console` que no pertenecen al núcleo de control (PyVista, notebooks)?
+- Modo local monousuario para la versión 1.0, con camino de migración a cuentas.
+- Consola Jupyter excluida completamente del producto; tampoco se importan los prototipos PyVista o notebooks de `Main Console`.
+- Pila tecnológica elegida: FastAPI, React/TypeScript/Vite, SQLite con SQLAlchemy y Alembic, trabajador separado, uv y pnpm.
+- Motores propios para Mamdani y TSK, con TSK de orden 0 y 1, promedio ponderado y la semántica de operadores especificada.
+- FIS/JSON incluidos en la versión 1.0 con vista previa y reporte de pérdidas.
+- Sin reutilización de código del legado; los datos del legado se revisan por licencia antes de incorporarse.
+
+### Preguntas abiertas no bloqueantes
+
+1. ¿Debe haber cuentas de usuario y compartición en una fase posterior? ¿Qué normativa de privacidad aplica?
+2. ¿Se soportarán varios idiomas o el producto será solo en español?
+3. ¿Qué licencia tendrá el nuevo proyecto y qué derechos aplican sobre los datos de comparación?
+4. ¿Cuál será la plataforma de alojamiento, el navegador objetivo y el mecanismo de respaldo?
+5. ¿Se dispondrá de MATLAB/SciLab y de un entorno legado ejecutable para validar, o se usará solo el material guardado?
+6. ¿Qué retención y cuota de resultados necesita el usuario?
 
 ### Supuestos de trabajo
 
 - **Supuesto:** el público inicial son estudiantes y profesionales de ingeniería de control que conocen el concepto de conjunto difuso y necesitan una herramienta más clara que el escritorio original.
-- **Supuesto:** la versión 1.0 cubre las funcionalidades de `Main aplication` y añade TSK; las capacidades de `Main Console` que no son de control se evalúan por separado.
+- **Supuesto:** la versión 1.0 cubre las funcionalidades de `Main aplication` y añade TSK; `Main Console` y su consola Jupyter quedan fuera, sin importar sus prototipos.
 - **Supuesto:** el proyecto no debe comunicarse con hardware externo ni SCADA en el horizonte de la versión 1.0.
 - **Supuesto:** los datos experimentales del legado pueden usarse como datos de prueba de validación, pero no se copiarán masivamente en el nuevo repositorio.
 - **Supuesto:** el despliegue inicial puede ser local y un solo proceso de API más un trabajador.
@@ -210,9 +215,9 @@ Las fases ordenan el trabajo y permiten validar temprano, pero el alcance final 
 
 - Las decisiones de marco, interfaz, motores de inferencia y persistencia están aprobadas o explícitamente sustituidas.
 - El alcance funcional completo y las extensiones fuera de la versión 1.0 están congelados.
-- Las preguntas 1–6 de la sección anterior tienen respuesta o un supuesto aceptado.
-- Los casos de validación inicial, incluidos los de TSK, y sus tolerancias están acordados.
-- Se conoce la política de licencias y la procedencia de los datos de prueba.
+- Las preguntas bloqueantes de M0 están resueltas y las restantes son detalles no bloqueantes.
+- El plan de validación está aprobado; los casos y tolerancias iniciales se cierran en M1 antes de implementar los motores.
+- La política es no reutilizar código del legado y revisar la licencia de cada dato antes de incorporarlo.
 
 ## Trazabilidad de los requisitos del encargo
 

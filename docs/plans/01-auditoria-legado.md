@@ -1,6 +1,6 @@
 # 01 · Auditoría del proyecto legado
 
-- **Estado:** informe de Fase 0
+- **Estado:** auditoría de Fase 0, aprobada como base de decisiones
 - **Fecha:** 2026-12-15
 - **Repositorio inspeccionado:** [ezalorpro/LaboratorioDeControl](https://github.com/ezalorpro/LaboratorioDeControl), commit `ac286214f9a4b32298aa1caec808717f4b2d9a29`
 - **Carpetas principales:** `Main aplication` y variante `Main Console`; además se revisó el resto del root (tesis LaTeX, comparaciones, ejemplos y utilidades)
@@ -54,7 +54,7 @@ El root del repositorio contiene mucho más que la carpeta de la aplicación. Se
 | `Archivos latex - tesis/` | Fuentes LaTeX de capítulos, anexos, bibliografía (`*.bib`), figuras y el PDF compilado; 158 archivos | Fuente principal para ecuaciones, definiciones, tablas y pseudocódigo; el PDF sirve de comprobación visual. Las fórmulas deben verificarse contra el código y la bibliografía, no asumirse correctas por estar en LaTeX |
 | `comparisonFiles/` | 443 archivos: modelos Simulink, datos MATLAB/SciLab, FIS, programas, hojas de cálculo y figuras de comparación | Corpus curado de validación y reproducción de diferencias; no todo es apto como oráculo (ver [06](./06-pruebas-verificacion-matematica.md)) |
 | `Ejemplo de controladores difusos/` | 30 archivos: 22 JSON y 8 FIS; incluye controladores de 1 a 3 entradas, 1 a 3 salidas, 1 a 29 reglas, SOM, programadores de ganancias y casos de comparación | Plantillas de ejemplo y casos de prueba; todo el JSON revisado tiene la estructura `[entradas, salidas, reglas]` de la aplicación |
-| `Main Console/` | Variante de la aplicación con una pestaña `Terminal` basada en Jupyter (`qtconsole>=4.5.5`), más widgets experimentales de visualización (PyVista) | Evidencia de una extensión de consola; su código no se reutiliza. La consola se evalúa como módulo de alto riesgo |
+| `Main Console/` | Variante de la aplicación con una pestaña `Terminal` basada en Jupyter (`qtconsole>=4.5.5`), más widgets experimentales de visualización (PyVista) | Evidencia histórica; la consola está excluida del producto y su código no se reutiliza |
 | `Codigos utiles/` | 29 programas de pruebas, prototipos de funciones de membresía, Runge-Kutta y perfilado | Referencia secundaria de experimentos y fórmulas; no es código de producción ni tiene pruebas sistemáticas |
 | `esquemas tikz/` y `inkscape imagenes/` | Diagramas de lazos, controladores, bloques y apuntes visuales de la tesis | Revisión de conceptos y composición de esquemas; las versiones de la tesis prevalecen si hay diferencias |
 | `Archivos latex - propuesta/` | Propuesta previa y cartas del proyecto | Contexto histórico; no se toma como requisito actual |
@@ -159,7 +159,7 @@ La tesis añade que los esquemas de simulación son configuraciones predefinidas
 
 `Main Console` repite el núcleo de análisis, sintonización, diseño difuso y simulación, y añade una pestaña **Terminal** basada en una consola Jupyter (`handlers/jupyterConsoleHandler.py`, `promociones/jupyterWidget.py`). La consola permite ejecutar código Python, limpiar la sesión y añadir una carpeta al `sys.path`. Es una capacidad que no aparece en `Main aplication` y que la tesis recomienda en sus conclusiones como línea futura.
 
-No se reutiliza el widget ni su modelo de ejecución: expone el kernel del usuario, no tiene aislamiento, no está probado y su empaquetado es incompatible con el ejecutable según el propio comentario del código. Si se incorpora al producto web, debe ser un módulo separado con autenticación, proceso aislado, cuotas y sin acceso a la base ni a los artefactos. Por eso el plan maestro no lo incluye en el alcance base de la versión 1.0 y lo deja como decisión explícita.
+No se reutiliza el widget ni su modelo de ejecución: expone el kernel del usuario, no tiene aislamiento, no está probado y su empaquetado es incompatible con el ejecutable según el propio comentario del código. Por decisión expresa, la consola queda **completamente excluida** del producto y no se implementa como módulo opcional ni como extensión futura.
 
 ### Takagi-Sugeno-Kang en las fuentes
 
@@ -284,7 +284,7 @@ Los resultados de la tesis se compararon con diferentes solucionadores, toleranc
 - **Ubicación:** `Main Console/mainConsole.py`, `handlers/jupyterConsoleHandler.py`, `promociones/jupyterWidget.py`.
 - **Hecho:** la pestaña `Terminal` ejecuta código Python en un kernel Jupyter; permite limpiar la consola y añadir una ruta al `sys.path`. El propio widget advierte que solo funciona con el Python del usuario, no con un ejecutable de PyInstaller.
 - **Riesgo:** ejecución arbitraria de código, acceso a archivos y secretos del servidor, escape del entorno de aplicación y escalada de privilegios si se ofrece desde un servidor.
-- **Decisión:** no forma parte del alcance base de la versión 1.0. Si se incorpora, será un módulo separado con aislamiento, autenticación, cuotas y sin acceso a la base ni a los artefactos.
+- **Decisión:** queda completamente excluida del producto. No se implementa ni se planifica como extensión futura.
 
 ### D11. TSK no existe en el legado
 
@@ -304,7 +304,7 @@ Los resultados de la tesis se compararon con diferentes solucionadores, toleranc
 | Handlers y UI Qt | Flujo y vocabulario de la aplicación antigua | Baja para la arquitectura; útil para inventario de funciones | No reutilizar; extraer conceptos |
 | `comparisonFiles` | Evidencia numérica y modelos | Media; requiere curaduría y licencias | Corpus mínimo de validación |
 | `Ejemplo de controladores difusos` | Diseños JSON/FIS listos para probar | Media: válidos en estructura, pero con calidad y propósito variables | Plantillas y regresiones tras clasificación |
-| `Main Console` | Variante con consola Jupyter y visualización experimental | Baja para seguridad y arquitectura; útil como inventario | No reutilizar; evaluar consola como módulo aislado |
+| `Main Console` | Variante con consola Jupyter y visualización experimental | Baja para seguridad y arquitectura; útil como inventario | No reutilizar; consola excluida del producto |
 
 ### Conocimiento que sí conviene reutilizar
 
@@ -327,9 +327,9 @@ Los resultados de la tesis se compararon con diferentes solucionadores, toleranc
 
 La reutilización de ideas no exige copiar código. Cuando se use una definición matemática, se implementará de nuevo con pruebas y se citará la fuente.
 
-## Decisiones propuestas a partir de la auditoría
+## Decisiones aprobadas a partir de la auditoría
 
-| Decisión | Alternativas | Recomendación | Contrapartida |
+| Decisión | Alternativas | Decisión aprobada | Contrapartida |
 |---|---|---|---|
 | Papel del legado en la validación | Estándar de oro; referencia histórica; descartarlo | Referencia histórica y objeto de prueba, nunca oráculo único | Se conserva compatibilidad y se evita heredar errores; exige oráculos adicionales |
 | Reutilización de código | Copiar y limpiar; portar por partes; rediseñar | Rediseñar el dominio y no copiar handlers, binarios ni bibliotecas vendorizadas | Más trabajo inicial; se eliminan acoplamientos y deuda de dependencias |
@@ -358,7 +358,7 @@ La reutilización de ideas no exige copiar código. Cuando se use una definició
 6. Curar un subconjunto pequeño de datos de prueba de la tesis, `comparisonFiles` y `Ejemplo de controladores difusos`, con procedencia, condiciones y tolerancia esperada.
 7. Convertir la matriz de funcionalidades en una matriz de paridad priorizada, incluyendo las capacidades nuevas de TSK y trazabilidad.
 8. Contrastar las ecuaciones y tablas seleccionadas entre la fuente LaTeX, el PDF y las referencias bibliográficas antes de usarlas como criterio de aceptación.
-9. Decidir si la consola de `Main Console` se incorpora como módulo aislado o se mantiene fuera del alcance de la versión 1.0.
+9. Mantener documentada la exclusión de la consola de `Main Console` como decisión de producto.
 
 ## Fases de la auditoría
 

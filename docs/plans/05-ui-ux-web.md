@@ -1,6 +1,6 @@
 # 05 · Diseño de UI/UX web
 
-- **Estado:** propuesta para revisión
+- **Estado:** aprobado en Fase 0 (M0)
 - **Fecha:** 2026-12-15
 - **Documentos relacionados:** [00-plan-maestro](./00-plan-maestro.md), [03-arquitectura](./03-arquitectura-backend.md)
 
@@ -70,7 +70,7 @@ Inicio / Proyectos
 └── Ayuda y ejemplos
 ```
 
-La navegación global tiene como máximo cuatro destinos primarios: **Proyectos**, **Proyecto actual**, **Ejecuciones** y **Ayuda**. Las herramientas clásicas forman parte del proyecto y no compiten con el flujo difuso. La consola de `Main Console` no se incluye en la versión 1.0; si se aprueba como módulo aislado, tendrá una entrada y una vista propias, fuera del proceso principal.
+La navegación global tiene como máximo cuatro destinos primarios: **Proyectos**, **Proyecto actual**, **Ejecuciones** y **Ayuda**. Las herramientas clásicas forman parte del proyecto y no compiten con el flujo difuso. La consola Jupyter y los prototipos de `Main Console` están excluidos del producto; no tienen entrada ni vista.
 
 ### Reglas de navegación
 
@@ -250,12 +250,6 @@ La vista se organiza en un encabezado persistente con nombre, estado de validez 
 - Limitaciones declaradas de la versión 1.0 y de las extensiones.
 - No sustituye documentación de referencia; debe enlazarla.
 
-### 11. Consola de experimentación (solo si se aprueba)
-
-- No forma parte de la versión 1.0. Si se incorpora, tendrá una vista separada con sesión, salida y control de limpieza.
-- Mostrará de forma inequívoca que se ejecuta en un entorno aislado y que no tiene acceso a proyectos, base de datos ni artefactos.
-- El detalle de seguridad corresponde a [03](./03-arquitectura-backend.md) y [07](./07-infraestructura-despliegue-evolucion.md).
-
 ## Criterios de usabilidad
 
 - Una persona nueva puede completar el flujo de ejemplo sin leer código ni documentación externa.
@@ -300,11 +294,11 @@ El objetivo de la versión 1.0 es **WCAG 2.2 nivel AA** en los flujos principale
 - La disposición no depende de un ancho fijo ni de arrastrar ventanas; se adapta con consultas de contenedor o recursos equivalentes.
 - No se usa desplazamiento horizontal global para ocultar tablas mal diseñadas; se ofrecen vistas o desplazamiento local accesible.
 
-## Decisiones de interfaz, alternativas y contrapartidas
+## Decisiones de interfaz aprobadas, alternativas y contrapartidas
 
 ### Alternativas
 
-| Decisión | Alternativas | Recomendación | Contrapartida |
+| Decisión | Alternativas | Decisión aprobada | Contrapartida |
 |---|---|---|---|
 | Modelo de renderizado | SPA React/TS; aplicación con plantillas y HTMX; marco integral | **SPA React + TypeScript + Vite** | Mejor para edición interactiva y estado local; requiere cuidar accesibilidad y rendimiento del paquete de la interfaz |
 | Sistema de componentes | Biblioteca accesible; componentes propios; kit visual sin accesibilidad | Biblioteca con primitivas accesibles y capa de estilo propia | Menos trabajo de accesibilidad; hay que evitar que el estilo imponga comportamientos incorrectos |
@@ -340,7 +334,6 @@ Antes de cerrar la versión 1.0 se propone:
 4. **Cobertura de pantallas:** análisis clásico, sintonización, esquemas, FIS/JSON, comparación y superficies.
 5. **Accesibilidad y responsive:** revisión WCAG, pruebas de teclado y lector de pantalla.
 6. **Validación con usuarios:** sesiones moderadas y ajustes antes de cerrar la versión 1.0.
-7. **Consola (solo si se aprueba):** vista separada y aislada; no bloquea la entrega del laboratorio.
 
 ## Tareas accionables
 
@@ -386,7 +379,7 @@ Antes de cerrar la versión 1.0 se propone:
 - Se ha probado el flujo con usuarios o, si no fue posible, se documenta la limitación y se compensa con revisión heurística.
 - Las limitaciones conocidas del producto son visibles y no se presentan como errores del usuario.
 
-## Preguntas abiertas
+## Preguntas abiertas no bloqueantes
 
 1. ¿El público principal es estudiante, docente, investigador o una mezcla? ¿Qué nivel de conocimiento previo se asume?
 2. ¿Se necesita edición completa en tableta o solo consulta?

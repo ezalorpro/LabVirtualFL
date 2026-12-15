@@ -1,6 +1,6 @@
 # 02 · Dominio y motores de inferencia difusa
 
-- **Estado:** propuesta para revisión
+- **Estado:** aprobado en Fase 0 (M0)
 - **Fecha:** 2026-12-15
 - **Depende de:** [01-auditoria-legado.md](./01-auditoria-legado.md)
 - **Se complementa con:** [06-pruebas-verificacion-matematica.md](./06-pruebas-verificacion-matematica.md)
@@ -161,7 +161,7 @@ El legado evalúa las variables en 501 puntos. El rediseño necesita una decisi�
 - **Alternativa B — integración exacta por tramos:** mayor precisión para funciones y agregados manipulables, pero más compleja con combinaciones de operadores y más difícil de mantener.
 - **Alternativa C — delegar en una biblioteca:** reduce trabajo inicial, pero arrastra un modelo de dependencia y valores por defecto que se quieren explícitos.
 
-**Recomendación (por confirmar):** malla configurable con integración trapezoidal por defecto, resolución inicial propuesta de 1001 puntos, persistida en la configuración. Las pruebas de convergencia deberán demostrar que duplicar la resolución no cambia la salida más allá de la tolerancia acordada. Para compatibilidad con casos legados se podrá seleccionar 501 de forma explícita, sin convertirlo en el valor oculto de todos los sistemas.
+**Decisión aprobada:** malla configurable con integración trapezoidal por defecto, resolución inicial de 1001 puntos, persistida en la configuración. Las pruebas de convergencia deberán demostrar que duplicar la resolución no cambia la salida más allá de la tolerancia acordada. Para compatibilidad con casos legados se podrá seleccionar 501 de forma explícita, sin convertirlo en el valor oculto de todos los sistemas.
 
 La integración trapezoidal y la suma discreta de la ecuación (54) de la tesis son aproximaciones distintas; se compararán en [06](./06-pruebas-verificacion-matematica.md). No se afirmará que "el centroide del legado" es una única fórmula sin aclarar versión, resolución y algoritmo.
 
@@ -246,9 +246,9 @@ La implementación puede organizarse en fases, pero ambos tipos de inferencia es
 - El lazo cerrado solicita `evaluar(entradas) → salidas` al bloque difuso. El bloque no conoce el tiempo, la planta ni la interfaz. El simulador debe poder usar indistintamente un bloque Mamdani o TSK mediante el mismo contrato.
 - El registro de la ejecución incluye la configuración resuelta (tipo de inferencia, resolución Mamdani, operadores), la versión de los motores, las versiones de las dependencias relevantes, el solucionador y sus tolerancias.
 
-## Decisiones abiertas y alternativas
+## Decisiones aprobadas y alternativas
 
-| Decisión | Alternativas | Recomendación | Contrapartida |
+| Decisión | Alternativas | Decisión aprobada | Contrapartida |
 |---|---|---|---|
 | Implementación de motores | scikit-fuzzy; motor propio; servicio externo | Motor propio tipado para Mamdani y TSK; scikit-fuzzy solo como oráculo de pruebas de Mamdani | Más trabajo inicial, control de semántica y rendimiento; se evita una dependencia antigua y se habilita TSK de verdad |
 | Órdenes TSK | Solo orden 0; orden 0 y 1; orden 1 y superior | Orden 0 y 1 en la versión 1.0 | Cubre control y aproximación lineal; el orden superior puede añadirse sin cambiar el antecedente |
@@ -313,12 +313,8 @@ La implementación puede organizarse en fases, pero ambos tipos de inferencia es
 - Las diferencias frente al legado están explicadas o registradas como pendientes, no silenciadas.
 - La ampliación de funcionalidades no requiere reescribir el núcleo ni la UI.
 
-## Preguntas abiertas
+## Preguntas abiertas no bloqueantes
 
-1. ¿Se acepta la malla configurable con 1001 puntos por defecto o se exige 501 para compatibilidad?
-2. ¿Se admitirán pesos fuera de `[0, 1]` por compatibilidad con archivos antiguos?
-3. ¿Se confirma TSK de orden 0 y 1 para la versión 1.0, dejando orden superior como extensión?
-4. ¿Qué operadores alternativos de AND/OR e implicación se exponen en la versión 1.0 además de los mínimos?
-5. ¿La evaluación por lotes de entradas para superficies de respuesta es requisito de la versión 1.0?
-6. ¿Se necesita conservar la definición de los esquemas de control del legado con sus nombres originales en la interfaz?
-7. ¿La importación FIS debe soportar TSK desde la versión 1.0 o puede llegar en un hito posterior de la misma versión?
+1. ¿La evaluación por lotes de entradas para superficies de respuesta será parte del contrato público de la API o una optimización interna?
+2. ¿Se necesita conservar la definición de los esquemas de control del legado con sus nombres originales en la interfaz?
+3. ¿Cuál será el límite práctico de variables y reglas por sistema en la interfaz?

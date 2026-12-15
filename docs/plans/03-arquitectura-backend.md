@@ -1,6 +1,6 @@
 # 03 · Arquitectura del backend
 
-- **Estado:** propuesta para revisión
+- **Estado:** aprobado en Fase 0 (M0)
 - **Fecha:** 2026-12-15
 - **Documentos relacionados:** [02-dominio](./02-dominio-motor-difuso.md), [04-persistencia](./04-persistencia-sqlite.md), [06-pruebas](./06-pruebas-verificacion-matematica.md)
 
@@ -28,9 +28,9 @@ Define la arquitectura objetivo para el cálculo, los servicios de aplicación, 
 6. **Reproducibilidad.** Cada ejecución conserva la configuración resuelta que se usó, no solo referencias mutables a configuraciones que podrían cambiar después.
 7. **Errores observables.** Un fallo de cálculo no se traduce en una salida plausible ni en un código genérico.
 
-## Decisiones propuestas
+## Decisiones aprobadas
 
-| Decisión | Alternativas | Recomendación | Contrapartida |
+| Decisión | Alternativas | Decisión aprobada | Contrapartida |
 |---|---|---|---|
 | Estilo de backend | Microservicios; monolito modular; proceso único con lógica mezclada | Monolito modular con API y trabajador separados | Menos operación que microservicios y más aislamiento que un proceso único; exige disciplina de límites |
 | Marco HTTP | FastAPI; Django; Flask | FastAPI | API tipada y documentación automática; menos baterías integradas que Django |
@@ -39,7 +39,7 @@ Define la arquitectura objetivo para el cálculo, los servicios de aplicación, 
 | Validación | Solo cliente; duplicada manualmente; dominio autoritativo | Validación de formato en bordes y de dominio en servidor | Más capas de mensajes; una única fuente de verdad |
 | Trabajo largo | Ejecutarlo síncrono; streaming de progreso en la petición; cola | Cola con estados y consulta posterior | Simplicidad de peticiones cortas; requiere una máquina de estados |
 | Motores de inferencia | Un motor Mamdani adaptado; dos motores con contratos separados | Dos implementaciones detrás de un contrato común de evaluación | Más código de dominio; evita mezclar la defuzzificación con el promedio ponderado de TSK |
-| Consola de código | En el proceso de la API; servicio aislado; no incluirla | No incluirla en el alcance base; si se aprueba, servicio aislado con autenticación y cuotas | Seguridad y complejidad; no se expone ejecución arbitraria desde el servidor principal |
+| Consola de código | En el proceso de la API; servicio aislado; excluirla | **Excluida completamente; no se implementa** | Elimina la ejecución remota de código y su superficie de seguridad |
 
 ## Vista de componentes
 
@@ -280,7 +280,7 @@ Los errores de dominio no conocen HTTP. La API los traduce a códigos y estados;
 En modo local monousuario, sin autenticación:
 
 - La API se escucha por defecto solo en la interfaz local, salvo configuración explícita.
-- No se acepta ejecución de código Python proporcionado por el usuario en el proceso de la API. La consola, si se aprueba, se ejecuta en un servicio aislado con su propio modelo de seguridad.
+- No se acepta ejecución de código Python proporcionado por el usuario. La consola Jupyter y los prototipos de `Main Console` están excluidos del producto por [ADR 0002](../adr/0002-excluir-consola-jupyter.md).
 - Las rutas de archivos no se construyen con entrada sin validar.
 - CORS se limita al origen de desarrollo o al frontend configurado.
 - Los registros no incluyen secretos ni contenido completo de archivos.
@@ -293,22 +293,9 @@ Antes de habilitar multiusuario:
 - Cuotas y aislamiento de trabajos por usuario.
 - Revisión de acceso a artefactos.
 
-### Consola de experimentación (extensión condicionada)
-
-`Main Console` demuestra que el autor ya exploró una consola Jupyter. No forma parte del alcance base de la versión 1.0. Si se aprueba, no puede ejecutarse dentro del proceso de la API ni compartir su usuario, su base de datos o el directorio de artefactos. Debe ser un servicio o proceso aislado con:
-
-- autenticación y autorización previas a cualquier ejecución;
-- un usuario del sistema o contenedor sin privilegios, sin acceso a la base ni a los artefactos;
-- límites de CPU, memoria, disco y tiempo por sesión;
-- red desactivada por defecto o allowlist explícita;
-- ciclo de vida de kernel, limpieza y terminación forzada;
-- auditoría de sesiones sin registrar secretos.
-
-Si estas condiciones no se cumplen, la consola no se habilita. El diseño detallado queda fuera de los planes base y deberá aprobarse como módulo separado.
-
 ## Observabilidad
 
-- Logs estructurados con identificador de correlación, identificador de trabajo y versión del motor.
+- Registros estructurados con identificador de correlación, identificador de trabajo y versión del motor.
 - Errores de inferencia con contexto suficiente para reproducir (sin volcar datos sensibles).
 - Medición de duración de trabajos, pasos, uso de memoria y tamaño de artefactos.
 - Versión de configuración y esquema consultable desde la aplicación.
@@ -359,7 +346,6 @@ La recomendación es técnica y reversible: el dominio no depende de FastAPI. Si
 | Divergencia de contratos frontend/backend | OpenAPI y generación de tipos |
 | Demasiadas abstracciones para soportar SQLite y PostgreSQL a la vez | SQLAlchemy estándar; evitar SQL específico; migrar solo cuando se necesite |
 | Simulaciones no reproducibles | Instantánea de configuración y versión de motor |
-| La consola se filtra al proceso principal y expone el servidor | Fuera del alcance base; si se aprueba, servicio/kernel aislado con autenticación, cuotas y sin acceso a datos |
 | Errores del usuario mal comunicados | Códigos estables y mensajes orientados a la causa y a la acción |
 
 ## Criterios de verificación y aceptación
@@ -375,14 +361,11 @@ La recomendación es técnica y reversible: el dominio no depende de FastAPI. Si
 - La API publica OpenAPI y el frontend usa tipos coherentes.
 - No hay rutas personales, secretos ni configuración local en el repositorio.
 - El plan de pruebas de integración cubre API, base de datos, trabajador y artefactos.
-- La consola de código no está habilitada por defecto; si se implanta, cumple el aislamiento descrito.
 
-## Preguntas abiertas
+## Preguntas abiertas no bloqueantes
 
-1. ¿Se adopta FastAPI o se prefiere Django por requisitos futuros de administración y cuentas?
-2. ¿Un único proceso trabajador es suficiente para el despliegue previsto?
-3. ¿Los resultados se servirán a través de la API o desde un almacenamiento estático controlado?
-4. ¿Qué límites de duración, pasos y tamaño de resultados son aceptables para el usuario?
-5. ¿Se necesita ejecución programada, comparación de lotes o API pública para experimentos?
-6. ¿Qué nivel de observabilidad y soporte operativo se espera en la versión 1.0?
-7. ¿Se aprueba la consola de experimentación como módulo aislado o queda fuera de la versión 1.0?
+1. ¿Un único proceso trabajador es suficiente para el despliegue previsto?
+2. ¿Los resultados se servirán a través de la API o desde un almacenamiento estático controlado?
+3. ¿Qué límites de duración, pasos y tamaño de resultados son aceptables para el usuario?
+4. ¿Se necesita ejecución programada o una API pública para experimentos?
+5. ¿Qué nivel de observabilidad y soporte operativo se espera en la versión 1.0?

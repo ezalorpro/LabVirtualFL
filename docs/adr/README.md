@@ -1,0 +1,14 @@
+# Decisiones de arquitectura
+
+Registro de las decisiones aprobadas en la Fase 0 (M0). Una decisión aprobada no se reescribe en silencio: si cambia, se crea una nueva ADR que la reemplace y se actualiza el estado de la anterior.
+
+| ADR | Decisión | Estado |
+|---|---|---|
+| [0001](./0001-producto-local-monousuario.md) | Modo local monousuario para la versión 1.0 | Aprobada |
+| [0002](./0002-excluir-consola-jupyter.md) | Exclusión completa de la consola Jupyter y de los prototipos de `Main Console` | Aprobada |
+| [0003](./0003-pila-tecnologica-y-ejecucion.md) | Pila tecnológica, persistencia y ejecución | Aprobada |
+| [0004](./0004-motores-mamdani-tsk.md) | Motores propios Mamdani y TSK, alcance de TSK y operadores | Aprobada |
+| [0005](./0005-datos-del-legado.md) | Datos, formatos y código del legado | Aprobada |
+| [0006](./0006-alcance-completo-por-fases.md) | Alcance completo por fases, sin producto mínimo | Aprobada |
+
+La justificación ampliada de cada decisión está en los planes enlazados desde [docs/plans/README.md](../plans/README.md).

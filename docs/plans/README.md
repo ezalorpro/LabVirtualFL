@@ -1,6 +1,6 @@
 # Planes del proyecto
 
-Documentación de la Fase 0 (planificación). Los planes son propuestas de trabajo, no especificaciones ya aprobadas. Las decisiones tecnológicas y de producto están señaladas como **pendientes de confirmación** en cada documento. El alcance objetivo es la aplicación completa, con Mamdani y Takagi-Sugeno-Kang; las fases son incrementos de entrega, no un producto mínimo.
+Documentación de la Fase 0 (planificación). Las decisiones bloqueantes de M0 están **aprobadas** y registradas en [docs/adr/README.md](../adr/README.md); las preguntas abiertas restantes son detalles no bloqueantes. El alcance objetivo es la aplicación completa, con Mamdani y Takagi-Sugeno-Kang; las fases son incrementos de entrega, no un producto mínimo.
 
 | Documento | Propósito |
 |---|---|
@@ -13,6 +13,10 @@ Documentación de la Fase 0 (planificación). Los planes son propuestas de traba
 | [06-pruebas-verificacion-matematica.md](./06-pruebas-verificacion-matematica.md) | Pruebas y validación numérica de Mamdani y TSK contra oráculos independientes |
 | [07-infraestructura-despliegue-evolucion.md](./07-infraestructura-despliegue-evolucion.md) | Entorno, dependencias, calidad, empaquetado y evolución |
 
+## Decisiones aprobadas
+
+Las decisiones de producto, alcance, pila tecnológica, motores de inferencia, datos del legado y exclusión de la consola Jupyter están en [docs/adr/README.md](../adr/README.md).
+
 ## Convenciones de lectura
 
 - **Hecho verificado:** respaldado por una inspección directa del repositorio legado o del PDF de la tesis.
@@ -22,7 +26,7 @@ Documentación de la Fase 0 (planificación). Los planes son propuestas de traba
 
 ## Estado de la tesis
 
-El encargo inicial indicaba que el documento de tesis no estaba incluido. Durante la ejecución se comprobó que el PDF adjunto *principalTesis (2).pdf* sí estaba disponible y que su SHA-256 es idéntico al de `Archivos latex - tesis/principalTesis.pdf` dentro del repositorio legado. Por tanto, la tesis se ha usado como fuente primaria y **no** queda registrada como documentación ausente. Sí quedan pendientes varias decisiones de producto y la ejecución del software legado, que no se realizó en esta fase.
+El encargo inicial indicaba que el documento de tesis no estaba incluido. Durante la ejecución se comprobó que el PDF adjunto *principalTesis (2).pdf* sí estaba disponible y que su SHA-256 es idéntico al de `Archivos latex - tesis/principalTesis.pdf` dentro del repositorio legado. Por tanto, la tesis se ha usado como fuente primaria y **no** queda registrada como documentación ausente. Quedan detalles no bloqueantes y la ejecución del software legado, que no se realizó en esta fase.
 
 Además del PDF, se revisaron las fuentes LaTeX, las tablas y anexos, `comparisonFiles`, los ejemplos de controladores y la variante `Main Console`. El plan de auditoría documenta qué se puede usar de cada recurso y qué no debe reutilizarse sin validación.
 
