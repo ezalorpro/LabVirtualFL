@@ -12,3 +12,5 @@ Registro de las decisiones aprobadas en la Fase 0 (M0). Una decisión aprobada n
 | [0006](./0006-alcance-completo-por-fases.md) | Alcance completo por fases, sin producto mínimo | Aprobada |
 
 La justificación ampliada de cada decisión está en los planes enlazados desde [docs/plans/README.md](../plans/README.md).
+
+Para nuevas decisiones, parte de [TEMPLATE.md](./TEMPLATE.md). Una ADR aprobada no se modifica: si cambia la decisión, se crea otra que la reemplace y se actualiza su estado.

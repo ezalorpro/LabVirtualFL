@@ -2,6 +2,8 @@
 
 Documentación de la Fase 0 (planificación). Las decisiones bloqueantes de M0 están **aprobadas** y registradas en [docs/adr/README.md](../adr/README.md); las preguntas abiertas restantes son detalles no bloqueantes. El alcance objetivo es la aplicación completa, con Mamdani y Takagi-Sugeno-Kang; las fases son incrementos de entrega, no un producto mínimo.
 
+Antes de modificar código o planes, consulta [AGENTS.md](../../AGENTS.md) y el estado de la próxima sesión en [docs/agent-handoff.md](../agent-handoff.md).
+
 | Documento | Propósito |
 |---|---|
 | [00-plan-maestro.md](./00-plan-maestro.md) | Visión, alcance completo, decisiones, fases y gobierno del plan |
@@ -20,7 +22,7 @@ Las decisiones de producto, alcance, pila tecnológica, motores de inferencia, d
 ## Convenciones de lectura
 
 - **Hecho verificado:** respaldado por una inspección directa del repositorio legado o del PDF de la tesis.
-- **Propuesta:** decisión recomendada por este conjunto de planes, aún no confirmada.
+- **Propuesta abierta:** recomendación sobre un detalle aún no aprobado; no reemplaza una ADR.
 - **Supuesto:** hipótesis de trabajo necesaria para avanzar.
 - **Pendiente:** información, recurso o decisión que falta.
 

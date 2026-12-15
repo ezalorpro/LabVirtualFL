@@ -1,0 +1,67 @@
+# AGENTS.md — Laboratorio Virtual de Control con Lógica Difusa
+
+Este archivo es la guía operativa para agentes que trabajen en este repositorio. Las decisiones aprobadas viven en [docs/adr/README.md](docs/adr/README.md); el estado de la obra y el punto de partida de la próxima sesión están en [docs/agent-handoff.md](docs/agent-handoff.md).
+
+## Estado y objetivo
+
+El objetivo es una aplicación web completa de laboratorio de control con inferencia **Mamdani y Takagi-Sugeno-Kang (TSK)**, plantas clásicas, persistencia y todas las capacidades del legado ampliadas. Las fases son incrementos de entrega; el alcance final no es un producto mínimo.
+
+M0 está aprobada. Todas las decisiones bloqueantes están registradas en ADR. La Fase 1 todavía no tiene código en el repositorio.
+
+## Al empezar una sesión
+
+1. Ejecuta `git status --short --branch` y `git log --oneline -5`. Si hay cambios sin confirmar, léelos antes de continuar.
+2. Lee `README.md`, este archivo y [docs/agent-handoff.md](docs/agent-handoff.md).
+3. Lee [docs/plans/00-plan-maestro.md](docs/plans/00-plan-maestro.md) y [docs/adr/README.md](docs/adr/README.md).
+4. Abre el plan específico de la tarea: dominio [02](docs/plans/02-dominio-motor-difuso.md), backend [03](docs/plans/03-arquitectura-backend.md), datos [04](docs/plans/04-persistencia-sqlite.md), interfaz [05](docs/plans/05-ui-ux-web.md), pruebas [06](docs/plans/06-pruebas-verificacion-matematica.md) o infraestructura [07](docs/plans/07-infraestructura-despliegue-evolucion.md).
+
+No necesitas cargar todos los planes a la vez. El plan maestro y las ADR fijan el marco; el plan específico aporta el detalle de tu tarea.
+
+## Límites que no se renegocian
+
+- **Sin consola de código.** Jupyter, REPLs y los prototipos de `Main Console` están excluidos. La aplicación no ejecuta Python aportado por el usuario.
+- **Sin heredar código.** No se copian *handlers*, binarios, librerías incorporadas ni el esquema JSON como arquitectura. El legado se consulta como evidencia; la [auditoría](docs/plans/01-auditoria-legado.md) indica qué revisar.
+- **Mamdani y TSK son motores distintos.** TSK de orden 0/1 usa consecuentes constantes o lineales y promedio ponderado; no se defuzzifica ni se modela como Mamdani con otro nombre. Un fallo o una ausencia de reglas activadas es un error explícito, nunca un cero silencioso.
+- **Modo local monousuario en la versión 1.0.** No se añaden cuentas, roles ni compartición sin una ADR que cambie la [ADR 0001](docs/adr/0001-producto-local-monousuario.md).
+- **SQLite primero.** La persistencia usa SQLAlchemy 2 y Alembic; no se introduce PostgreSQL, una cola externa ni almacenamiento de objetos sin una señal operativa y una decisión nueva. Los resultados se guardan como artefactos, no como una fila por muestra.
+- **Dominio puro.** Los módulos de `domain/` no importan FastAPI, SQLAlchemy, Qt, archivos ni configuración de entorno. Los motores propios no dependen de scikit-fuzzy en ejecución; scikit-fuzzy es, como mucho, un oráculo de pruebas de Mamdani.
+- **La UI no calcula.** El servidor valida y ejecuta; la interfaz no reimplementa fórmulas, reglas ni defuzzificación.
+- **El legado no es el oráculo.** No se usa el código antiguo para declarar correcta una fórmula. Las referencias y la precedencia están en [06-pruebas-verificacion-matematica.md](docs/plans/06-pruebas-verificacion-matematica.md).
+
+Si una tarea parece requerir romper uno de estos límites, no lo resuelvas por tu cuenta: plantea la decisión al usuario y registra una ADR si se aprueba.
+
+## Precedencia
+
+Una ADR aprobada manda sobre el plan maestro; el plan maestro manda sobre los planes específicos; los planes mandan sobre el código. Si el código contradice una ADR, no se "legaliza" el código: se corrige o se propone una ADR nueva. Si una petición del usuario contradice una ADR, se le advierte y se registra la nueva decisión antes de cambiarla.
+
+## Convenciones
+
+- Documentación, ADR, mensajes visibles y comunicación con el usuario en español.
+- Código nuevo con nombres de módulos, clases, funciones y pruebas en inglés. Los mensajes de error visibles se escriben en español.
+- Mensajes de commit en imperativo y con prefijo de tipo (`feat:`, `fix:`, `docs:`, `test:`, `refactor:`). No se hace `push` sin petición expresa.
+- Métodos numéricos en `float64`; no se cambia el modelo por defecto de un operador sin actualizar [02](docs/plans/02-dominio-motor-difuso.md), las pruebas y la versión de semántica.
+- No se añaden dependencias sin actualizar `pyproject.toml`/archivo de bloqueo cuando existan, y sin revisar licencia y compatibilidad.
+
+## Flujo de trabajo
+
+1. **Delimita la tarea.** Identifica el plan, las ADR y los criterios de aceptación aplicables. Si la petición cambia el alcance o una decisión aprobada, escribe una ADR nueva antes de implementar.
+2. **Empieza por el dominio.** En la Fase 1, el orden es: entorno reproducible, contrato de motores, casos de cálculo y pruebas; después API, persistencia y UI. No empieces por pantallas o tablas antes de tener un contrato verificable.
+3. **Haz un cambio coherente.** Prefiere una mejora pequeña y completa a varias capas a medio hacer. Añade o actualiza pruebas en el mismo cambio que el comportamiento.
+4. **Verifica y deja evidencia.** Ejecuta las comprobaciones disponibles (tests, tipado, lint, migraciones, build). Si el comando falla o no existe todavía, dilo; no presentes una suposición como resultado.
+5. **Cierra la sesión.** Actualiza [docs/agent-handoff.md](docs/agent-handoff.md) con el estado real, lo hecho, lo que falta y cualquier decisión nueva. Confirma con un commit cuando la tarea esté cerrada.
+
+Una tarea está terminada cuando el comportamiento pedido existe, las pruebas relevantes pasan, la documentación afectada está actualizada y no has dejado decisiones tácitas que contradigan las ADR.
+
+## Entorno y comandos
+
+El repositorio aún no tiene código, gestión de dependencias ni comandos de ejecución. Al iniciar la Fase 1 habrá que fijar la versión exacta de Python (>= 3.12), el gestor de entorno (`uv`) y las compuertas de calidad; el README y el handoff deben reflejar entonces los comandos reales.
+
+No inventes comandos de instalación, test o arranque en documentación antes de que existan.
+
+## Delegación
+
+Si delegas a un subagente, incluye el objetivo, los archivos concretos que debe leer, las restricciones de este archivo y el resultado esperado. Un subagente no hereda esta conversación; si no puede leer el repositorio, no le pidas que edite archivos. Los subagentes no hacen commits ni push.
+
+## Fuentes externas
+
+El proyecto legado no está copiado en este repositorio. La referencia es [ezalorpro/LaboratorioDeControl](https://github.com/ezalorpro/LaboratorioDeControl), commit `ac286214f9a4b32298aa1caec808717f4b2d9a29`; la tesis está en `Archivos latex - tesis` del mismo repositorio. El corpus de comparación y los ejemplos se citan en [01-auditoria-legado.md](docs/plans/01-auditoria-legado.md); no se copia masivamente y su licencia debe revisarse antes de incorporar archivos.
