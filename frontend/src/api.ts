@@ -356,6 +356,41 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   return (await response.json()) as T;
 }
 
+export async function downloadJson(path: string, body?: unknown): Promise<string> {
+  const response = await fetch(path, {
+    method: body === undefined ? "GET" : "POST",
+    headers: body === undefined ? {} : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!response.ok) {
+    let detail = `Error HTTP ${response.status}`;
+    let code = "http_error";
+    try {
+      const payload = (await response.json()) as { detail?: unknown; code?: string };
+      if (typeof payload.detail === "string") {
+        detail = payload.detail;
+      }
+      code = payload.code ?? code;
+    } catch {
+      // Respuesta no JSON.
+    }
+    throw new ApiError(detail, response.status, code);
+  }
+  const disposition = response.headers.get("Content-Disposition") ?? "";
+  const match = /filename="([^"]+)"/.exec(disposition);
+  const filename = match?.[1] ?? "resultado.json";
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
+  return filename;
+}
+
 export const api = {
   listProjects: () => request<Project[]>("/api/v1/projects"),
   createProject: (body: Record<string, unknown>) =>

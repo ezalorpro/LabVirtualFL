@@ -23,7 +23,7 @@ El objetivo no es portar el código ni la interfaz de Qt. Se está rediseñando 
 | Planes técnicos | Aprobados; preguntas restantes no bloqueantes |
 | Código de aplicación | Dominio difuso/control/simulación/análisis clásico, persistencia SQLite/Alembic, API REST `/api/v1`, trabajador con cola, artefactos, respaldo/restauración y UI React con herramientas clásicas |
 | Entorno y comandos de ejecución | Implementado y verificado con Docker 29.7.2 + Compose v5.5.0 y con Podman 5.7.0 sin root + podman-compose 1.5.0; versiones fijadas dentro de las imágenes |
-| Pruebas y compuertas | Suite de dominio, simulación, análisis clásico, persistencia, API, cola, respaldo y extremo a extremo en contenedor; 253 pruebas; pytest, Ruff, mypy y build del frontend activos |
+| Pruebas y compuertas | Suite de dominio, simulación, análisis clásico, persistencia, API, cola, respaldo y extremo a extremo en contenedor; 254 pruebas; pytest, Ruff, mypy y build del frontend activos |
 | Validación numérica del legado | No ejecutada; auditoría estática completada |
 | Licencia | Pendiente de definir |
 
@@ -94,6 +94,7 @@ Si el UID/GID de tu usuario no es `1000`, copia `.env.example` a `.env` y ajusta
 | [Fase 3 · Comparación de ejecuciones](docs/fase3-comparacion.md) | Comparación de métricas, configuración y series de simulaciones terminadas |
 | [Fase 3 · Sintonización FOPDT](docs/fase3-sintonizacion-fopdt.md) | Cohen-Coon, ajuste de modelo primer orden con tiempo muerto desde CSV y ajuste manual en lazo cerrado |
 | [Fase 3 · Ejemplos](docs/fase3-ejemplos.md) | Catálogo de proyectos didácticos propios y creación de proyecto desde ejemplo |
+| [Fase 3 · Exportación de análisis](docs/fase3-exportacion-analisis.md) | Descarga JSON de análisis clásico y sintonización desde API y UI |
 
 ## Siguiente paso
 

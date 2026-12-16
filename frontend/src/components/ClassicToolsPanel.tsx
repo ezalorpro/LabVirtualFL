@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   ApiError,
   api,
+  downloadJson,
   type FrequencyAnalysisResponse,
   type MarginsAnalysisResponse,
   type ManualTuningResponse,
@@ -212,6 +213,14 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
   }
 
   async function analyzeTuning() {
+    const body = buildTuningBody();
+    if (body === null) {
+      return;
+    }
+    await run(() => api.tunePid(plantId, body), setTuning, "Sintonización");
+  }
+
+  function buildTuningBody(): Record<string, unknown> | null {
     const body: Record<string, unknown> = {
       method: tuningMethod,
       controller_type: controllerType,
@@ -226,19 +235,15 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
     if (tuningMethod === "fopdt_csv") {
       if (!tuningCsv.trim()) {
         setError("Selecciona o pega un CSV con columnas de tiempo y respuesta.");
-        return;
+        return null;
       }
       body.csv = tuningCsv;
       body.step_amplitude = Number(stepAmplitude);
     }
-    await run(
-      () => api.tunePid(plantId, body),
-      setTuning,
-      "Sintonización",
-    );
+    return body;
   }
 
-  async function analyzeManualTuning() {
+  function buildManualTuningBody(): Record<string, unknown> {
     const body: Record<string, unknown> = {
       kp: Number(manualKp),
       ki: Number(manualKi),
@@ -252,11 +257,63 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
     if (manualOutputMax.trim() !== "") {
       body.output_max = Number(manualOutputMax);
     }
+    return body;
+  }
+
+  async function analyzeManualTuning() {
     await run(
-      () => api.manualTune(plantId, body),
+      () => api.manualTune(plantId, buildManualTuningBody()),
       setManualResult,
       "Ajuste manual",
     );
+  }
+
+  async function downloadResult(path: string, body?: unknown) {
+    setError(null);
+    setMessage(null);
+    try {
+      const filename = await downloadJson(path, body);
+      setMessage(`Archivo exportado: ${filename}.`);
+    } catch (caught) {
+      setError(
+        caught instanceof ApiError || caught instanceof Error
+          ? caught.message
+          : "No se pudo exportar el resultado.",
+      );
+    }
+  }
+
+  async function downloadTemporal(kind: "step" | "impulse") {
+    const initial = readInitialState();
+    if (initial === null) {
+      return;
+    }
+    await downloadResult(
+      `/api/v1/plants/${plantId}/analysis/${kind}?download=true`,
+      {
+        horizon: Number(horizon),
+        step: Number(stepSize),
+        initial_state: initial,
+        solver_options: {},
+      },
+    );
+  }
+
+  async function downloadTuning() {
+    if (tuningMethod === "manual") {
+      await downloadResult(
+        `/api/v1/plants/${plantId}/tuning/manual?download=true`,
+        buildManualTuningBody(),
+      );
+      return;
+    }
+    const body = buildTuningBody();
+    if (body !== null) {
+      await downloadResult(
+        `/api/v1/plants/${plantId}/tuning?download=true`,
+        body,
+      );
+    }
   }
 
   const frequencyRows = useMemo(() => {
@@ -493,6 +550,16 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
       {frequency && (
         <div className="result-box">
           <h3>Respuesta en frecuencia · {selectedPlant?.name}</h3>
+          <button
+            type="button"
+            onClick={() =>
+              void downloadResult(
+                `/api/v1/plants/${plantId}/analysis/frequency?download=true`,
+              )
+            }
+          >
+            Descargar JSON de frecuencia
+          </button>
           <p>
             Dominio {frequency.time_domain} · {frequency.frequencies.length} puntos de
             frecuencia (rad/s).
@@ -553,6 +620,16 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
       {margins && (
         <div className="result-box">
           <h3>Márgenes de estabilidad</h3>
+          <button
+            type="button"
+            onClick={() =>
+              void downloadResult(
+                `/api/v1/plants/${plantId}/analysis/margins?download=true`,
+              )
+            }
+          >
+            Descargar JSON de márgenes
+          </button>
           <dl className="metrics-list">
             <div>
               <dt>Margen de ganancia</dt>
@@ -593,6 +670,16 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
       {polesZeros && (
         <div className="result-box">
           <h3>Polos y ceros</h3>
+          <button
+            type="button"
+            onClick={() =>
+              void downloadResult(
+                `/api/v1/plants/${plantId}/analysis/poles-zeros?download=true`,
+              )
+            }
+          >
+            Descargar JSON de polos y ceros
+          </button>
           <h4>Polos</h4>
           <ul>
             {polesZeros.poles.length === 0 ? (
@@ -619,6 +706,16 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
       {rootLocus && (
         <div className="result-box">
           <h3>Lugar de las raíces</h3>
+          <button
+            type="button"
+            onClick={() =>
+              void downloadResult(
+                `/api/v1/plants/${plantId}/analysis/root-locus?download=true`,
+              )
+            }
+          >
+            Descargar JSON del lugar de las raíces
+          </button>
           <p>
             Dominio {rootLocus.time_domain} · {rootLocus.gains.length} ganancias hasta{" "}
             {formatNumber(rootLocus.gains[rootLocus.gains.length - 1], 4)}. Las raíces se
@@ -681,6 +778,9 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
       {stepResult && (
         <div className="result-box">
           <h3>Respuesta al escalón en lazo abierto</h3>
+          <button type="button" onClick={() => void downloadTemporal("step")}>
+            Descargar JSON del escalón
+          </button>
           <p>
             Dominio {stepResult.time_domain} · horizonte {stepResult.horizon} · paso{" "}
             {stepResult.step} · versión de simulación {stepResult.simulation_version}
@@ -705,6 +805,9 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
       {impulseResult && (
         <div className="result-box">
           <h3>Respuesta al impulso en lazo abierto</h3>
+          <button type="button" onClick={() => void downloadTemporal("impulse")}>
+            Descargar JSON del impulso
+          </button>
           <p>
             Dominio {impulseResult.time_domain} · horizonte {impulseResult.horizon} · paso{" "}
             {impulseResult.step} · versión de simulación{" "}
@@ -920,6 +1023,9 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
       {tuning && (
         <div className="result-box">
           <h3>Ganancias · {tuning.method}</h3>
+          <button type="button" onClick={() => void downloadTuning()}>
+            Descargar JSON de sintonización
+          </button>
           <p>
             Tipo {tuning.controller_type.toUpperCase()}
             {tuning.ultimate_gain !== null &&
@@ -958,6 +1064,17 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
       {manualResult && (
         <div className="result-box">
           <h3>Ajuste manual en lazo cerrado</h3>
+          <button
+            type="button"
+            onClick={() =>
+              void downloadResult(
+                `/api/v1/plants/${plantId}/tuning/manual?download=true`,
+                buildManualTuningBody(),
+              )
+            }
+          >
+            Descargar JSON del ajuste manual
+          </button>
           <p>
             PID Kp={formatNumber(manualResult.gains.kp, 6)} · Ki=
             {formatNumber(manualResult.gains.ki, 6)} · Kd=

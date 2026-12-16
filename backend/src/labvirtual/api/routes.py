@@ -69,6 +69,22 @@ def _repository(request: Request) -> Repository:
     return repository
 
 
+def _analysis_export(
+    payload: dict[str, Any],
+    filename: str,
+    download: bool,
+) -> dict[str, Any] | Response:
+    if not download:
+        return payload
+    return Response(
+        content=json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
+        media_type="application/json",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+        },
+    )
+
+
 @router.get("/examples")
 def list_examples() -> list[dict[str, Any]]:
     return examples_service.list_examples()
@@ -208,14 +224,15 @@ def archive_plant(plant_id: str, request: Request) -> Response:
 
 
 # Análisis clásico --------------------------------------------------------------
-@router.get("/plants/{plant_id}/analysis/frequency")
+@router.get("/plants/{plant_id}/analysis/frequency", response_model=None)
 def plant_frequency_analysis(
     plant_id: str,
     request: Request,
     min_frequency: float | None = Query(default=None, gt=0),
     max_frequency: float | None = Query(default=None, gt=0),
     points: int = Query(default=200, ge=2, le=2000),
-) -> dict[str, Any]:
+    download: bool = Query(default=False),
+) -> dict[str, Any] | Response:
     response = analysis_service.frequency_analysis(
         _repository(request),
         plant_id,
@@ -223,17 +240,22 @@ def plant_frequency_analysis(
         max_frequency=max_frequency,
         points=points,
     )
-    return frequency_response_dict(plant_id, response)
+    return _analysis_export(
+        frequency_response_dict(plant_id, response),
+        f"{plant_id}-frequency.json",
+        download,
+    )
 
 
-@router.get("/plants/{plant_id}/analysis/margins")
+@router.get("/plants/{plant_id}/analysis/margins", response_model=None)
 def plant_margins_analysis(
     plant_id: str,
     request: Request,
     min_frequency: float | None = Query(default=None, gt=0),
     max_frequency: float | None = Query(default=None, gt=0),
     points: int = Query(default=2000, ge=2, le=10000),
-) -> dict[str, Any]:
+    download: bool = Query(default=False),
+) -> dict[str, Any] | Response:
     margins = analysis_service.margins_analysis(
         _repository(request),
         plant_id,
@@ -241,21 +263,34 @@ def plant_margins_analysis(
         max_frequency=max_frequency,
         points=points,
     )
-    return margins_dict(plant_id, margins)
+    return _analysis_export(
+        margins_dict(plant_id, margins),
+        f"{plant_id}-margins.json",
+        download,
+    )
 
 
-@router.get("/plants/{plant_id}/analysis/poles-zeros")
-def plant_poles_zeros_analysis(plant_id: str, request: Request) -> dict[str, Any]:
+@router.get("/plants/{plant_id}/analysis/poles-zeros", response_model=None)
+def plant_poles_zeros_analysis(
+    plant_id: str,
+    request: Request,
+    download: bool = Query(default=False),
+) -> dict[str, Any] | Response:
     result = analysis_service.poles_zeros_analysis(_repository(request), plant_id)
-    return poles_zeros_dict(plant_id, result)
+    return _analysis_export(
+        poles_zeros_dict(plant_id, result),
+        f"{plant_id}-poles-zeros.json",
+        download,
+    )
 
 
-@router.post("/plants/{plant_id}/analysis/step")
+@router.post("/plants/{plant_id}/analysis/step", response_model=None)
 def plant_step_analysis(
     plant_id: str,
     payload: StepAnalysisRequest,
     request: Request,
-) -> dict[str, Any]:
+    download: bool = Query(default=False),
+) -> dict[str, Any] | Response:
     result = analysis_service.step_analysis(
         _repository(request),
         plant_id,
@@ -266,15 +301,20 @@ def plant_step_analysis(
         plant_realizer=_plant_realizer(request),
         solver=request.app.state.solver,
     )
-    return step_response_dict(plant_id, result)
+    return _analysis_export(
+        step_response_dict(plant_id, result),
+        f"{plant_id}-step.json",
+        download,
+    )
 
 
-@router.post("/plants/{plant_id}/analysis/impulse")
+@router.post("/plants/{plant_id}/analysis/impulse", response_model=None)
 def plant_impulse_analysis(
     plant_id: str,
     payload: StepAnalysisRequest,
     request: Request,
-) -> dict[str, Any]:
+    download: bool = Query(default=False),
+) -> dict[str, Any] | Response:
     result = analysis_service.impulse_analysis(
         _repository(request),
         plant_id,
@@ -285,31 +325,41 @@ def plant_impulse_analysis(
         plant_realizer=_plant_realizer(request),
         solver=request.app.state.solver,
     )
-    return step_response_dict(plant_id, result)
+    return _analysis_export(
+        step_response_dict(plant_id, result),
+        f"{plant_id}-impulse.json",
+        download,
+    )
 
 
-@router.get("/plants/{plant_id}/analysis/root-locus")
+@router.get("/plants/{plant_id}/analysis/root-locus", response_model=None)
 def plant_root_locus_analysis(
     plant_id: str,
     request: Request,
     max_gain: float = Query(default=100.0, gt=0),
     points: int = Query(default=200, ge=2, le=2000),
-) -> dict[str, Any]:
+    download: bool = Query(default=False),
+) -> dict[str, Any] | Response:
     result = analysis_service.root_locus_analysis(
         _repository(request),
         plant_id,
         max_gain=max_gain,
         points=points,
     )
-    return root_locus_dict(plant_id, result)
+    return _analysis_export(
+        root_locus_dict(plant_id, result),
+        f"{plant_id}-root-locus.json",
+        download,
+    )
 
 
-@router.post("/plants/{plant_id}/tuning")
+@router.post("/plants/{plant_id}/tuning", response_model=None)
 def plant_tuning(
     plant_id: str,
     payload: TuningRequest,
     request: Request,
-) -> dict[str, Any]:
+    download: bool = Query(default=False),
+) -> dict[str, Any] | Response:
     fopdt = (
         FopdtModel(
             gain=payload.fopdt.gain,
@@ -328,15 +378,20 @@ def plant_tuning(
         csv_text=payload.csv,
         step_amplitude=payload.step_amplitude,
     )
-    return tuning_dict(plant_id, result)
+    return _analysis_export(
+        tuning_dict(plant_id, result),
+        f"{plant_id}-tuning.json",
+        download,
+    )
 
 
-@router.post("/plants/{plant_id}/tuning/manual")
+@router.post("/plants/{plant_id}/tuning/manual", response_model=None)
 def plant_manual_tuning(
     plant_id: str,
     payload: ManualTuningRequest,
     request: Request,
-) -> dict[str, Any]:
+    download: bool = Query(default=False),
+) -> dict[str, Any] | Response:
     result = analysis_service.manual_tuning_analysis(
         _repository(request),
         plant_id,
@@ -353,7 +408,11 @@ def plant_manual_tuning(
         plant_realizer=_plant_realizer(request),
         solver=request.app.state.solver,
     )
-    return manual_tuning_dict(plant_id, result)
+    return _analysis_export(
+        manual_tuning_dict(plant_id, result),
+        f"{plant_id}-tuning-manual.json",
+        download,
+    )
 
 
 # Sistemas difusos --------------------------------------------------------------
