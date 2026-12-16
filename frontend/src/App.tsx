@@ -10,6 +10,7 @@ import {
 } from "./api";
 import ControllersPanel from "./components/ControllersPanel";
 import ClassicToolsPanel from "./components/ClassicToolsPanel";
+import ComparisonPanel from "./components/ComparisonPanel";
 import FuzzySystemsPanel from "./components/FuzzySystemsPanel";
 import PlantsPanel from "./components/PlantsPanel";
 import ProjectBar from "./components/ProjectBar";
@@ -132,6 +133,7 @@ export default function App() {
             simulations={simulations}
             onChanged={loadProjectData}
           />
+          <ComparisonPanel projectId={selectedProjectId} simulations={simulations} />
           <ClassicToolsPanel projectId={selectedProjectId} plants={plants} />
         </>
       ) : (

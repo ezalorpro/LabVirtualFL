@@ -6,6 +6,7 @@ import dataclasses
 from datetime import datetime
 from typing import Any
 
+from labvirtual.application.comparison_service import ComparisonResult
 from labvirtual.application.fuzzy_codec import system_to_dict
 from labvirtual.application.models import (
     ArtifactRecord,
@@ -273,4 +274,56 @@ def step_response_dict(
         "state": [list(row) for row in result.state],
         "diagnostics": list(result.diagnostics),
         "simulation_version": result.simulation_version,
+    }
+
+
+def comparison_dict(result: ComparisonResult) -> dict[str, Any]:
+    entries: list[dict[str, Any]] = []
+    metric_names: set[str] = set()
+    for entry in result.entries:
+        simulation = entry.simulation
+        payload = entry.payload
+        metrics = payload.get("metrics")
+        if isinstance(metrics, dict):
+            metric_names.update(str(key) for key in metrics)
+        snapshot = simulation.resolved_snapshot
+        controller_snapshot = snapshot.get("controller")
+        controller_kind: str | None = None
+        inference_type: str | None = None
+        if isinstance(controller_snapshot, dict):
+            raw_kind = controller_snapshot.get("kind")
+            controller_kind = str(raw_kind) if raw_kind is not None else None
+            fuzzy_system = controller_snapshot.get("fuzzy_system")
+            if isinstance(fuzzy_system, dict):
+                raw_inference = fuzzy_system.get("inference_type")
+                if raw_inference is not None:
+                    inference_type = str(raw_inference)
+        entries.append(
+            {
+                "id": simulation.id,
+                "name": simulation.name,
+                "plant_id": simulation.plant_id,
+                "controller_id": simulation.controller_id,
+                "status": simulation.status,
+                "engine_version": simulation.engine_version,
+                "created_at": _iso(simulation.created_at),
+                "controller_kind": controller_kind,
+                "inference_type": inference_type,
+                "solver": dict(simulation.solver),
+                "scenario": dict(simulation.scenario),
+                "sample_count": entry.result_record.sample_count,
+                "metrics": dict(metrics) if isinstance(metrics, dict) else {},
+                "series": {
+                    "time": payload.get("time", []),
+                    "reference": payload.get("reference", []),
+                    "output": payload.get("output", []),
+                    "control": payload.get("control", []),
+                },
+                "artifacts": [artifact_dict(item) for item in entry.artifacts],
+            }
+        )
+    return {
+        "project_id": result.project_id,
+        "metrics": sorted(metric_names),
+        "simulations": entries,
     }

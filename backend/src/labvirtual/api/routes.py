@@ -8,6 +8,7 @@ from typing import Any
 from fastapi import APIRouter, Query, Request, Response
 
 from labvirtual.api.schemas import (
+    ComparisonRequest,
     ControllerCreate,
     ControllerUpdate,
     FuzzyEvaluateRequest,
@@ -25,6 +26,7 @@ from labvirtual.api.schemas import (
 )
 from labvirtual.api.serializers import (
     artifact_dict,
+    comparison_dict,
     controller_dict,
     evaluation_dict,
     frequency_response_dict,
@@ -41,7 +43,13 @@ from labvirtual.api.serializers import (
     surface_dict,
     tuning_dict,
 )
-from labvirtual.application import analysis_service, fuzzy_exchange, services, surface_service
+from labvirtual.application import (
+    analysis_service,
+    comparison_service,
+    fuzzy_exchange,
+    services,
+    surface_service,
+)
 from labvirtual.application.errors import NotFoundError
 from labvirtual.application.fuzzy_codec import system_to_dict
 from labvirtual.application.ports import Repository
@@ -489,6 +497,21 @@ def update_controller(
 
 
 # Simulaciones ------------------------------------------------------------------
+@router.post("/projects/{project_id}/comparisons")
+def compare_project_simulations(
+    project_id: str,
+    payload: ComparisonRequest,
+    request: Request,
+) -> dict[str, Any]:
+    result = comparison_service.compare_simulations(
+        _repository(request),
+        request.app.state.artifact_store,
+        project_id,
+        payload.simulation_ids,
+    )
+    return comparison_dict(result)
+
+
 @router.get("/projects/{project_id}/simulations")
 def list_simulations(project_id: str, request: Request) -> list[dict[str, Any]]:
     return [

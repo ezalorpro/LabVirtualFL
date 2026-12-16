@@ -171,3 +171,7 @@ class StepAnalysisRequest(RequestModel):
 class TuningRequest(RequestModel):
     method: Literal["ziegler_nichols_ultimate"] = "ziegler_nichols_ultimate"
     controller_type: Literal["p", "pi", "pid"] = "pid"
+
+
+class ComparisonRequest(RequestModel):
+    simulation_ids: list[str] = Field(min_length=2, max_length=4)

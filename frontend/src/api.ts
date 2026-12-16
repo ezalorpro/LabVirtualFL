@@ -245,6 +245,35 @@ export type SurfaceResponse = {
   outputs: Record<string, number[][]>;
 };
 
+export type ComparisonSimulation = {
+  id: string;
+  name: string | null;
+  plant_id: string | null;
+  controller_id: string | null;
+  status: string;
+  engine_version: string;
+  created_at: string;
+  controller_kind: string | null;
+  inference_type: string | null;
+  solver: Record<string, unknown>;
+  scenario: Record<string, unknown>;
+  sample_count: number;
+  metrics: Record<string, number>;
+  series: {
+    time: number[];
+    reference: number[];
+    output: number[];
+    control: number[];
+  };
+  artifacts: Artifact[];
+};
+
+export type ComparisonResponse = {
+  project_id: string;
+  metrics: string[];
+  simulations: ComparisonSimulation[];
+};
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(path, {
     ...options,
@@ -310,6 +339,11 @@ export const api = {
     request<SurfaceResponse>(`/api/v1/fuzzy-systems/${fuzzySystemId}/surface`, {
       method: "POST",
       body: JSON.stringify(body),
+    }),
+  compareSimulations: (projectId: string, simulationIds: string[]) =>
+    request<ComparisonResponse>(`/api/v1/projects/${projectId}/comparisons`, {
+      method: "POST",
+      body: JSON.stringify({ simulation_ids: simulationIds }),
     }),
   evaluateFuzzySystem: (fuzzySystemId: string, inputs: Record<string, number>) =>
     request<EvaluationResponse>(`/api/v1/fuzzy-systems/${fuzzySystemId}/evaluate`, {
