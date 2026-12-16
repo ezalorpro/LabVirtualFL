@@ -69,6 +69,15 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
   const [stepSize, setStepSize] = useState("0.1");
   const [initialState, setInitialState] = useState("");
   const [controllerType, setControllerType] = useState<"p" | "pi" | "pid">("pid");
+  const [tuningMethod, setTuningMethod] = useState<
+    "ziegler_nichols_ultimate" | "cohen_coon" | "fopdt_csv"
+  >("ziegler_nichols_ultimate");
+  const [fopdtGain, setFopdtGain] = useState("2");
+  const [fopdtTimeConstant, setFopdtTimeConstant] = useState("4");
+  const [fopdtDelay, setFopdtDelay] = useState("1");
+  const [tuningCsv, setTuningCsv] = useState("");
+  const [tuningCsvName, setTuningCsvName] = useState("");
+  const [stepAmplitude, setStepAmplitude] = useState("1");
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -193,12 +202,27 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
   }
 
   async function analyzeTuning() {
+    const body: Record<string, unknown> = {
+      method: tuningMethod,
+      controller_type: controllerType,
+    };
+    if (tuningMethod === "cohen_coon") {
+      body.fopdt = {
+        gain: Number(fopdtGain),
+        time_constant: Number(fopdtTimeConstant),
+        delay: Number(fopdtDelay),
+      };
+    }
+    if (tuningMethod === "fopdt_csv") {
+      if (!tuningCsv.trim()) {
+        setError("Selecciona o pega un CSV con columnas de tiempo y respuesta.");
+        return;
+      }
+      body.csv = tuningCsv;
+      body.step_amplitude = Number(stepAmplitude);
+    }
     await run(
-      () =>
-        api.tunePid(plantId, {
-          method: "ziegler_nichols_ultimate",
-          controller_type: controllerType,
-        }),
+      () => api.tunePid(plantId, body),
       setTuning,
       "Sintonización",
     );
@@ -649,7 +673,24 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
         className="inline-form"
         aria-labelledby="tuning-analysis-title"
       >
-        <h3 id="tuning-analysis-title">Sintonización PID · Ziegler-Nichols</h3>
+        <h3 id="tuning-analysis-title">Sintonización PID</h3>
+        <label htmlFor="tuning-method">Método</label>
+        <select
+          id="tuning-method"
+          value={tuningMethod}
+          onChange={(event) =>
+            setTuningMethod(
+              event.target.value as
+                | "ziegler_nichols_ultimate"
+                | "cohen_coon"
+                | "fopdt_csv",
+            )
+          }
+        >
+          <option value="ziegler_nichols_ultimate">Ziegler-Nichols (ciclo límite)</option>
+          <option value="cohen_coon">Cohen-Coon (desde FOPDT)</option>
+          <option value="fopdt_csv">Ajuste FOPDT desde CSV</option>
+        </select>
         <label htmlFor="tuning-controller-type">Controlador</label>
         <select
           id="tuning-controller-type"
@@ -662,17 +703,90 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
           <option value="pi">PI</option>
           <option value="pid">PID</option>
         </select>
+        {tuningMethod === "cohen_coon" && (
+          <>
+            <label htmlFor="fopdt-gain">Ganancia K</label>
+            <input
+              id="fopdt-gain"
+              type="number"
+              step="any"
+              value={fopdtGain}
+              onChange={(event) => setFopdtGain(event.target.value)}
+              required
+            />
+            <label htmlFor="fopdt-tau">Constante de tiempo τ</label>
+            <input
+              id="fopdt-tau"
+              type="number"
+              step="any"
+              min="0"
+              value={fopdtTimeConstant}
+              onChange={(event) => setFopdtTimeConstant(event.target.value)}
+              required
+            />
+            <label htmlFor="fopdt-delay">Tiempo muerto θ</label>
+            <input
+              id="fopdt-delay"
+              type="number"
+              step="any"
+              min="0"
+              value={fopdtDelay}
+              onChange={(event) => setFopdtDelay(event.target.value)}
+              required
+            />
+          </>
+        )}
+        {tuningMethod === "fopdt_csv" && (
+          <>
+            <label htmlFor="tuning-csv-file">Archivo CSV opcional</label>
+            <input
+              id="tuning-csv-file"
+              type="file"
+              accept=".csv,text/csv,text/plain"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (!file) {
+                  return;
+                }
+                setTuningCsvName(file.name);
+                void file.text().then(setTuningCsv);
+              }}
+            />
+            {tuningCsvName && <p className="hint">Archivo: {tuningCsvName}</p>}
+            <label htmlFor="tuning-csv">Contenido CSV (tiempo, respuesta)</label>
+            <textarea
+              id="tuning-csv"
+              rows={5}
+              value={tuningCsv}
+              onChange={(event) => setTuningCsv(event.target.value)}
+              placeholder={"time,response\n0,0\n1,0.5\n2,1.0"}
+              required
+            />
+            <label htmlFor="tuning-step-amplitude">Amplitud del escalón</label>
+            <input
+              id="tuning-step-amplitude"
+              type="number"
+              step="any"
+              min="0"
+              value={stepAmplitude}
+              onChange={(event) => setStepAmplitude(event.target.value)}
+              required
+            />
+          </>
+        )}
         <button type="submit" disabled={busy || !plantId}>
           Calcular ganancias
         </button>
       </form>
       {tuning && (
         <div className="result-box">
-          <h3>Ganancias Ziegler-Nichols</h3>
+          <h3>Ganancias · {tuning.method}</h3>
           <p>
-            Método {tuning.method} · tipo {tuning.controller_type.toUpperCase()} · ganancia
-            última {formatNumber(tuning.ultimate_gain, 5)} · período último{" "}
-            {formatNumber(tuning.ultimate_period, 5)} s
+            Tipo {tuning.controller_type.toUpperCase()}
+            {tuning.ultimate_gain !== null &&
+              ` · ganancia última ${formatNumber(tuning.ultimate_gain, 5)} · período último ${formatNumber(tuning.ultimate_period, 5)} s`}
+            {tuning.fopdt !== null &&
+              ` · FOPDT K=${formatNumber(tuning.fopdt.gain, 5)}, τ=${formatNumber(tuning.fopdt.time_constant, 5)} s, θ=${formatNumber(tuning.fopdt.delay, 5)} s`}
           </p>
           <dl className="metrics-list">
             <div>
@@ -688,9 +802,17 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
               <dd>{formatNumber(tuning.gains.kd, 6)}</dd>
             </div>
           </dl>
+          {tuning.fit !== null && (
+            <p className="hint">
+              Ajuste: {tuning.fit.samples} muestras · escalón{" "}
+              {formatNumber(tuning.fit.step_amplitude, 4)} · RMSE{" "}
+              {formatNumber(tuning.fit.rmse, 6)} · RMSE relativo{" "}
+              {formatNumber(tuning.fit.relative_rmse, 6)}
+            </p>
+          )}
           <p className="hint">
-            Copia estos valores al crear un bloque PID en «Controladores»; el ajuste manual y
-            otros métodos se incorporarán en la cobertura de la Fase 3.
+            Copia estos valores al crear un bloque PID en «Controladores». El ajuste manual
+            guiado se incorporará en la cobertura de la Fase 3.
           </p>
         </div>
       )}

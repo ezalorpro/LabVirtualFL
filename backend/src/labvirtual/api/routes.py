@@ -54,6 +54,7 @@ from labvirtual.application.errors import NotFoundError
 from labvirtual.application.fuzzy_codec import system_to_dict
 from labvirtual.application.ports import Repository
 from labvirtual.application.simulations import PlantRealizer
+from labvirtual.domain.analysis import FopdtModel
 from labvirtual.domain.fuzzy import MamdaniSystem, build_engine
 
 router = APIRouter(prefix="/api/v1")
@@ -281,10 +282,23 @@ def plant_tuning(
     payload: TuningRequest,
     request: Request,
 ) -> dict[str, Any]:
+    fopdt = (
+        FopdtModel(
+            gain=payload.fopdt.gain,
+            time_constant=payload.fopdt.time_constant,
+            delay=payload.fopdt.delay,
+        )
+        if payload.fopdt is not None
+        else None
+    )
     result = analysis_service.tune_pid_analysis(
         _repository(request),
         plant_id,
         controller_type=payload.controller_type,
+        method=payload.method,
+        fopdt=fopdt,
+        csv_text=payload.csv,
+        step_amplitude=payload.step_amplitude,
     )
     return tuning_dict(plant_id, result)
 

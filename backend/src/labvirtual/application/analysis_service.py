@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import math
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 
 from labvirtual.application.ports import Repository
 from labvirtual.application.services import get_plant
@@ -14,11 +17,14 @@ from labvirtual.application.simulations import (
 )
 from labvirtual.domain.analysis import (
     AnalysisValidationError,
+    FopdtModel,
     FrequencyResponse,
     PolesZeros,
     RootLocusResult,
     StabilityMargins,
     TuningResult,
+    cohen_coon,
+    fit_fopdt_step,
     frequency_response,
     impulse_response,
     log_frequency_grid,
@@ -157,6 +163,112 @@ def tune_pid_analysis(
     plant_id: str,
     *,
     controller_type: str = "pid",
+    method: str = "ziegler_nichols_ultimate",
+    fopdt: FopdtModel | None = None,
+    csv_text: str | None = None,
+    step_amplitude: float = 1.0,
 ) -> TuningResult:
-    plant = _plant_tf(repository, plant_id)
-    return ziegler_nichols_ultimate(plant, controller_type=controller_type)
+    get_plant(repository, plant_id)
+    if method == "ziegler_nichols_ultimate":
+        plant = _plant_tf(repository, plant_id)
+        return ziegler_nichols_ultimate(plant, controller_type=controller_type)
+    if method == "cohen_coon":
+        if fopdt is None:
+            raise AnalysisValidationError(
+                "El método Cohen-Coon requiere el modelo FOPDT (ganancia, "
+                "constante de tiempo y tiempo muerto).",
+                code="modelo_fopdt_requerido",
+            )
+        return cohen_coon(fopdt, controller_type=controller_type)
+    if method == "fopdt_csv":
+        if csv_text is None or not csv_text.strip():
+            raise AnalysisValidationError(
+                "El ajuste desde CSV requiere el contenido del archivo.",
+                code="csv_requerido",
+            )
+        times, responses = _parse_step_csv(csv_text)
+        model, fit = fit_fopdt_step(
+            times,
+            responses,
+            step_amplitude=step_amplitude,
+        )
+        result = cohen_coon(model, controller_type=controller_type)
+        return replace(result, method="fopdt_csv", fopdt=model, fit=fit)
+    raise AnalysisValidationError(
+        f"Método de sintonización no soportado: {method}.",
+        code="metodo_sintonizacion_no_soportado",
+        context={"method": method},
+    )
+
+
+def _parse_step_csv(text: str) -> tuple[list[float], list[float]]:
+    lines = [
+        line for line in text.splitlines() if line.strip() and not line.lstrip().startswith("#")
+    ]
+    if not lines:
+        raise AnalysisValidationError(
+            "El CSV no contiene filas de datos.",
+            code="csv_invalido",
+        )
+    delimiter = ";" if ";" in lines[0] and "," not in lines[0] else ","
+    rows = [
+        [cell.strip() for cell in row]
+        for row in csv.reader(io.StringIO("\n".join(lines)), delimiter=delimiter)
+        if row
+    ]
+    if not rows:
+        raise AnalysisValidationError(
+            "El CSV no contiene filas de datos.",
+            code="csv_invalido",
+        )
+    if len(rows) > 100001:
+        raise AnalysisValidationError(
+            "El CSV supera el máximo de 100 000 muestras.",
+            code="csv_invalido",
+        )
+    header = [cell.lower() for cell in rows[0]]
+    time_column = _find_column(header, ("time", "tiempo", "t"))
+    response_column = _find_column(
+        header,
+        ("response", "respuesta", "output", "salida", "value", "valor", "y"),
+    )
+    if time_column is not None or response_column is not None:
+        if time_column is None or response_column is None:
+            raise AnalysisValidationError(
+                "El encabezado CSV debe incluir columnas de tiempo y respuesta.",
+                code="csv_invalido",
+            )
+        data_rows = rows[1:]
+    else:
+        time_column = 0
+        response_column = 1
+        data_rows = rows
+    if len(data_rows) < 3:
+        raise AnalysisValidationError(
+            "El CSV debe incluir al menos tres muestras de tiempo y respuesta.",
+            code="csv_invalido",
+        )
+    times: list[float] = []
+    responses: list[float] = []
+    for row_index, row in enumerate(data_rows, start=1):
+        if len(row) <= max(time_column, response_column):
+            raise AnalysisValidationError(
+                f"La fila {row_index} del CSV no tiene las columnas requeridas.",
+                code="csv_invalido",
+            )
+        try:
+            times.append(float(row[time_column]))
+            responses.append(float(row[response_column]))
+        except ValueError as exc:
+            raise AnalysisValidationError(
+                f"La fila {row_index} del CSV contiene un valor no numérico.",
+                code="csv_invalido",
+            ) from exc
+    return times, responses
+
+
+def _find_column(header: list[str], aliases: tuple[str, ...]) -> int | None:
+    for index, name in enumerate(header):
+        if name in aliases:
+            return index
+    return None

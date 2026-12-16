@@ -23,7 +23,7 @@ El objetivo no es portar el código ni la interfaz de Qt. Se está rediseñando 
 | Planes técnicos | Aprobados; preguntas restantes no bloqueantes |
 | Código de aplicación | Dominio difuso/control/simulación/análisis clásico, persistencia SQLite/Alembic, API REST `/api/v1`, trabajador con cola, artefactos, respaldo/restauración y UI React con herramientas clásicas |
 | Entorno y comandos de ejecución | Implementado y verificado con Docker 29.7.2 + Compose v5.5.0 y con Podman 5.7.0 sin root + podman-compose 1.5.0; versiones fijadas dentro de las imágenes |
-| Pruebas y compuertas | Suite de dominio, simulación, análisis clásico, persistencia, API, cola, respaldo y extremo a extremo en contenedor; 245 pruebas; pytest, Ruff, mypy y build del frontend activos |
+| Pruebas y compuertas | Suite de dominio, simulación, análisis clásico, persistencia, API, cola, respaldo y extremo a extremo en contenedor; 251 pruebas; pytest, Ruff, mypy y build del frontend activos |
 | Validación numérica del legado | No ejecutada; auditoría estática completada |
 | Licencia | Pendiente de definir |
 
@@ -92,6 +92,7 @@ Si el UID/GID de tu usuario no es `1000`, copia `.env.example` a `.env` y ajusta
 | [Fase 3 · Intercambio FIS/JSON](docs/fase3-intercambio-fis-json.md) | Exportación/importación JSON nativa y FIS Mamdani/Sugeno con vista previa y pérdidas declaradas |
 | [Fase 3 · Superficies de respuesta](docs/fase3-superficies.md) | Rejilla numérica de salida para sistemas de dos entradas y tabla accesible en la UI |
 | [Fase 3 · Comparación de ejecuciones](docs/fase3-comparacion.md) | Comparación de métricas, configuración y series de simulaciones terminadas |
+| [Fase 3 · Sintonización FOPDT](docs/fase3-sintonizacion-fopdt.md) | Cohen-Coon y ajuste de modelo primer orden con tiempo muerto desde CSV |
 
 ## Siguiente paso
 

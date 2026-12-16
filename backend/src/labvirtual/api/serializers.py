@@ -244,6 +244,25 @@ def tuning_dict(plant_id: str, result: TuningResult) -> dict[str, Any]:
         },
         "ultimate_gain": result.ultimate_gain,
         "ultimate_period": result.ultimate_period,
+        "fopdt": (
+            {
+                "gain": result.fopdt.gain,
+                "time_constant": result.fopdt.time_constant,
+                "delay": result.fopdt.delay,
+            }
+            if result.fopdt is not None
+            else None
+        ),
+        "fit": (
+            {
+                "samples": result.fit.samples,
+                "step_amplitude": result.fit.step_amplitude,
+                "rmse": result.fit.rmse,
+                "relative_rmse": result.fit.relative_rmse,
+            }
+            if result.fit is not None
+            else None
+        ),
     }
 
 

@@ -168,9 +168,20 @@ class StepAnalysisRequest(RequestModel):
     solver_options: SolverOptionsIn = Field(default_factory=SolverOptionsIn)
 
 
+class FopdtModelIn(RequestModel):
+    gain: float
+    time_constant: float
+    delay: float
+
+
 class TuningRequest(RequestModel):
-    method: Literal["ziegler_nichols_ultimate"] = "ziegler_nichols_ultimate"
+    method: Literal["ziegler_nichols_ultimate", "cohen_coon", "fopdt_csv"] = (
+        "ziegler_nichols_ultimate"
+    )
     controller_type: Literal["p", "pi", "pid"] = "pid"
+    fopdt: FopdtModelIn | None = None
+    csv: str | None = Field(default=None, min_length=1)
+    step_amplitude: float = 1.0
 
 
 class ComparisonRequest(RequestModel):

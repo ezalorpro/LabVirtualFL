@@ -205,8 +205,19 @@ export type TuningResponse = {
   method: string;
   controller_type: string;
   gains: { kp: number; ki: number; kd: number };
-  ultimate_gain: number;
-  ultimate_period: number;
+  ultimate_gain: number | null;
+  ultimate_period: number | null;
+  fopdt: {
+    gain: number;
+    time_constant: number;
+    delay: number;
+  } | null;
+  fit: {
+    samples: number;
+    step_amplitude: number;
+    rmse: number;
+    relative_rmse: number;
+  } | null;
 };
 
 export type RootLocusResponse = {

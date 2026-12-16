@@ -13,18 +13,31 @@ from .frequency import (
 )
 from .rootlocus import RootLocusResult, root_locus
 from .step import impulse_response, step_response
-from .tuning import PidGains, TuningResult, ziegler_nichols_ultimate
+from .tuning import (
+    FopdtFit,
+    FopdtModel,
+    PidGains,
+    TuningResult,
+    cohen_coon,
+    fit_fopdt_step,
+    validate_fopdt_model,
+    ziegler_nichols_ultimate,
+)
 
 __all__ = [
     "AnalysisError",
     "AnalysisValidationError",
     "ComplexPair",
     "FrequencyResponse",
+    "FopdtFit",
+    "FopdtModel",
     "PidGains",
     "PolesZeros",
     "RootLocusResult",
     "StabilityMargins",
     "TuningResult",
+    "cohen_coon",
+    "fit_fopdt_step",
     "frequency_response",
     "impulse_response",
     "log_frequency_grid",
@@ -32,5 +45,6 @@ __all__ = [
     "root_locus",
     "stability_margins",
     "step_response",
+    "validate_fopdt_model",
     "ziegler_nichols_ultimate",
 ]
