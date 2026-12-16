@@ -307,6 +307,25 @@ export type ComparisonResponse = {
   simulations: ComparisonSimulation[];
 };
 
+export type ExampleSummary = {
+  id: string;
+  name: string;
+  description: string;
+  tags: string[];
+  resource_counts: {
+    plants: number;
+    fuzzy_systems: number;
+    controllers: number;
+  };
+};
+
+export type ExampleInstantiationResponse = {
+  project: Project;
+  plants: Plant[];
+  fuzzy_systems: FuzzySystemSummary[];
+  controllers: Controller[];
+};
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(path, {
     ...options,
@@ -378,6 +397,12 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ simulation_ids: simulationIds }),
     }),
+  listExamples: () => request<ExampleSummary[]>("/api/v1/examples"),
+  instantiateExample: (exampleId: string, name?: string) =>
+    request<ExampleInstantiationResponse>(
+      `/api/v1/examples/${exampleId}/instantiate`,
+      { method: "POST", body: JSON.stringify({ name: name ?? null }) },
+    ),
   evaluateFuzzySystem: (fuzzySystemId: string, inputs: Record<string, number>) =>
     request<EvaluationResponse>(`/api/v1/fuzzy-systems/${fuzzySystemId}/evaluate`, {
       method: "POST",

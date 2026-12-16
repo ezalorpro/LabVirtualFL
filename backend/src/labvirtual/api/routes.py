@@ -11,6 +11,7 @@ from labvirtual.api.schemas import (
     ComparisonRequest,
     ControllerCreate,
     ControllerUpdate,
+    ExampleInstantiateRequest,
     FuzzyEvaluateRequest,
     FuzzyImportRequest,
     FuzzySurfaceRequest,
@@ -48,6 +49,7 @@ from labvirtual.api.serializers import (
 from labvirtual.application import (
     analysis_service,
     comparison_service,
+    examples_service,
     fuzzy_exchange,
     services,
     surface_service,
@@ -65,6 +67,30 @@ router = APIRouter(prefix="/api/v1")
 def _repository(request: Request) -> Repository:
     repository: Repository = request.app.state.repository
     return repository
+
+
+@router.get("/examples")
+def list_examples() -> list[dict[str, Any]]:
+    return examples_service.list_examples()
+
+
+@router.post("/examples/{example_id}/instantiate", status_code=201)
+def instantiate_example(
+    example_id: str,
+    payload: ExampleInstantiateRequest,
+    request: Request,
+) -> dict[str, Any]:
+    result = examples_service.instantiate_example(
+        _repository(request),
+        example_id,
+        name=payload.name,
+    )
+    return {
+        "project": project_dict(result.project),
+        "plants": [plant_dict(plant) for plant in result.plants],
+        "fuzzy_systems": [fuzzy_system_summary(system) for system in result.fuzzy_systems],
+        "controllers": [controller_dict(controller) for controller in result.controllers],
+    }
 
 
 def _plant_realizer(request: Request) -> PlantRealizer:

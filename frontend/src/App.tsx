@@ -11,6 +11,7 @@ import {
 import ControllersPanel from "./components/ControllersPanel";
 import ClassicToolsPanel from "./components/ClassicToolsPanel";
 import ComparisonPanel from "./components/ComparisonPanel";
+import ExamplesPanel from "./components/ExamplesPanel";
 import FuzzySystemsPanel from "./components/FuzzySystemsPanel";
 import PlantsPanel from "./components/PlantsPanel";
 import ProjectBar from "./components/ProjectBar";
@@ -87,6 +88,14 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, [selectedProjectId, simulations, loadProjectData]);
 
+  const handleExampleCreated = useCallback(
+    async (projectId: string) => {
+      await loadProjects();
+      setSelectedProjectId(projectId);
+    },
+    [loadProjects],
+  );
+
   return (
     <main className="app">
       <header>
@@ -108,6 +117,7 @@ export default function App() {
         onSelect={setSelectedProjectId}
         onChanged={loadProjects}
       />
+      <ExamplesPanel onCreated={handleExampleCreated} />
       {selectedProjectId ? (
         <>
           <PlantsPanel

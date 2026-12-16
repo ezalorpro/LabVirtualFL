@@ -199,3 +199,7 @@ class ManualTuningRequest(RequestModel):
 
 class ComparisonRequest(RequestModel):
     simulation_ids: list[str] = Field(min_length=2, max_length=4)
+
+
+class ExampleInstantiateRequest(RequestModel):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
