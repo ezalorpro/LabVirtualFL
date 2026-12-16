@@ -247,6 +247,8 @@ export type RootLocusResponse = {
   time_domain: string;
   gains: number[];
   roots: ComplexPair[][];
+  branches?: ComplexPair[][];
+  branch_points?: { gain: number; root: ComplexPair }[];
 };
 
 export type FuzzyExportPreview = {

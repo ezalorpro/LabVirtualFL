@@ -11,7 +11,7 @@ from .frequency import (
     poles_zeros,
     stability_margins,
 )
-from .rootlocus import RootLocusResult, root_locus
+from .rootlocus import RootLocusBranchPoint, RootLocusResult, root_locus
 from .step import impulse_response, step_response
 from .tuning import (
     FopdtFit,
@@ -33,6 +33,7 @@ __all__ = [
     "FopdtModel",
     "PidGains",
     "PolesZeros",
+    "RootLocusBranchPoint",
     "RootLocusResult",
     "StabilityMargins",
     "TuningResult",

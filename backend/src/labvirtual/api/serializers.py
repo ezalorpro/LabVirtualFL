@@ -308,6 +308,17 @@ def root_locus_dict(plant_id: str, result: RootLocusResult) -> dict[str, Any]:
             [{"real": pair.real, "imag": pair.imag} for pair in root_set]
             for root_set in result.roots
         ],
+        "branches": [
+            [{"real": pair.real, "imag": pair.imag} for pair in branch]
+            for branch in result.branches
+        ],
+        "branch_points": [
+            {
+                "gain": point.gain,
+                "root": {"real": point.root.real, "imag": point.root.imag},
+            }
+            for point in result.branch_points
+        ],
     }
 
 

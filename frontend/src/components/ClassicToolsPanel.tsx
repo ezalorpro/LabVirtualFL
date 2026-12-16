@@ -718,9 +718,21 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
           </button>
           <p>
             Dominio {rootLocus.time_domain} · {rootLocus.gains.length} ganancias hasta{" "}
-            {formatNumber(rootLocus.gains[rootLocus.gains.length - 1], 4)}. Las raíces se
-            devuelven ordenadas por ganancia; no se dibujan ramas ni puntos de bifurcación.
+            {formatNumber(rootLocus.gains[rootLocus.gains.length - 1], 4)}. Se dibujan
+            las ramas seguidas por proximidad y los puntos de bifurcación reales
+            detectados.
           </p>
+          {(rootLocus.branch_points ?? []).length > 0 && (
+            <p>
+              Puntos de bifurcación:{" "}
+              {(rootLocus.branch_points ?? [])
+                .map(
+                  (point) =>
+                    `K=${formatNumber(point.gain, 5)} en ${formatComplex(point.root)}`,
+                )
+                .join("; ")}
+            </p>
+          )}
           <RootLocusPlot result={rootLocus} />
         </div>
       )}

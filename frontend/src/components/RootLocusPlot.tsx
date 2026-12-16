@@ -75,7 +75,7 @@ export default function RootLocusPlot({ result }: Props) {
         <desc>
           Raíces en lazo cerrado para un barrido de ganancia proporcional. Los cuadros
           marcan los polos en lazo abierto y los círculos las raíces con ganancia mayor
-          que cero.
+          que cero; las líneas siguen las ramas y los rombos marcan puntos de bifurcación.
         </desc>
         <line
           x1={MARGINS.left}
@@ -164,6 +164,32 @@ export default function RootLocusPlot({ result }: Props) {
             );
           }),
         )}
+        {(result.branches ?? []).map((branch, branchIndex) => (
+          <polyline
+            key={`branch-${branchIndex}`}
+            points={branch
+              .map(
+                (pair) =>
+                  `${geometry.projectX(pair.real)},${geometry.projectY(pair.imag)}`,
+              )
+              .join(" ")}
+            fill="none"
+            stroke="#8a4b08"
+            strokeWidth={1}
+          />
+        ))}
+        {(result.branch_points ?? []).map((point, index) => {
+          const x = geometry.projectX(point.root.real);
+          const y = geometry.projectY(point.root.imag);
+          return (
+            <polygon
+              key={`break-${index}`}
+              points={`${x},${y - 6} ${x + 6},${y} ${x},${y + 6} ${x - 6},${y}`}
+              fill="#f0a202"
+              stroke="#7a4a00"
+            />
+          );
+        })}
       </svg>
       <ul className="legend" aria-label="Leyenda del lugar de las raíces">
         <li>
@@ -177,6 +203,12 @@ export default function RootLocusPlot({ result }: Props) {
             ●
           </span>
           Raíces en lazo cerrado (K &gt; 0)
+        </li>
+        <li>
+          <span className="legend-marker" aria-hidden="true">
+            ◇
+          </span>
+          Punto de bifurcación
         </li>
       </ul>
       <details>
