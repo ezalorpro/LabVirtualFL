@@ -6,6 +6,7 @@ import dataclasses
 from datetime import datetime
 from typing import Any
 
+from labvirtual.application.analysis_service import ManualTuningResult
 from labvirtual.application.comparison_service import ComparisonResult
 from labvirtual.application.fuzzy_codec import system_to_dict
 from labvirtual.application.models import (
@@ -263,6 +264,38 @@ def tuning_dict(plant_id: str, result: TuningResult) -> dict[str, Any]:
             if result.fit is not None
             else None
         ),
+    }
+
+
+def manual_tuning_dict(
+    plant_id: str,
+    result: ManualTuningResult,
+) -> dict[str, Any]:
+    simulation = result.result
+    return {
+        "plant_id": plant_id,
+        "method": "manual",
+        "controller_type": "pid",
+        "gains": {
+            "kp": result.gains.kp,
+            "ki": result.gains.ki,
+            "kd": result.gains.kd,
+        },
+        "output_min": result.output_min,
+        "output_max": result.output_max,
+        "time_domain": simulation.time_domain.value,
+        "horizon": simulation.horizon,
+        "step": simulation.step,
+        "time": list(simulation.time),
+        "reference": list(simulation.reference),
+        "output": list(simulation.output),
+        "control": list(simulation.control),
+        "applied_control": list(simulation.applied_control),
+        "state": [list(row) for row in simulation.state],
+        "metrics": dict(simulation.metrics),
+        "diagnostics": list(simulation.diagnostics),
+        "engine_versions": [list(pair) for pair in simulation.engine_versions],
+        "simulation_version": simulation.simulation_version,
     }
 
 

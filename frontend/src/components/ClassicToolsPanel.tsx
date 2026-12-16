@@ -4,6 +4,7 @@ import {
   api,
   type FrequencyAnalysisResponse,
   type MarginsAnalysisResponse,
+  type ManualTuningResponse,
   type Plant,
   type PolesZerosResponse,
   type RootLocusResponse,
@@ -70,7 +71,7 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
   const [initialState, setInitialState] = useState("");
   const [controllerType, setControllerType] = useState<"p" | "pi" | "pid">("pid");
   const [tuningMethod, setTuningMethod] = useState<
-    "ziegler_nichols_ultimate" | "cohen_coon" | "fopdt_csv"
+    "ziegler_nichols_ultimate" | "cohen_coon" | "fopdt_csv" | "manual"
   >("ziegler_nichols_ultimate");
   const [fopdtGain, setFopdtGain] = useState("2");
   const [fopdtTimeConstant, setFopdtTimeConstant] = useState("4");
@@ -78,6 +79,14 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
   const [tuningCsv, setTuningCsv] = useState("");
   const [tuningCsvName, setTuningCsvName] = useState("");
   const [stepAmplitude, setStepAmplitude] = useState("1");
+  const [manualKp, setManualKp] = useState("1");
+  const [manualKi, setManualKi] = useState("0");
+  const [manualKd, setManualKd] = useState("0");
+  const [manualOutputMin, setManualOutputMin] = useState("");
+  const [manualOutputMax, setManualOutputMax] = useState("");
+  const [manualHorizon, setManualHorizon] = useState("2");
+  const [manualStep, setManualStep] = useState("0.05");
+  const [manualResult, setManualResult] = useState<ManualTuningResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -96,6 +105,7 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
     setStepResult(null);
     setImpulseResult(null);
     setTuning(null);
+    setManualResult(null);
     setError(null);
     setMessage(null);
   }, [plantId, projectId]);
@@ -228,6 +238,27 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
     );
   }
 
+  async function analyzeManualTuning() {
+    const body: Record<string, unknown> = {
+      kp: Number(manualKp),
+      ki: Number(manualKi),
+      kd: Number(manualKd),
+      horizon: Number(manualHorizon),
+      step: Number(manualStep),
+    };
+    if (manualOutputMin.trim() !== "") {
+      body.output_min = Number(manualOutputMin);
+    }
+    if (manualOutputMax.trim() !== "") {
+      body.output_max = Number(manualOutputMax);
+    }
+    await run(
+      () => api.manualTune(plantId, body),
+      setManualResult,
+      "Ajuste manual",
+    );
+  }
+
   const frequencyRows = useMemo(() => {
     if (!frequency) {
       return [];
@@ -251,6 +282,41 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
           ]
         : [],
     [frequency],
+  );
+  const manualSeries: PlotSeries[] = useMemo(
+    () =>
+      manualResult
+        ? [
+            {
+              label: "Referencia",
+              values: manualResult.reference,
+              color: "#55606b",
+            },
+            {
+              label: "Salida",
+              values: manualResult.output,
+              color: "#1f5f99",
+            },
+            {
+              label: "Control aplicado",
+              values: manualResult.applied_control,
+              color: "#8a4b08",
+            },
+          ]
+        : [],
+    [manualResult],
+  );
+  const manualRows = useMemo(
+    () =>
+      manualResult
+        ? sampledIndices(manualResult.time.length, 6).map((index) => [
+            formatNumber(manualResult.time[index], 3),
+            formatNumber(manualResult.reference[index], 4),
+            formatNumber(manualResult.output[index], 4),
+            formatNumber(manualResult.control[index], 4),
+          ])
+        : [],
+    [manualResult],
   );
   const phaseSeries: PlotSeries[] = useMemo(
     () =>
@@ -668,7 +734,11 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          void analyzeTuning();
+          if (tuningMethod === "manual") {
+            void analyzeManualTuning();
+          } else {
+            void analyzeTuning();
+          }
         }}
         className="inline-form"
         aria-labelledby="tuning-analysis-title"
@@ -683,13 +753,15 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
               event.target.value as
                 | "ziegler_nichols_ultimate"
                 | "cohen_coon"
-                | "fopdt_csv",
+                | "fopdt_csv"
+                | "manual",
             )
           }
         >
           <option value="ziegler_nichols_ultimate">Ziegler-Nichols (ciclo límite)</option>
           <option value="cohen_coon">Cohen-Coon (desde FOPDT)</option>
           <option value="fopdt_csv">Ajuste FOPDT desde CSV</option>
+          <option value="manual">Ajuste manual (lazo cerrado)</option>
         </select>
         <label htmlFor="tuning-controller-type">Controlador</label>
         <select
@@ -774,6 +846,73 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
             />
           </>
         )}
+        {tuningMethod === "manual" && (
+          <>
+            <label htmlFor="manual-kp">Kp</label>
+            <input
+              id="manual-kp"
+              type="number"
+              step="any"
+              value={manualKp}
+              onChange={(event) => setManualKp(event.target.value)}
+              required
+            />
+            <label htmlFor="manual-ki">Ki</label>
+            <input
+              id="manual-ki"
+              type="number"
+              step="any"
+              value={manualKi}
+              onChange={(event) => setManualKi(event.target.value)}
+              required
+            />
+            <label htmlFor="manual-kd">Kd</label>
+            <input
+              id="manual-kd"
+              type="number"
+              step="any"
+              value={manualKd}
+              onChange={(event) => setManualKd(event.target.value)}
+              required
+            />
+            <label htmlFor="manual-output-min">Salida mínima (opcional)</label>
+            <input
+              id="manual-output-min"
+              type="number"
+              step="any"
+              value={manualOutputMin}
+              onChange={(event) => setManualOutputMin(event.target.value)}
+            />
+            <label htmlFor="manual-output-max">Salida máxima (opcional)</label>
+            <input
+              id="manual-output-max"
+              type="number"
+              step="any"
+              value={manualOutputMax}
+              onChange={(event) => setManualOutputMax(event.target.value)}
+            />
+            <label htmlFor="manual-horizon">Horizonte</label>
+            <input
+              id="manual-horizon"
+              type="number"
+              step="any"
+              min="0"
+              value={manualHorizon}
+              onChange={(event) => setManualHorizon(event.target.value)}
+              required
+            />
+            <label htmlFor="manual-step">Paso</label>
+            <input
+              id="manual-step"
+              type="number"
+              step="any"
+              min="0"
+              value={manualStep}
+              onChange={(event) => setManualStep(event.target.value)}
+              required
+            />
+          </>
+        )}
         <button type="submit" disabled={busy || !plantId}>
           Calcular ganancias
         </button>
@@ -814,6 +953,40 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
             Copia estos valores al crear un bloque PID en «Controladores». El ajuste manual
             guiado se incorporará en la cobertura de la Fase 3.
           </p>
+        </div>
+      )}
+      {manualResult && (
+        <div className="result-box">
+          <h3>Ajuste manual en lazo cerrado</h3>
+          <p>
+            PID Kp={formatNumber(manualResult.gains.kp, 6)} · Ki=
+            {formatNumber(manualResult.gains.ki, 6)} · Kd=
+            {formatNumber(manualResult.gains.kd, 6)} · horizonte{" "}
+            {formatNumber(manualResult.horizon, 3)} s · paso{" "}
+            {formatNumber(manualResult.step, 3)} s
+          </p>
+          <dl className="metrics-list">
+            {Object.entries(manualResult.metrics).map(([key, value]) => (
+              <div key={key}>
+                <dt>{key.toUpperCase()}</dt>
+                <dd>{formatNumber(value, 6)}</dd>
+              </div>
+            ))}
+          </dl>
+          {manualResult.diagnostics.length > 0 && (
+            <p>Diagnósticos: {manualResult.diagnostics.join("; ")}</p>
+          )}
+          <SimplePlot
+            title="Respuesta con ajuste manual"
+            description="Respuesta al escalón en lazo cerrado con las ganancias PID indicadas y la salida de control aplicada."
+            xValues={manualResult.time}
+            xLabel="Tiempo (s)"
+            yLabel="Amplitud"
+            series={manualSeries}
+            tableCaption={`Muestras del ajuste manual para ${selectedPlant?.name ?? "la planta"}`}
+            tableHeaders={["Tiempo (s)", "Referencia", "Salida", "Control"]}
+            tableRows={manualRows}
+          />
         </div>
       )}
     </section>

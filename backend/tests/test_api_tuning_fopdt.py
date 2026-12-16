@@ -81,3 +81,55 @@ def test_tuning_cohen_coon_and_csv_errors(client: TestClient) -> None:
     )
     assert invalid_csv.status_code == 422
     assert invalid_csv.json()["code"] == "csv_invalido"
+
+
+def test_manual_tuning_closed_loop_response(client: TestClient) -> None:
+    _project_id, plants = _project_and_plants(client)
+    plant_id = plants["first"]
+    response = client.post(
+        f"/api/v1/plants/{plant_id}/tuning/manual",
+        json={
+            "kp": 1.0,
+            "ki": 0.5,
+            "kd": 0.1,
+            "output_min": -5.0,
+            "output_max": 5.0,
+            "horizon": 2.0,
+            "step": 0.05,
+            "reference": {
+                "initial_value": 0.0,
+                "final_value": 1.0,
+                "step_time": 0.0,
+            },
+        },
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["method"] == "manual"
+    assert body["gains"] == {"kp": 1.0, "ki": 0.5, "kd": 0.1}
+    assert body["output_min"] == -5.0
+    assert body["output_max"] == 5.0
+    assert len(body["time"]) == 41
+    assert len(body["reference"]) == 41
+    assert len(body["output"]) == 41
+    assert len(body["control"]) == 41
+    assert body["reference"][0] == 1.0
+    assert body["output"][-1] > body["output"][0]
+    assert "iae" in body["metrics"]
+    invalid_limits = client.post(
+        f"/api/v1/plants/{plant_id}/tuning/manual",
+        json={
+            "kp": 1.0,
+            "output_min": 5.0,
+            "output_max": -5.0,
+            "horizon": 1.0,
+            "step": 0.1,
+        },
+    )
+    assert invalid_limits.status_code == 422
+    assert invalid_limits.json()["code"] == "limites_invalidos"
+    missing = client.post(
+        "/api/v1/plants/missing/tuning/manual",
+        json={"kp": 1.0, "horizon": 1.0, "step": 0.1},
+    )
+    assert missing.status_code == 404

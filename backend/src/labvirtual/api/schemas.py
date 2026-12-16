@@ -184,5 +184,18 @@ class TuningRequest(RequestModel):
     step_amplitude: float = 1.0
 
 
+class ManualTuningRequest(RequestModel):
+    kp: float
+    ki: float = 0.0
+    kd: float = 0.0
+    output_min: float | None = None
+    output_max: float | None = None
+    horizon: float
+    step: float
+    reference: ReferenceIn = Field(default_factory=ReferenceIn)
+    initial_state: list[float] = Field(default_factory=list)
+    solver_options: SolverOptionsIn = Field(default_factory=SolverOptionsIn)
+
+
 class ComparisonRequest(RequestModel):
     simulation_ids: list[str] = Field(min_length=2, max_length=4)

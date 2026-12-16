@@ -6,19 +6,21 @@ import csv
 import io
 import math
 from collections.abc import Mapping, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 
 from labvirtual.application.ports import Repository
 from labvirtual.application.services import get_plant
 from labvirtual.application.simulations import (
     PlantRealizer,
     plant_from_record,
+    reference_from_dict,
     solver_options_from_dict,
 )
 from labvirtual.domain.analysis import (
     AnalysisValidationError,
     FopdtModel,
     FrequencyResponse,
+    PidGains,
     PolesZeros,
     RootLocusResult,
     StabilityMargins,
@@ -34,8 +36,23 @@ from labvirtual.domain.analysis import (
     step_response,
     ziegler_nichols_ultimate,
 )
-from labvirtual.domain.control import TimeDomain, TransferFunctionPlant
-from labvirtual.domain.simulation import ContinuousSolver, SimulationResult
+from labvirtual.domain.control import PidController, TimeDomain, TransferFunctionPlant
+from labvirtual.domain.simulation import (
+    ContinuousSolver,
+    SimulationResult,
+    SimulationScenario,
+    simulate,
+)
+
+
+@dataclass(frozen=True)
+class ManualTuningResult:
+    """Respuesta en lazo cerrado y límites del PID ajustado manualmente."""
+
+    gains: PidGains
+    output_min: float | None
+    output_max: float | None
+    result: SimulationResult
 
 
 def _plant_tf(repository: Repository, plant_id: str) -> TransferFunctionPlant:
@@ -272,3 +289,58 @@ def _find_column(header: list[str], aliases: tuple[str, ...]) -> int | None:
         if name in aliases:
             return index
     return None
+
+
+def manual_tuning_analysis(
+    repository: Repository,
+    plant_id: str,
+    *,
+    kp: float,
+    ki: float,
+    kd: float,
+    output_min: float | None,
+    output_max: float | None,
+    horizon: float,
+    step: float,
+    reference: Mapping[str, object],
+    initial_state: Sequence[float],
+    solver_options: Mapping[str, object],
+    plant_realizer: PlantRealizer,
+    solver: ContinuousSolver | None,
+) -> ManualTuningResult:
+    """Simula lazo cerrado con un PID definido por el usuario, sin persistirlo."""
+
+    plant = plant_from_record(get_plant(repository, plant_id))
+    model = plant_realizer(plant)
+    controller = PidController(
+        kp=kp,
+        ki=ki,
+        kd=kd,
+        output_min=output_min,
+        output_max=output_max,
+    )
+    reference_object = reference_from_dict(reference)
+    options, _ = solver_options_from_dict(solver_options)
+    try:
+        initial = tuple(float(value) for value in initial_state)
+    except (TypeError, ValueError) as exc:
+        raise AnalysisValidationError(
+            "El estado inicial debe contener números.",
+            code="estado_inicial_invalido",
+        ) from exc
+    scenario = SimulationScenario(
+        plant=model,
+        controller=controller,
+        reference=reference_object,
+        horizon=horizon,
+        step=step,
+        initial_state=initial,
+        solver_options=options,
+    )
+    result = simulate(scenario, solver=solver)
+    return ManualTuningResult(
+        gains=PidGains(kp=float(kp), ki=float(ki), kd=float(kd)),
+        output_min=output_min,
+        output_max=output_max,
+        result=result,
+    )

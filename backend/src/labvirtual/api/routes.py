@@ -16,6 +16,7 @@ from labvirtual.api.schemas import (
     FuzzySurfaceRequest,
     FuzzySystemCreate,
     FuzzySystemUpdate,
+    ManualTuningRequest,
     PlantCreate,
     PlantUpdate,
     ProjectCreate,
@@ -32,6 +33,7 @@ from labvirtual.api.serializers import (
     frequency_response_dict,
     fuzzy_system_dict,
     fuzzy_system_summary,
+    manual_tuning_dict,
     margins_dict,
     plant_dict,
     poles_zeros_dict,
@@ -301,6 +303,31 @@ def plant_tuning(
         step_amplitude=payload.step_amplitude,
     )
     return tuning_dict(plant_id, result)
+
+
+@router.post("/plants/{plant_id}/tuning/manual")
+def plant_manual_tuning(
+    plant_id: str,
+    payload: ManualTuningRequest,
+    request: Request,
+) -> dict[str, Any]:
+    result = analysis_service.manual_tuning_analysis(
+        _repository(request),
+        plant_id,
+        kp=payload.kp,
+        ki=payload.ki,
+        kd=payload.kd,
+        output_min=payload.output_min,
+        output_max=payload.output_max,
+        horizon=payload.horizon,
+        step=payload.step,
+        reference=payload.reference.model_dump(),
+        initial_state=payload.initial_state,
+        solver_options=payload.solver_options.model_dump(),
+        plant_realizer=_plant_realizer(request),
+        solver=request.app.state.solver,
+    )
+    return manual_tuning_dict(plant_id, result)
 
 
 # Sistemas difusos --------------------------------------------------------------

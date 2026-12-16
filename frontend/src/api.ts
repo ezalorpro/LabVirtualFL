@@ -220,6 +220,28 @@ export type TuningResponse = {
   } | null;
 };
 
+export type ManualTuningResponse = {
+  plant_id: string;
+  method: "manual";
+  controller_type: "pid";
+  gains: { kp: number; ki: number; kd: number };
+  output_min: number | null;
+  output_max: number | null;
+  time_domain: string;
+  horizon: number;
+  step: number;
+  time: number[];
+  reference: number[];
+  output: number[];
+  control: number[];
+  applied_control: number[];
+  state: number[][];
+  metrics: Record<string, number>;
+  diagnostics: string[];
+  engine_versions: string[][];
+  simulation_version: string;
+};
+
 export type RootLocusResponse = {
   plant_id: string;
   time_domain: string;
@@ -432,6 +454,11 @@ export const api = {
   },
   tunePid: (plantId: string, body: Record<string, unknown>) =>
     request<TuningResponse>(`/api/v1/plants/${plantId}/tuning`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  manualTune: (plantId: string, body: Record<string, unknown>) =>
+    request<ManualTuningResponse>(`/api/v1/plants/${plantId}/tuning/manual`, {
       method: "POST",
       body: JSON.stringify(body),
     }),
