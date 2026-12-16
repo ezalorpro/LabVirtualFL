@@ -275,6 +275,8 @@ La propia tabla `simulations` es la cola en la versión 1.0: sus estados, marcas
 | `size_bytes` | entero | Control de tamaño |
 | `created_at` | fecha/hora | UTC |
 
+**Ampliación 2026-12-16:** `plants.representation` admite `transfer_function` y `state_space`; `definition_json` guarda las matrices `a`/`b`/`c`/`d` o los coeficientes y el retardo continuo `delay_seconds`/discreto `delay_samples`. Se añade la tabla `analysis_runs` (migración `f3a9c2b7d1e4_analysis_runs.py`) para análisis y sintonizaciones persistidos con parámetros, resultado, versión y metadatos del artefacto JSON; ver [ADR 0010](../adr/0010-analisis-persistidos-como-artefactos.md) y [ADR 0011](../adr/0011-plantas-espacio-estados-retardo-discretizacion.md).
+
 ## Decisiones de diseño
 
 ### Resultados: archivos y metadatos, no filas por muestra

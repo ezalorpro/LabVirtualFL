@@ -90,4 +90,4 @@ def test_fuzzy_system_export_preview_and_import(client: TestClient) -> None:
         },
     )
     assert legacy.status_code == 422
-    assert legacy.json()["code"] == "json_legado_no_soportado"
+    assert legacy.json()["code"] == "json_legado_invalido"

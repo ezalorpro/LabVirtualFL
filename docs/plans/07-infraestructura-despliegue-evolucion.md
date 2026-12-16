@@ -1,6 +1,6 @@
 # 07 · Infraestructura, calidad, despliegue y evolución
 
-- **Estado:** aprobado en Fase 0 (M0); entorno contenedor aprobado en [ADR 0007](../adr/0007-entorno-contenedor-desde-el-inicio.md), implementado en M1 y ampliado en Fase 2 con persistencia, artefactos y trabajador (ver [docs/m1-implementacion.md](../m1-implementacion.md) y [docs/fase2-primera-entrega.md](../fase2-primera-entrega.md))
+- **Estado:** aprobado en Fase 0 (M0); entorno contenedor aprobado en [ADR 0007](../adr/0007-entorno-contenedor-desde-el-inicio.md), implementado en M1 y ampliado en Fase 2 con persistencia, artefactos y trabajador y en Fase 3 con migración de análisis persistidos, servicio E2E de Playwright sobre perfil de Compose y script `scripts/test-ui.sh` (ver [docs/m1-implementacion.md](../m1-implementacion.md), [docs/fase2-primera-entrega.md](../fase2-primera-entrega.md) y [docs/fase3-pruebas-ui.md](../fase3-pruebas-ui.md))
 - **Fecha:** 2026-12-15
 - **Actualización:** 2026-12-15
 - **Documentos relacionados:** [03-arquitectura](./03-arquitectura-backend.md), [06-pruebas](./06-pruebas-verificacion-matematica.md)

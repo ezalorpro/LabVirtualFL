@@ -24,12 +24,17 @@ export type Plant = {
   project_id: string;
   name: string;
   description: string | null;
-  representation: string;
+  representation: "transfer_function" | "state_space";
   time_domain: "continuous" | "discrete";
-  numerator: number[];
-  denominator: number[];
+  numerator: number[] | null;
+  denominator: number[] | null;
+  a: number[][] | null;
+  b: number[][] | null;
+  c: number[][] | null;
+  d: number[][] | null;
   sample_time: number | null;
   delay_samples: number;
+  delay_seconds: number;
 };
 
 export type Term = {
@@ -86,7 +91,7 @@ export type Controller = {
   project_id: string;
   name: string;
   description: string | null;
-  kind: "pid" | "fuzzy";
+  kind: "pid" | "fuzzy" | "hybrid";
   definition: Record<string, unknown>;
   fuzzy_system_id: string | null;
   created_at: string;
@@ -111,6 +116,14 @@ export type Simulation = {
   error_code: string | null;
   error_message: string | null;
   resolved_snapshot?: Record<string, unknown>;
+};
+
+export type SignalConditioner = {
+  gain: number;
+  bias: number;
+  minimum: number | null;
+  maximum: number | null;
+  filter_time_constant: number | null;
 };
 
 export type Artifact = {
@@ -274,7 +287,9 @@ export type SurfaceResponse = {
   inference_type: string;
   engine_version: string;
   x_variable: string;
-  y_variable: string;
+  y_variable: string | null;
+  dimension: number;
+  fixed_inputs: Record<string, number>;
   x_values: number[];
   y_values: number[];
   outputs: Record<string, number[][]>;
@@ -299,6 +314,7 @@ export type ComparisonSimulation = {
     reference: number[];
     output: number[];
     control: number[];
+    applied_control: number[];
   };
   artifacts: Artifact[];
 };
@@ -327,6 +343,25 @@ export type ExampleInstantiationResponse = {
   fuzzy_systems: FuzzySystemSummary[];
   controllers: Controller[];
 };
+
+export type SavedAnalysis = {
+  id: string;
+  project_id: string;
+  plant_id: string | null;
+  kind: string;
+  name: string | null;
+  parameters: Record<string, unknown>;
+  engine_version: string;
+  artifact: {
+    relative_path: string;
+    sha256: string | null;
+    size_bytes: number | null;
+  } | null;
+  created_at: string;
+  result?: Record<string, unknown>;
+};
+
+export type SavedAnalysisSummary = Omit<SavedAnalysis, "result">;
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(path, {
@@ -404,6 +439,16 @@ export const api = {
       method: "POST",
       body: JSON.stringify(body),
     }),
+  updatePlant: (plantId: string, body: Record<string, unknown>) =>
+    request<Plant>(`/api/v1/plants/${plantId}`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
+  discretizePlant: (plantId: string, body: Record<string, unknown>) =>
+    request<Plant>(`/api/v1/plants/${plantId}/discretize`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
   listFuzzySystems: (projectId: string) =>
     request<FuzzySystemSummary[]>(`/api/v1/projects/${projectId}/fuzzy-systems`),
   getFuzzySystem: (fuzzySystemId: string) =>
@@ -411,6 +456,11 @@ export const api = {
   createFuzzySystem: (projectId: string, body: Record<string, unknown>) =>
     request<FuzzySystem>(`/api/v1/projects/${projectId}/fuzzy-systems`, {
       method: "POST",
+      body: JSON.stringify(body),
+    }),
+  updateFuzzySystem: (fuzzySystemId: string, body: Record<string, unknown>) =>
+    request<FuzzySystem>(`/api/v1/fuzzy-systems/${fuzzySystemId}`, {
+      method: "PATCH",
       body: JSON.stringify(body),
     }),
   fuzzyExportUrl: (fuzzySystemId: string, format: "json" | "fis") =>
@@ -452,6 +502,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify(body),
     }),
+  updateController: (controllerId: string, body: Record<string, unknown>) =>
+    request<Controller>(`/api/v1/controllers/${controllerId}`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
   listSimulations: (projectId: string) =>
     request<Simulation[]>(`/api/v1/projects/${projectId}/simulations`),
   createSimulation: (projectId: string, body: Record<string, unknown>) =>
@@ -468,6 +523,7 @@ export const api = {
   getPlantFrequency: (
     plantId: string,
     params: { min_frequency?: number; max_frequency?: number; points?: number } = {},
+    saveName?: string | null,
   ) => {
     const query = new URLSearchParams();
     if (params.min_frequency !== undefined) {
@@ -479,28 +535,63 @@ export const api = {
     if (params.points !== undefined) {
       query.set("points", String(params.points));
     }
+    if (saveName !== undefined) {
+      query.set("save", "true");
+      if (saveName) {
+        query.set("name", saveName);
+      }
+    }
     const suffix = query.toString() ? `?${query.toString()}` : "";
     return request<FrequencyAnalysisResponse>(
       `/api/v1/plants/${plantId}/analysis/frequency${suffix}`,
     );
   },
-  getPlantMargins: (plantId: string) =>
-    request<MarginsAnalysisResponse>(`/api/v1/plants/${plantId}/analysis/margins`),
-  getPlantPolesZeros: (plantId: string) =>
-    request<PolesZerosResponse>(`/api/v1/plants/${plantId}/analysis/poles-zeros`),
-  getPlantStep: (plantId: string, body: Record<string, unknown>) =>
-    request<StepAnalysisResponse>(`/api/v1/plants/${plantId}/analysis/step`, {
-      method: "POST",
-      body: JSON.stringify(body),
-    }),
-  getPlantImpulse: (plantId: string, body: Record<string, unknown>) =>
-    request<StepAnalysisResponse>(`/api/v1/plants/${plantId}/analysis/impulse`, {
-      method: "POST",
-      body: JSON.stringify(body),
-    }),
+  getPlantMargins: (plantId: string, saveName?: string | null) => {
+    const suffix =
+      saveName === undefined
+        ? ""
+        : `?save=true${saveName ? `&name=${encodeURIComponent(saveName)}` : ""}`;
+    return request<MarginsAnalysisResponse>(
+      `/api/v1/plants/${plantId}/analysis/margins${suffix}`,
+    );
+  },
+  getPlantPolesZeros: (plantId: string, saveName?: string | null) => {
+    const suffix =
+      saveName === undefined
+        ? ""
+        : `?save=true${saveName ? `&name=${encodeURIComponent(saveName)}` : ""}`;
+    return request<PolesZerosResponse>(
+      `/api/v1/plants/${plantId}/analysis/poles-zeros${suffix}`,
+    );
+  },
+  getPlantStep: (
+    plantId: string,
+    body: Record<string, unknown>,
+    saveName?: string | null,
+  ) =>
+    request<StepAnalysisResponse>(
+      `/api/v1/plants/${plantId}/analysis/step${saveSuffix(saveName)}`,
+      {
+        method: "POST",
+        body: JSON.stringify(body),
+      },
+    ),
+  getPlantImpulse: (
+    plantId: string,
+    body: Record<string, unknown>,
+    saveName?: string | null,
+  ) =>
+    request<StepAnalysisResponse>(
+      `/api/v1/plants/${plantId}/analysis/impulse${saveSuffix(saveName)}`,
+      {
+        method: "POST",
+        body: JSON.stringify(body),
+      },
+    ),
   getPlantRootLocus: (
     plantId: string,
     params: { max_gain?: number; points?: number } = {},
+    saveName?: string | null,
   ) => {
     const query = new URLSearchParams();
     if (params.max_gain !== undefined) {
@@ -509,19 +600,48 @@ export const api = {
     if (params.points !== undefined) {
       query.set("points", String(params.points));
     }
+    if (saveName !== undefined) {
+      query.set("save", "true");
+      if (saveName) {
+        query.set("name", saveName);
+      }
+    }
     const suffix = query.toString() ? `?${query.toString()}` : "";
     return request<RootLocusResponse>(
       `/api/v1/plants/${plantId}/analysis/root-locus${suffix}`,
     );
   },
-  tunePid: (plantId: string, body: Record<string, unknown>) =>
-    request<TuningResponse>(`/api/v1/plants/${plantId}/tuning`, {
-      method: "POST",
-      body: JSON.stringify(body),
-    }),
-  manualTune: (plantId: string, body: Record<string, unknown>) =>
-    request<ManualTuningResponse>(`/api/v1/plants/${plantId}/tuning/manual`, {
-      method: "POST",
-      body: JSON.stringify(body),
-    }),
+  tunePid: (plantId: string, body: Record<string, unknown>, saveName?: string | null) =>
+    request<TuningResponse>(
+      `/api/v1/plants/${plantId}/tuning${saveSuffix(saveName)}`,
+      {
+        method: "POST",
+        body: JSON.stringify(body),
+      },
+    ),
+  manualTune: (
+    plantId: string,
+    body: Record<string, unknown>,
+    saveName?: string | null,
+  ) =>
+    request<ManualTuningResponse>(
+      `/api/v1/plants/${plantId}/tuning/manual${saveSuffix(saveName)}`,
+      {
+        method: "POST",
+        body: JSON.stringify(body),
+      },
+    ),
+  listSavedAnalyses: (projectId: string) =>
+    request<SavedAnalysisSummary[]>(`/api/v1/projects/${projectId}/analyses`),
+  getSavedAnalysis: (analysisId: string) =>
+    request<SavedAnalysis>(`/api/v1/analyses/${analysisId}`),
+  savedAnalysisArtifactUrl: (analysisId: string) =>
+    `/api/v1/analyses/${analysisId}/artifact`,
 };
+
+function saveSuffix(saveName?: string | null): string {
+  if (saveName === undefined) {
+    return "";
+  }
+  return `?save=true${saveName ? `&name=${encodeURIComponent(saveName)}` : ""}`;
+}

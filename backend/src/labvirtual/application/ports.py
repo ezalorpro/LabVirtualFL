@@ -7,6 +7,7 @@ from datetime import datetime
 from typing import Any, Protocol
 
 from labvirtual.application.models import (
+    AnalysisRunRecord,
     ArtifactInput,
     ArtifactRecord,
     ControllerRecord,
@@ -110,6 +111,7 @@ class Repository(Protocol):
         kind: str,
         definition: Mapping[str, Any],
         fuzzy_system_id: str | None = None,
+        fuzzy_system_links: Sequence[tuple[str, str]] | None = None,
     ) -> ControllerRecord: ...
 
     def update_controller(
@@ -168,3 +170,22 @@ class Repository(Protocol):
     ) -> tuple[SimulationResultRecord | None, list[ArtifactRecord]]: ...
 
     def get_artifact(self, artifact_id: str) -> ArtifactRecord | None: ...
+
+    def create_analysis_run(
+        self,
+        *,
+        project_id: str,
+        plant_id: str | None,
+        kind: str,
+        name: str | None,
+        parameters: Mapping[str, Any],
+        result: Mapping[str, Any],
+        engine_version: str,
+        artifact_relative_path: str | None,
+        artifact_sha256: str | None,
+        artifact_size_bytes: int | None,
+    ) -> AnalysisRunRecord: ...
+
+    def list_analysis_runs(self, project_id: str) -> list[AnalysisRunRecord]: ...
+
+    def get_analysis_run(self, analysis_id: str) -> AnalysisRunRecord | None: ...

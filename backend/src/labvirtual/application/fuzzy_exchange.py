@@ -285,6 +285,329 @@ def export_json(system: MamdaniSystem | TskSystem) -> ExchangeExport:
     )
 
 
+def _legacy_number(value: object, *, name: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValidationError(
+            f"El campo heredado {name} debe ser numérico.",
+            code="json_legado_invalido",
+        )
+    result = float(value)
+    if not math.isfinite(result):
+        raise ValidationError(
+            f"El campo heredado {name} debe ser finito.",
+            code="json_legado_invalido",
+        )
+    return result
+
+
+def _legacy_term(raw: object, *, variable: str) -> Term:
+    if not isinstance(raw, dict):
+        raise ValidationError(
+            f"La variable heredada '{variable}' contiene una etiqueta inválida.",
+            code="json_legado_invalido",
+        )
+    label = raw.get("nombre")
+    if not isinstance(label, str) or not label.strip():
+        raise ValidationError(
+            f"La variable heredada '{variable}' tiene una etiqueta sin nombre.",
+            code="json_legado_invalido",
+        )
+    kind_raw = raw.get("mf")
+    if not isinstance(kind_raw, str):
+        raise ValidationError(
+            f"La etiqueta heredada '{label}' no declara su función de membresía.",
+            code="json_legado_invalido",
+        )
+    kind_text = kind_raw.strip().lower()
+    try:
+        kind = MembershipKind(kind_text)
+    except ValueError as exc:
+        raise ValidationError(
+            f"Función de membresía heredada no soportada: {kind_raw!r}.",
+            code="funcion_membresia_no_soportada",
+            context={"kind": kind_raw, "term": label},
+        ) from exc
+    definition = raw.get("definicion")
+    if not isinstance(definition, list):
+        raise ValidationError(
+            f"La definición heredada de '{label}' debe ser una lista numérica.",
+            code="json_legado_invalido",
+        )
+    parameters = [
+        _legacy_number(item, name=f"{variable}.{label}.definicion") for item in definition
+    ]
+    if kind is MembershipKind.GAUSSIAN:
+        if len(parameters) != 2:
+            raise ValidationError(
+                f"La definición heredada de '{label}' no tiene dos parámetros.",
+                code="json_legado_invalido",
+            )
+        sigma, mean = parameters
+        parameters = [mean, sigma]
+    elif kind is MembershipKind.GAUSSIAN2:
+        if len(parameters) != 4:
+            raise ValidationError(
+                f"La definición heredada de '{label}' no tiene cuatro parámetros.",
+                code="json_legado_invalido",
+            )
+        sigma1, mean1, sigma2, mean2 = parameters
+        parameters = [mean1, sigma1, mean2, sigma2]
+    return Term(label=label.strip(), kind=kind, parameters=tuple(parameters))
+
+
+def _legacy_universe(raw: object, *, variable: str) -> tuple[float, float]:
+    if not isinstance(raw, list) or len(raw) != 2:
+        raise ValidationError(
+            f"La variable heredada '{variable}' debe declarar un rango [min, max].",
+            code="json_legado_invalido",
+        )
+    low = _legacy_number(raw[0], name=f"{variable}.rango[0]")
+    high = _legacy_number(raw[1], name=f"{variable}.rango[1]")
+    if high <= low:
+        raise ValidationError(
+            f"El rango heredado de '{variable}' debe tener máximo mayor que mínimo.",
+            code="json_legado_invalido",
+        )
+    return low, high
+
+
+def _legacy_variables(
+    raw_variables: object,
+    *,
+    role: str,
+) -> list[dict[str, Any]]:
+    if not isinstance(raw_variables, list) or not raw_variables:
+        raise ValidationError(
+            f"El JSON heredado no declara variables de {role}.",
+            code="json_legado_invalido",
+        )
+    parsed: list[dict[str, Any]] = []
+    for item in raw_variables:
+        if not isinstance(item, dict):
+            raise ValidationError(
+                "Cada variable heredada debe ser un objeto.",
+                code="json_legado_invalido",
+            )
+        name = item.get("nombre")
+        if not isinstance(name, str) or not name.strip():
+            raise ValidationError(
+                "Cada variable heredada requiere un nombre.",
+                code="json_legado_invalido",
+            )
+        labels_raw = item.get("etiquetas")
+        if not isinstance(labels_raw, list) or not labels_raw:
+            raise ValidationError(
+                f"La variable heredada '{name}' debe declarar al menos una etiqueta.",
+                code="json_legado_invalido",
+            )
+        low, high = _legacy_universe(item.get("rango"), variable=name)
+        terms = [_legacy_term(term, variable=name) for term in labels_raw]
+        parsed.append(
+            {
+                "name": name.strip(),
+                "low": low,
+                "high": high,
+                "terms": terms,
+                "method": item.get("metodo"),
+            }
+        )
+    return parsed
+
+
+def _legacy_rule(
+    raw: object,
+    *,
+    inputs: list[dict[str, Any]],
+    outputs: list[dict[str, Any]],
+    index: int,
+) -> MamdaniRule:
+    if not isinstance(raw, list) or len(raw) != 3:
+        raise ValidationError(
+            f"La regla heredada {index} debe tener [antecedentes, consecuentes, lógica].",
+            code="json_legado_invalido",
+        )
+    raw_antecedents, raw_consequents, raw_logic = raw
+    if not isinstance(raw_antecedents, list) or not raw_antecedents:
+        raise ValidationError(
+            f"La regla heredada {index} no tiene antecedentes.",
+            code="regla_sin_antecedentes",
+        )
+    if not isinstance(raw_consequents, list) or not raw_consequents:
+        raise ValidationError(
+            f"La regla heredada {index} no tiene consecuentes.",
+            code="regla_sin_consecuentes",
+        )
+    if not isinstance(raw_logic, bool):
+        raise ValidationError(
+            f"La lógica de la regla heredada {index} debe ser booleana.",
+            code="json_legado_invalido",
+        )
+    antecedents: list[Antecedent] = []
+    for raw_antecedent in raw_antecedents:
+        if not isinstance(raw_antecedent, list) or len(raw_antecedent) != 3:
+            raise ValidationError(
+                f"Antecedente inválido en la regla heredada {index}.",
+                code="json_legado_invalido",
+            )
+        term_label, variable_index, negated = raw_antecedent
+        if (
+            not isinstance(term_label, str)
+            or isinstance(variable_index, bool)
+            or not isinstance(variable_index, int)
+            or variable_index < 0
+            or variable_index >= len(inputs)
+            or not isinstance(negated, bool)
+        ):
+            raise ValidationError(
+                f"Antecedente inválido en la regla heredada {index}.",
+                code="json_legado_invalido",
+            )
+        variable = inputs[variable_index]
+        if not any(term.label == term_label for term in variable["terms"]):
+            raise ValidationError(
+                f"La regla heredada {index} referencia el término inexistente "
+                f"'{term_label}' en la entrada '{variable['name']}'.",
+                code="termino_inexistente",
+            )
+        antecedents.append(
+            Antecedent(
+                variable=variable["name"],
+                term=term_label,
+                negated=negated,
+            )
+        )
+    consequents: list[MamdaniConsequent] = []
+    for raw_consequent in raw_consequents:
+        if not isinstance(raw_consequent, list) or len(raw_consequent) != 3:
+            raise ValidationError(
+                f"Consecuente inválido en la regla heredada {index}.",
+                code="json_legado_invalido",
+            )
+        term_label, output_index, weight_raw = raw_consequent
+        if (
+            not isinstance(term_label, str)
+            or isinstance(output_index, bool)
+            or not isinstance(output_index, int)
+            or output_index < 0
+            or output_index >= len(outputs)
+        ):
+            raise ValidationError(
+                f"Consecuente inválido en la regla heredada {index}.",
+                code="json_legado_invalido",
+            )
+        weight = _legacy_number(weight_raw, name=f"regla[{index}].peso")
+        output = outputs[output_index]
+        if not any(term.label == term_label for term in output["terms"]):
+            raise ValidationError(
+                f"La regla heredada {index} referencia el término inexistente "
+                f"'{term_label}' en la salida '{output['name']}'.",
+                code="termino_inexistente",
+            )
+        consequents.append(
+            MamdaniConsequent(
+                variable=output["name"],
+                term=term_label,
+                weight=weight,
+            )
+        )
+    return MamdaniRule(
+        antecedents=tuple(antecedents),
+        consequents=tuple(consequents),
+        connector=Connector.AND if raw_logic else Connector.OR,
+    )
+
+
+def import_legacy_json(raw: object, *, name: str | None = None) -> ExchangeImport:
+    """Importa el JSON heredado ``[entradas, salidas, reglas]`` como Mamdani."""
+
+    if not isinstance(raw, list) or len(raw) != 3:
+        raise ValidationError(
+            "El JSON heredado debe ser [entradas, salidas, reglas].",
+            code="json_legado_invalido",
+        )
+    raw_inputs, raw_outputs, raw_rules = raw
+    parsed_inputs = _legacy_variables(raw_inputs, role="entrada")
+    parsed_outputs = _legacy_variables(raw_outputs, role="salida")
+    inputs = [
+        InputVariable(
+            name=item["name"],
+            universe_min=item["low"],
+            universe_max=item["high"],
+            terms=tuple(item["terms"]),
+            unit=None,
+        )
+        for item in parsed_inputs
+    ]
+    outputs: list[MamdaniOutputVariable] = []
+    for item in parsed_outputs:
+        method_raw = item["method"] if item["method"] is not None else "centroid"
+        if not isinstance(method_raw, str):
+            raise ValidationError(
+                f"El método de defuzzificación heredado de '{item['name']}' es inválido.",
+                code="json_legado_invalido",
+            )
+        try:
+            method = DefuzzMethod(method_raw.strip().lower())
+        except ValueError as exc:
+            raise ValidationError(
+                f"Método de defuzzificación heredado no soportado: {method_raw!r}.",
+                code="metodo_defuzzificacion_no_soportado",
+            ) from exc
+        outputs.append(
+            MamdaniOutputVariable(
+                name=item["name"],
+                universe_min=item["low"],
+                universe_max=item["high"],
+                terms=tuple(item["terms"]),
+                defuzz_method=method,
+                unit=None,
+            )
+        )
+    if not isinstance(raw_rules, list):
+        raise ValidationError(
+            "El JSON heredado debe declarar una lista de reglas.",
+            code="json_legado_invalido",
+        )
+    rules = [
+        _legacy_rule(
+            rule,
+            inputs=parsed_inputs,
+            outputs=parsed_outputs,
+            index=rule_index,
+        )
+        for rule_index, rule in enumerate(raw_rules, start=1)
+    ]
+    system = MamdaniSystem(
+        inputs=tuple(inputs),
+        outputs=tuple(outputs),
+        rules=tuple(rules),
+        config=MamdaniConfig(
+            and_method=AndMethod.MIN,
+            or_method=OrMethod.MAX,
+            negation_method=NegationMethod.STANDARD,
+            implication_method=ImplicationMethod.MIN,
+            aggregation_method=AggregationMethod.MAX,
+            output_resolution=501,
+            out_of_range_policy=OutOfRangePolicy.CLIP,
+        ),
+        name=name or "Controlador heredado",
+    )
+    validate_mamdani_system(system)
+    losses = [
+        "El JSON heredado se importa con operadores min/max, implicación min, "
+        "agregación max, resolución 501 y política de recorte (clip) de entradas.",
+    ]
+    all_terms = [term for variable in inputs for term in variable.terms] + [
+        term for variable in outputs for term in variable.terms
+    ]
+    if any(term.kind in {MembershipKind.GAUSSIAN, MembershipKind.GAUSSIAN2} for term in all_terms):
+        losses.append(
+            "Las funciones gaussianas heredadas se convierten del orden "
+            "(sigma, media) al orden (media, sigma) del laboratorio."
+        )
+    return ExchangeImport(format="json", system=system, losses=tuple(losses))
+
+
 def import_json(text: str, *, name: str | None = None) -> ExchangeImport:
     """Importa el JSON nativo del laboratorio."""
 
@@ -297,11 +620,7 @@ def import_json(text: str, *, name: str | None = None) -> ExchangeImport:
             context={"line": exc.lineno, "column": exc.colno},
         ) from exc
     if isinstance(raw, list):
-        raise ValidationError(
-            "El JSON heredado [entradas, salidas, reglas] no está soportado todavía; "
-            "use el JSON de intercambio del laboratorio o FIS.",
-            code="json_legado_no_soportado",
-        )
+        return import_legacy_json(raw, name=name)
     if not isinstance(raw, dict):
         raise ValidationError(
             "El JSON de intercambio debe ser un objeto.",

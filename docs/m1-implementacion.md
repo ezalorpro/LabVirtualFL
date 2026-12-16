@@ -1,6 +1,6 @@
 # M1 · Entorno contenedor y contrato de motores
 
-- **Estado:** implementado y verificado el 2026-12-15
+- **Estado:** implementado y verificado el 2026-12-15; el inventario formal de licencias sigue bloqueado por decisión externa (ver [inventario de pendientes](inventario-pendientes.md))
 - **Alcance dentro de la Fase 1:** primera etapa de la Fase 1 (`M1 — Entorno y contrato de motores` del [plan maestro](plans/00-plan-maestro.md)), con el núcleo difuso ejecutable y sus pruebas de aceptación.
 - **No incluido:** persistencia SQLite, API de negocio, trabajador con cola, interfaz funcional, simulación, plantas, análisis clásico ni importación/exportación FIS/JSON. Nada de la Fase 2 está iniciado.
 
@@ -105,6 +105,6 @@ Resultado verificado en esta sesión:
 
 ## Pendiente y siguientes pasos
 
-1. Cerrar los casos y tolerancias comparativos de la Fase 1 con un corpus mínimo curado del legado, tras revisar licencias. No se copió ningún dato del legado en esta etapa.
+1. Cerrar los casos y tolerancias comparativos de la Fase 1 con un corpus mínimo curado del legado, tras revisar licencias. No se copió ningún dato del legado; al 2026-12-16 este punto sigue **bloqueado** por licencia (B-02 en el [inventario](inventario-pendientes.md)).
 2. El contrato y el núcleo de simulación/plantas ya se implementaron en la etapa siguiente de la Fase 1; ver [docs/fase1-simulacion.md](fase1-simulacion.md).
-3. Mantener la cola SQLite, la API de negocio, la persistencia y la UI para la Fase 2, sin iniciarlas aún.
+3. Las fases posteriores (persistencia, API, trabajador, UI y cobertura funcional de la Fase 3) se implementaron y cerraron; el proyecto está listo para la Fase 4.

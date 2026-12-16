@@ -1,6 +1,6 @@
 # 05 · Diseño de UI/UX web
 
-- **Estado:** aprobado en Fase 0 (M0); flujo inicial de la Fase 2 implementado en React y primer panel de herramientas clásicas en la Fase 3 (ver [docs/fase2-primera-entrega.md](../fase2-primera-entrega.md) y [docs/fase3-analisis-clasico.md](../fase3-analisis-clasico.md))
+- **Estado:** aprobado en Fase 0 (M0); flujo de la Fase 2, cobertura funcional de la Fase 3 con editor difuso multivariable, bloques híbridos, superficies, comparación y pruebas Playwright/axe implementados, y proyecto listo para la **Fase 4 · Mejora final de UI/UX** (ver [docs/fase2-primera-entrega.md](../fase2-primera-entrega.md), [docs/fase3-analisis-clasico.md](../fase3-analisis-clasico.md), [docs/fase3-pruebas-ui.md](../fase3-pruebas-ui.md) y [inventario de pendientes](../inventario-pendientes.md))
 - **Fecha:** 2026-12-15
 - **Documentos relacionados:** [00-plan-maestro](./00-plan-maestro.md), [03-arquitectura](./03-arquitectura-backend.md)
 

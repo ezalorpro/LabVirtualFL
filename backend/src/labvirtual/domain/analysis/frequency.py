@@ -10,8 +10,15 @@ from numbers import Real
 import numpy as np
 from numpy.typing import NDArray
 
-from ..control import TimeDomain, TransferFunctionPlant
+from ..control import (
+    ControlValidationError,
+    StateSpaceModel,
+    TimeDomain,
+    TransferFunctionPlant,
+    to_transfer_function,
+)
 from .errors import AnalysisValidationError
+from .rational import rationalize_plant
 
 
 @dataclass(frozen=True)
@@ -72,12 +79,15 @@ def _finite_positive(value: object, *, name: str, code: str) -> float:
 
 
 def _validate_plant(plant: object) -> TransferFunctionPlant:
-    if not isinstance(plant, TransferFunctionPlant):
+    if not isinstance(plant, (TransferFunctionPlant, StateSpaceModel)):
         raise AnalysisValidationError(
-            "El análisis clásico de esta etapa requiere una TransferFunctionPlant.",
+            "El análisis clásico requiere una planta lineal válida.",
             code="representacion_no_soportada",
         )
-    return plant
+    try:
+        return to_transfer_function(plant)
+    except ControlValidationError as exc:
+        raise AnalysisValidationError(exc.message, code=exc.code, context=exc.context) from exc
 
 
 def _validate_frequencies(frequencies: Sequence[float]) -> tuple[float, ...]:
@@ -134,7 +144,7 @@ def _evaluate(plant: TransferFunctionPlant, omega: float) -> complex:
     if plant.time_domain is TimeDomain.CONTINUOUS:
         if plant.delay_samples != 0:
             raise AnalysisValidationError(
-                "El retardo continuo no está soportado en el análisis de frecuencia.",
+                "El retardo continuo se declara en segundos (delay_seconds).",
                 code="retardo_continuo_no_soportado",
             )
         point: complex = 1j * omega
@@ -160,6 +170,8 @@ def _evaluate(plant: TransferFunctionPlant, omega: float) -> complex:
             context={"frequency": omega},
         )
     response = complex(numerator / denominator)
+    if plant.time_domain is TimeDomain.CONTINUOUS and plant.delay_seconds != 0.0:
+        response *= complex(np.exp(-1j * omega * plant.delay_seconds))
     if plant.time_domain is TimeDomain.DISCRETE and plant.delay_samples != 0:
         if plant.sample_time is None:  # pragma: no cover
             raise AnalysisValidationError(
@@ -171,7 +183,7 @@ def _evaluate(plant: TransferFunctionPlant, omega: float) -> complex:
 
 
 def frequency_response(
-    plant: TransferFunctionPlant,
+    plant: TransferFunctionPlant | StateSpaceModel,
     frequencies: Sequence[float],
 ) -> FrequencyResponse:
     """Evalúa la respuesta en frecuencia en una malla ordenada."""
@@ -243,7 +255,7 @@ def _phase_at_frequency(
 
 
 def stability_margins(
-    plant: TransferFunctionPlant,
+    plant: TransferFunctionPlant | StateSpaceModel,
     *,
     min_frequency: float = 1e-4,
     max_frequency: float | None = None,
@@ -339,15 +351,14 @@ def _roots_pairs(coefficients: Sequence[float]) -> tuple[ComplexPair, ...]:
     return tuple(pairs)
 
 
-def poles_zeros(plant: TransferFunctionPlant) -> PolesZeros:
+def poles_zeros(
+    plant: TransferFunctionPlant | StateSpaceModel,
+    *,
+    pade_order: int = 4,
+) -> PolesZeros:
     """Devuelve polos y ceros finitos de la función de transferencia."""
 
-    validated_plant = _validate_plant(plant)
-    if validated_plant.delay_samples != 0:
-        raise AnalysisValidationError(
-            "Los polos y ceros de plantas con retardo se abordarán en una etapa posterior.",
-            code="retardo_no_soportado",
-        )
+    validated_plant = rationalize_plant(plant, pade_order=pade_order)
     return PolesZeros(
         zeros=_roots_pairs(validated_plant.numerator),
         poles=_roots_pairs(validated_plant.denominator),

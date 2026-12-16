@@ -1,6 +1,6 @@
 # 06 · Pruebas y verificación matemática
 
-- **Estado:** aprobado en Fase 0 (M0); casos analíticos y tolerancias aplicados en Fase 1, pruebas de persistencia/API/trabajador/end-to-end en Fase 2 y casos analíticos de Bode, márgenes, polos/ceros, escalón y Ziegler-Nichols en el primer corte de la Fase 3 (ver [docs/m1-implementacion.md](../m1-implementacion.md), [docs/fase1-simulacion.md](../fase1-simulacion.md), [docs/fase2-primera-entrega.md](../fase2-primera-entrega.md) y [docs/fase3-analisis-clasico.md](../fase3-analisis-clasico.md)); el corpus comparativo del legado sigue pendiente de licencias
+- **Estado:** aprobado en Fase 0 (M0); casos analíticos y tolerancias aplicados en Fase 1, pruebas de persistencia/API/trabajador/end-to-end en Fase 2, y en la Fase 3 casos analíticos, retardo/discretización/espacio de estados, bloques híbridos, persistencia de análisis, JSON heredado y pruebas E2E con Playwright y axe (`./scripts/test-ui.sh`, ver [docs/fase3-pruebas-ui.md](../fase3-pruebas-ui.md) y [inventario de pendientes](../inventario-pendientes.md)); el corpus comparativo del legado sigue **bloqueado** por licencias
 - **Fecha:** 2026-12-15
 - **Documentos relacionados:** [01-auditoría](./01-auditoria-legado.md), [02-dominio](./02-dominio-motor-difuso.md), [03-arquitectura](./03-arquitectura-backend.md)
 

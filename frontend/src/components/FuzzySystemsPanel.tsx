@@ -8,7 +8,10 @@ import {
   type FuzzySystem,
   type FuzzySystemSummary,
   type SurfaceResponse,
+  type VariableDefinition,
 } from "../api";
+import HeatmapPlot from "./HeatmapPlot";
+import SimplePlot from "./SimplePlot";
 
 type Props = {
   projectId: string;
@@ -17,13 +20,45 @@ type Props = {
 };
 
 type TermForm = { label: string; kind: string; parameters: string };
+type VariableForm = {
+  key: string;
+  name: string;
+  unit: string;
+  universeMin: string;
+  universeMax: string;
+  terms: TermForm[];
+  defuzzMethod: string;
+};
+type AntecedentForm = { variable: string; term: string; negated: boolean };
+type ConsequentForm = {
+  variable: string;
+  kind: "mamdani" | "constant" | "linear";
+  term: string;
+  constant: string;
+  coefficients: Record<string, string>;
+  weight: string;
+};
 type RuleForm = {
   label: string;
-  inputTerm: string;
-  outputTerm: string;
-  constant: string;
-  coefficient: string;
-  weight: string;
+  connector: "and" | "or";
+  enabled: boolean;
+  antecedents: AntecedentForm[];
+  consequents: ConsequentForm[];
+};
+type EditorState = {
+  name: string;
+  inferenceType: "mamdani" | "tsk";
+  andMethod: string;
+  orMethod: string;
+  negationMethod: string;
+  implicationMethod: string;
+  aggregationMethod: string;
+  outputResolution: string;
+  tskAggregation: string;
+  outOfRangePolicy: string;
+  inputs: VariableForm[];
+  outputs: VariableForm[];
+  rules: RuleForm[];
 };
 
 const TERM_KINDS = [
@@ -40,6 +75,12 @@ const TERM_KINDS = [
   "gbellmf",
 ];
 
+let variableSequence = 0;
+function nextVariableKey(): string {
+  variableSequence += 1;
+  return `variable-${variableSequence}`;
+}
+
 function parseNumbers(value: string, label: string): number[] {
   const parts = value
     .split(/[,\s]+/)
@@ -52,55 +93,292 @@ function parseNumbers(value: string, label: string): number[] {
   return numbers;
 }
 
-function mamdaniExample() {
+function newVariable(role: "input" | "output"): VariableForm {
   return {
-    inputTerms: [
-      { label: "negative", kind: "trimf", parameters: "-10, -10, 0" },
-      { label: "positive", kind: "trimf", parameters: "0, 10, 10" },
-    ],
-    outputTerms: [
-      { label: "negative", kind: "trimf", parameters: "-10, -10, 0" },
-      { label: "positive", kind: "trimf", parameters: "0, 10, 10" },
-    ],
-    rules: [
-      {
-        label: "Si error es negativo, control negativo",
-        inputTerm: "negative",
-        outputTerm: "negative",
-        constant: "0",
-        coefficient: "0",
-        weight: "1",
-      },
-      {
-        label: "Si error es positivo, control positivo",
-        inputTerm: "positive",
-        outputTerm: "positive",
-        constant: "0",
-        coefficient: "0",
-        weight: "1",
-      },
-    ],
-    defuzz: "centroid",
+    key: nextVariableKey(),
+    name: role === "input" ? "entrada" : "salida",
+    unit: "",
+    universeMin: "-10",
+    universeMax: "10",
+    terms:
+      role === "input"
+        ? [{ label: "all", kind: "trapmf", parameters: "-10, -5, 5, 10" }]
+        : [
+            { label: "negative", kind: "trimf", parameters: "-10, -10, 0" },
+            { label: "positive", kind: "trimf", parameters: "0, 10, 10" },
+          ],
+    defuzzMethod: "centroid",
   };
 }
 
-function tskExample() {
+function defaultEditor(type: "mamdani" | "tsk"): EditorState {
+  const input: VariableForm = {
+    key: nextVariableKey(),
+    name: "error",
+    unit: "",
+    universeMin: "-10",
+    universeMax: "10",
+    terms:
+      type === "mamdani"
+        ? [
+            { label: "negative", kind: "trimf", parameters: "-10, -10, 0" },
+            { label: "positive", kind: "trimf", parameters: "0, 10, 10" },
+          ]
+        : [{ label: "all", kind: "trapmf", parameters: "-10, -5, 5, 10" }],
+    defuzzMethod: "centroid",
+  };
+  const output: VariableForm = {
+    key: nextVariableKey(),
+    name: "control",
+    unit: "",
+    universeMin: "-10",
+    universeMax: "10",
+    terms:
+      type === "mamdani"
+        ? [
+            { label: "negative", kind: "trimf", parameters: "-10, -10, 0" },
+            { label: "positive", kind: "trimf", parameters: "0, 10, 10" },
+          ]
+        : [],
+    defuzzMethod: "centroid",
+  };
+  const rules: RuleForm[] =
+    type === "mamdani"
+      ? [
+          {
+            label: "Si error es negativo, control negativo",
+            connector: "and",
+            enabled: true,
+            antecedents: [{ variable: "error", term: "negative", negated: false }],
+            consequents: [
+              {
+                variable: "control",
+                kind: "mamdani",
+                term: "negative",
+                constant: "0",
+                coefficients: {},
+                weight: "1",
+              },
+            ],
+          },
+          {
+            label: "Si error es positivo, control positivo",
+            connector: "and",
+            enabled: true,
+            antecedents: [{ variable: "error", term: "positive", negated: false }],
+            consequents: [
+              {
+                variable: "control",
+                kind: "mamdani",
+                term: "positive",
+                constant: "0",
+                coefficients: {},
+                weight: "1",
+              },
+            ],
+          },
+        ]
+      : [
+          {
+            label: "Control proporcional difuso",
+            connector: "and",
+            enabled: true,
+            antecedents: [{ variable: "error", term: "all", negated: false }],
+            consequents: [
+              {
+                variable: "control",
+                kind: "linear",
+                term: "",
+                constant: "0",
+                coefficients: { error: "2" },
+                weight: "1",
+              },
+            ],
+          },
+        ];
   return {
-    inputTerms: [
-      { label: "all", kind: "trapmf", parameters: "-10, -5, 5, 10" },
-    ],
-    outputTerms: [],
-    rules: [
-      {
-        label: "Control proporcional difuso",
-        inputTerm: "all",
-        outputTerm: "",
-        constant: "0",
-        coefficient: "2",
-        weight: "1",
-      },
-    ],
-    defuzz: "centroid",
+    name: type === "mamdani" ? "Controlador Mamdani" : "Controlador TSK",
+    inferenceType: type,
+    andMethod: "min",
+    orMethod: "max",
+    negationMethod: "standard",
+    implicationMethod: "min",
+    aggregationMethod: "max",
+    outputResolution: "1001",
+    tskAggregation: "weighted_average",
+    outOfRangePolicy: "error",
+    inputs: [input],
+    outputs: [output],
+    rules,
+  };
+}
+
+function variableToForm(variable: VariableDefinition, key: string): VariableForm {
+  return {
+    key,
+    name: variable.name,
+    unit: variable.unit ?? "",
+    universeMin: String(variable.universe_min),
+    universeMax: String(variable.universe_max),
+    terms: (variable.terms ?? []).map((term) => ({
+      label: term.label,
+      kind: term.kind,
+      parameters: term.parameters.join(", "),
+    })),
+    defuzzMethod: variable.defuzz_method ?? "centroid",
+  };
+}
+
+function editorFromSystem(system: FuzzySystem): EditorState {
+  const config = system.config ?? {};
+  const inputs = system.inputs.map((variable) => variableToForm(variable, nextVariableKey()));
+  const outputs = system.outputs.map((variable) => variableToForm(variable, nextVariableKey()));
+  const rules: RuleForm[] = system.rules.map((rule) => ({
+    label: rule.label ?? "",
+    connector: rule.connector === "or" ? "or" : "and",
+    enabled: rule.enabled !== false,
+    antecedents: rule.antecedents.map((antecedent) => ({
+      variable: antecedent.variable,
+      term: antecedent.term,
+      negated: antecedent.negated === true,
+    })),
+    consequents: rule.consequents.map((consequent) => {
+      const raw = consequent as Record<string, unknown>;
+      const variable = String(raw.variable ?? "");
+      const coefficientsRaw =
+        raw.coefficients && typeof raw.coefficients === "object"
+          ? (raw.coefficients as Record<string, unknown>)
+          : {};
+      const coefficients: Record<string, string> = {};
+      for (const [name, value] of Object.entries(coefficientsRaw)) {
+        coefficients[name] = String(value);
+      }
+      return {
+        variable,
+        kind:
+          system.inference_type === "mamdani"
+            ? "mamdani"
+            : raw.kind === "linear"
+              ? "linear"
+              : "constant",
+        term: String(raw.term ?? ""),
+        constant: String(raw.constant ?? "0"),
+        coefficients,
+        weight: String(raw.weight ?? "1"),
+      };
+    }),
+  }));
+  return {
+    name: system.name,
+    inferenceType: system.inference_type,
+    andMethod: String(config.and_method ?? "min"),
+    orMethod: String(config.or_method ?? "max"),
+    negationMethod: String(config.negation_method ?? "standard"),
+    implicationMethod: String(config.implication_method ?? "min"),
+    aggregationMethod: String(config.aggregation_method ?? "max"),
+    outputResolution: String(config.output_resolution ?? "1001"),
+    tskAggregation: String(config.tsk_aggregation ?? "weighted_average"),
+    outOfRangePolicy: String(config.out_of_range_policy ?? "error"),
+    inputs,
+    outputs,
+    rules,
+  };
+}
+
+function buildPayload(editor: EditorState): Record<string, unknown> {
+  const termsOf = (variable: VariableForm) =>
+    variable.terms.map((term) => ({
+      label: term.label,
+      kind: term.kind,
+      parameters: parseNumbers(term.parameters, `Parámetros de ${term.label || "término"}`),
+    }));
+  const inputs = editor.inputs.map((variable) => ({
+    name: variable.name,
+    unit: variable.unit.trim() || null,
+    universe_min: Number(variable.universeMin),
+    universe_max: Number(variable.universeMax),
+    terms: termsOf(variable),
+  }));
+  const outputs = editor.outputs.map((variable) =>
+    editor.inferenceType === "mamdani"
+      ? {
+          name: variable.name,
+          unit: variable.unit.trim() || null,
+          universe_min: Number(variable.universeMin),
+          universe_max: Number(variable.universeMax),
+          defuzz_method: variable.defuzzMethod,
+          terms: termsOf(variable),
+        }
+      : {
+          name: variable.name,
+          unit: variable.unit.trim() || null,
+          universe_min: Number(variable.universeMin),
+          universe_max: Number(variable.universeMax),
+        },
+  );
+  const rules = editor.rules.map((rule) => ({
+    label: rule.label.trim() || null,
+    connector: rule.connector,
+    enabled: rule.enabled,
+    antecedents: rule.antecedents.map((antecedent) => ({
+      variable: antecedent.variable,
+      term: antecedent.term,
+      negated: antecedent.negated,
+    })),
+    consequents:
+      editor.inferenceType === "mamdani"
+        ? rule.consequents.map((consequent) => ({
+            variable: consequent.variable,
+            term: consequent.term,
+            weight: Number(consequent.weight),
+          }))
+        : rule.consequents.map((consequent) => {
+            const coefficients: Record<string, number> = {};
+            if (consequent.kind === "linear") {
+              for (const input of editor.inputs) {
+                const raw = consequent.coefficients[input.name] ?? "0";
+                const numeric = Number(raw);
+                if (!Number.isFinite(numeric)) {
+                  throw new Error(`Coeficiente no numérico para ${input.name}.`);
+                }
+                coefficients[input.name] = numeric;
+              }
+            }
+            return {
+              variable: consequent.variable,
+              kind: consequent.kind === "linear" ? "linear" : "constant",
+              constant: Number(consequent.constant),
+              coefficients,
+              weight: Number(consequent.weight),
+            };
+          }),
+  }));
+  const config =
+    editor.inferenceType === "mamdani"
+      ? {
+          and_method: editor.andMethod,
+          or_method: editor.orMethod,
+          negation_method: editor.negationMethod,
+          implication_method: editor.implicationMethod,
+          aggregation_method: editor.aggregationMethod,
+          output_resolution: Number(editor.outputResolution),
+          out_of_range_policy: editor.outOfRangePolicy,
+        }
+      : {
+          and_method: editor.andMethod,
+          or_method: editor.orMethod,
+          negation_method: editor.negationMethod,
+          tsk_aggregation: editor.tskAggregation,
+          out_of_range_policy: editor.outOfRangePolicy,
+        };
+  return {
+    name: editor.name,
+    description: null,
+    inference_type: editor.inferenceType,
+    config,
+    inputs,
+    outputs,
+    rules,
   };
 }
 
@@ -109,21 +387,14 @@ export default function FuzzySystemsPanel({
   fuzzySystems,
   onChanged,
 }: Props) {
-  const [name, setName] = useState("Controlador Mamdani");
-  const [inferenceType, setInferenceType] = useState<"mamdani" | "tsk">("mamdani");
-  const [inputMin, setInputMin] = useState("-10");
-  const [inputMax, setInputMax] = useState("10");
-  const [outputMin, setOutputMin] = useState("-10");
-  const [outputMax, setOutputMax] = useState("10");
-  const [defuzz, setDefuzz] = useState("centroid");
-  const example = useMemo(mamdaniExample, []);
-  const [inputTerms, setInputTerms] = useState<TermForm[]>(example.inputTerms);
-  const [outputTerms, setOutputTerms] = useState<TermForm[]>(example.outputTerms);
-  const [rules, setRules] = useState<RuleForm[]>(example.rules);
+  const [editor, setEditor] = useState<EditorState>(() => defaultEditor("mamdani"));
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [evaluateId, setEvaluateId] = useState("");
-  const [evaluateErrorValue, setEvaluateErrorValue] = useState("1");
+  const [evaluateSystem, setEvaluateSystem] = useState<FuzzySystem | null>(null);
+  const [evaluateInputs, setEvaluateInputs] = useState<Record<string, string>>({});
   const [evaluation, setEvaluation] = useState<EvaluationResponse | null>(null);
   const [evaluateError, setEvaluateError] = useState<string | null>(null);
   const [exportPreview, setExportPreview] = useState<FuzzyExportPreview | null>(null);
@@ -145,6 +416,7 @@ export default function FuzzySystemsPanel({
   const [surfaceXMax, setSurfaceXMax] = useState("10");
   const [surfaceYMin, setSurfaceYMin] = useState("-10");
   const [surfaceYMax, setSurfaceYMax] = useState("10");
+  const [surfaceFixed, setSurfaceFixed] = useState<Record<string, string>>({});
   const [surfaceResolution, setSurfaceResolution] = useState("11");
   const [surfaceResult, setSurfaceResult] = useState<SurfaceResponse | null>(null);
   const [surfaceOutput, setSurfaceOutput] = useState("");
@@ -164,8 +436,45 @@ export default function FuzzySystemsPanel({
   }, [surfaceSystemId, fuzzySystems]);
 
   useEffect(() => {
+    if (!evaluateId) {
+      setEvaluateSystem(null);
+      setEvaluateInputs({});
+      return;
+    }
+    let active = true;
+    setEvaluateError(null);
+    setEvaluation(null);
+    void api
+      .getFuzzySystem(evaluateId)
+      .then((system) => {
+        if (!active) {
+          return;
+        }
+        setEvaluateSystem(system);
+        const initial: Record<string, string> = {};
+        for (const variable of system.inputs) {
+          initial[variable.name] = String((variable.universe_min + variable.universe_max) / 2);
+        }
+        setEvaluateInputs(initial);
+      })
+      .catch((caught) => {
+        if (active) {
+          setEvaluateError(
+            caught instanceof ApiError || caught instanceof Error
+              ? caught.message
+              : "No se pudo consultar el sistema.",
+          );
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [evaluateId]);
+
+  useEffect(() => {
     if (!surfaceSystemId) {
       setSurfaceSystem(null);
+      setSurfaceResult(null);
       return;
     }
     let active = true;
@@ -180,15 +489,22 @@ export default function FuzzySystemsPanel({
         setSurfaceSystem(system);
         const first = system.inputs[0];
         const second = system.inputs[1];
-        if (first && second) {
-          setSurfaceX(first.name);
-          setSurfaceY(second.name);
+        setSurfaceX(first?.name ?? "");
+        setSurfaceY(second?.name ?? "");
+        if (first) {
           setSurfaceXMin(String(first.universe_min));
           setSurfaceXMax(String(first.universe_max));
+        }
+        if (second) {
           setSurfaceYMin(String(second.universe_min));
           setSurfaceYMax(String(second.universe_max));
-          setSurfaceOutput(system.outputs[0]?.name ?? "");
         }
+        setSurfaceOutput(system.outputs[0]?.name ?? "");
+        const fixed: Record<string, string> = {};
+        for (const variable of system.inputs.slice(2)) {
+          fixed[variable.name] = String((variable.universe_min + variable.universe_max) / 2);
+        }
+        setSurfaceFixed(fixed);
       })
       .catch((caught) => {
         if (active) {
@@ -205,108 +521,219 @@ export default function FuzzySystemsPanel({
     };
   }, [surfaceSystemId]);
 
-  function loadExample(type: "mamdani" | "tsk") {
-    const selected = type === "mamdani" ? mamdaniExample() : tskExample();
-    setInferenceType(type);
-    setName(type === "mamdani" ? "Controlador Mamdani" : "Controlador TSK");
-    setInputTerms(selected.inputTerms);
-    setOutputTerms(selected.outputTerms);
-    setRules(selected.rules);
-    setDefuzz(selected.defuzz);
-    setError(null);
+  useEffect(() => {
+    if (!surfaceSystem || surfaceSystem.inputs.length < 2) {
+      setSurfaceFixed((current) => (surfaceSystem ? {} : current));
+      return;
+    }
+    const extra = surfaceSystem.inputs.filter(
+      (variable) => variable.name !== surfaceX && variable.name !== surfaceY,
+    );
+    setSurfaceFixed((current) => {
+      const next: Record<string, string> = {};
+      for (const variable of extra) {
+        next[variable.name] =
+          current[variable.name] ??
+          String((variable.universe_min + variable.universe_max) / 2);
+      }
+      return next;
+    });
+  }, [surfaceSystem, surfaceX, surfaceY]);
+
+  function updateEditor(patch: Partial<EditorState>) {
+    setEditor((current) => ({ ...current, ...patch }));
+  }
+
+  function replaceVariable(role: "inputs" | "outputs", index: number, next: VariableForm) {
+    setEditor((current) => ({
+      ...current,
+      [role]: current[role].map((variable, position) =>
+        position === index ? next : variable,
+      ),
+    }));
+  }
+
+  function addVariable(role: "inputs" | "outputs") {
+    setEditor((current) => ({
+      ...current,
+      [role]: [...current[role], newVariable(role === "inputs" ? "input" : "output")],
+    }));
+  }
+
+  function removeVariable(role: "inputs" | "outputs", index: number) {
+    setEditor((current) => {
+      const removed = current[role][index];
+      const remaining = current[role].filter((_, position) => position !== index);
+      const rules = current.rules
+        .map((rule) => ({
+          ...rule,
+          antecedents:
+            role === "inputs"
+              ? rule.antecedents.filter((item) => item.variable !== removed.name)
+              : rule.antecedents,
+          consequents:
+            role === "outputs"
+              ? rule.consequents.filter((item) => item.variable !== removed.name)
+              : rule.consequents,
+        }))
+        .filter((rule) => rule.antecedents.length > 0 && rule.consequents.length > 0);
+      return { ...current, [role]: remaining, rules };
+    });
   }
 
   function updateTerm(
-    list: TermForm[],
-    setList: (terms: TermForm[]) => void,
-    index: number,
+    role: "inputs" | "outputs",
+    variableIndex: number,
+    termIndex: number,
     field: keyof TermForm,
     value: string,
   ) {
-    setList(list.map((term, position) => (position === index ? { ...term, [field]: value } : term)));
+    setEditor((current) => ({
+      ...current,
+      [role]: current[role].map((variable, position) =>
+        position === variableIndex
+          ? {
+              ...variable,
+              terms: variable.terms.map((term, termPosition) =>
+                termPosition === termIndex ? { ...term, [field]: value } : term,
+              ),
+            }
+          : variable,
+      ),
+    }));
   }
 
-  function updateRule(index: number, field: keyof RuleForm, value: string) {
-    setRules(rules.map((rule, position) => (position === index ? { ...rule, [field]: value } : rule)));
-  }
-
-  async function create(event: FormEvent) {
-    event.preventDefault();
-    setError(null);
-    setBusy(true);
-    try {
-      const inputTermsPayload = inputTerms.map((term) => ({
-        label: term.label,
-        kind: term.kind,
-        parameters: parseNumbers(term.parameters, `Parámetros de ${term.label || "término"}`),
-      }));
-      const outputTermsPayload = outputTerms.map((term) => ({
-        label: term.label,
-        kind: term.kind,
-        parameters: parseNumbers(term.parameters, `Parámetros de ${term.label || "término"}`),
-      }));
-      if (inferenceType === "mamdani" && outputTermsPayload.length === 0) {
-        throw new Error("Un sistema Mamdani necesita al menos un término de salida.");
-      }
-      const payload = {
-        name,
-        description: null,
-        inference_type: inferenceType,
-        config: inferenceType === "mamdani" ? {} : {},
-        inputs: [
-          {
-            name: "error",
-            universe_min: Number(inputMin),
-            universe_max: Number(inputMax),
-            terms: inputTermsPayload,
-          },
-        ],
-        outputs:
-          inferenceType === "mamdani"
-            ? [
+  function addTerm(role: "inputs" | "outputs", variableIndex: number) {
+    setEditor((current) => ({
+      ...current,
+      [role]: current[role].map((variable, position) =>
+        position === variableIndex
+          ? {
+              ...variable,
+              terms: [
+                ...variable.terms,
                 {
-                  name: "control",
-                  universe_min: Number(outputMin),
-                  universe_max: Number(outputMax),
-                  defuzz_method: defuzz,
-                  terms: outputTermsPayload,
-                },
-              ]
-            : [
-                {
-                  name: "control",
-                  universe_min: Number(outputMin),
-                  universe_max: Number(outputMax),
+                  label: `term_${variable.terms.length + 1}`,
+                  kind: "trimf",
+                  parameters: "0, 1, 2",
                 },
               ],
-        rules: rules.map((rule) => ({
-          label: rule.label || null,
-          connector: "and",
-          enabled: true,
-          antecedents: [
-            { variable: "error", term: rule.inputTerm, negated: false },
-          ],
-          consequents:
-            inferenceType === "mamdani"
-              ? [
-                  {
-                    variable: "control",
-                    term: rule.outputTerm,
-                    weight: Number(rule.weight),
-                  },
-                ]
-              : [
-                  {
-                    variable: "control",
-                    kind: "linear",
-                    constant: Number(rule.constant),
-                    coefficients: { error: Number(rule.coefficient) },
-                    weight: Number(rule.weight),
-                  },
-                ],
-        })),
-      };
-      await api.createFuzzySystem(projectId, payload);
+            }
+          : variable,
+      ),
+    }));
+  }
+
+  function removeTerm(role: "inputs" | "outputs", variableIndex: number, termIndex: number) {
+    setEditor((current) => ({
+      ...current,
+      [role]: current[role].map((variable, position) =>
+        position === variableIndex
+          ? {
+              ...variable,
+              terms: variable.terms.filter((_, termPosition) => termPosition !== termIndex),
+            }
+          : variable,
+      ),
+    }));
+  }
+
+  function newRule(): RuleForm {
+    const firstInput = editor.inputs[0];
+    const firstOutput = editor.outputs[0];
+    return {
+      label: "",
+      connector: "and",
+      enabled: true,
+      antecedents: firstInput
+        ? [
+            {
+              variable: firstInput.name,
+              term: firstInput.terms[0]?.label ?? "",
+              negated: false,
+            },
+          ]
+        : [],
+      consequents: firstOutput
+        ? [
+            {
+              variable: firstOutput.name,
+              kind: editor.inferenceType === "mamdani" ? "mamdani" : "constant",
+              term: firstOutput.terms[0]?.label ?? "",
+              constant: "0",
+              coefficients: Object.fromEntries(
+                editor.inputs.map((input) => [input.name, "0"]),
+              ),
+              weight: "1",
+            },
+          ]
+        : [],
+    };
+  }
+
+  function updateRule(index: number, patch: Partial<RuleForm>) {
+    setEditor((current) => ({
+      ...current,
+      rules: current.rules.map((rule, position) =>
+        position === index ? { ...rule, ...patch } : rule,
+      ),
+    }));
+  }
+
+  function updateAntecedent(
+    ruleIndex: number,
+    index: number,
+    patch: Partial<AntecedentForm>,
+  ) {
+    setEditor((current) => ({
+      ...current,
+      rules: current.rules.map((rule, position) =>
+        position === ruleIndex
+          ? {
+              ...rule,
+              antecedents: rule.antecedents.map((item, itemPosition) =>
+                itemPosition === index ? { ...item, ...patch } : item,
+              ),
+            }
+          : rule,
+      ),
+    }));
+  }
+
+  function updateConsequent(
+    ruleIndex: number,
+    index: number,
+    patch: Partial<ConsequentForm>,
+  ) {
+    setEditor((current) => ({
+      ...current,
+      rules: current.rules.map((rule, position) =>
+        position === ruleIndex
+          ? {
+              ...rule,
+              consequents: rule.consequents.map((item, itemPosition) =>
+                itemPosition === index ? { ...item, ...patch } : item,
+              ),
+            }
+          : rule,
+      ),
+    }));
+  }
+
+  async function saveSystem(event: FormEvent) {
+    event.preventDefault();
+    setError(null);
+    setNotice(null);
+    setBusy(true);
+    try {
+      const payload = buildPayload(editor);
+      if (editingId) {
+        await api.updateFuzzySystem(editingId, payload);
+        setNotice(`Sistema actualizado: ${editor.name}.`);
+      } else {
+        await api.createFuzzySystem(projectId, payload);
+        setNotice(`Sistema creado: ${editor.name}.`);
+      }
       await onChanged();
     } catch (caught) {
       setError(caught instanceof ApiError || caught instanceof Error ? caught.message : "Error.");
@@ -315,14 +742,35 @@ export default function FuzzySystemsPanel({
     }
   }
 
+  async function startEditing(systemId: string) {
+    setError(null);
+    setNotice(null);
+    try {
+      const system = await api.getFuzzySystem(systemId);
+      setEditor(editorFromSystem(system));
+      setEditingId(systemId);
+      setNotice(`Editando ${system.name}.`);
+    } catch (caught) {
+      setError(caught instanceof ApiError || caught instanceof Error ? caught.message : "Error.");
+    }
+  }
+
+  function startNew(type?: "mamdani" | "tsk") {
+    setEditingId(null);
+    setEditor(defaultEditor(type ?? editor.inferenceType));
+    setError(null);
+    setNotice(null);
+  }
+
   async function runEvaluate(event: FormEvent) {
     event.preventDefault();
     setEvaluateError(null);
     setEvaluation(null);
     try {
-      const response = await api.evaluateFuzzySystem(evaluateId, {
-        error: Number(evaluateErrorValue),
-      });
+      const inputs = Object.fromEntries(
+        Object.entries(evaluateInputs).map(([name, value]) => [name, Number(value)]),
+      );
+      const response = await api.evaluateFuzzySystem(evaluateId, inputs);
       setEvaluation(response);
     } catch (caught) {
       setEvaluateError(
@@ -427,17 +875,30 @@ export default function FuzzySystemsPanel({
     event.preventDefault();
     setSurfaceError(null);
     setSurfaceResult(null);
+    if (!surfaceSystem || !surfaceSystemId) {
+      setSurfaceError("Selecciona un sistema difuso.");
+      return;
+    }
     setSurfaceBusy(true);
     try {
-      const result = await api.getFuzzySurface(surfaceSystemId, {
+      const body: Record<string, unknown> = {
         x_variable: surfaceX,
-        y_variable: surfaceY,
         x_min: Number(surfaceXMin),
         x_max: Number(surfaceXMax),
-        y_min: Number(surfaceYMin),
-        y_max: Number(surfaceYMax),
         resolution: Number(surfaceResolution),
-      });
+        fixed_inputs:
+          surfaceSystem.inputs.length >= 2
+            ? Object.fromEntries(
+                Object.entries(surfaceFixed).map(([name, value]) => [name, Number(value)]),
+              )
+            : {},
+      };
+      if (surfaceSystem.inputs.length >= 2) {
+        body.y_variable = surfaceY;
+        body.y_min = Number(surfaceYMin);
+        body.y_max = Number(surfaceYMax);
+      }
+      const result = await api.getFuzzySurface(surfaceSystemId, body);
       setSurfaceResult(result);
       if (!result.outputs[surfaceOutput]) {
         setSurfaceOutput(Object.keys(result.outputs)[0] ?? "");
@@ -451,6 +912,24 @@ export default function FuzzySystemsPanel({
     }
   }
 
+  const surfaceMatrix = useMemo(() => {
+    if (!surfaceResult) {
+      return [];
+    }
+    return surfaceResult.outputs[surfaceOutput] ?? [];
+  }, [surfaceOutput, surfaceResult]);
+
+  const surfaceExtraInputs = useMemo(() => {
+    if (!surfaceSystem) {
+      return [];
+    }
+    return surfaceSystem.inputs.filter(
+      (variable) => variable.name !== surfaceX && variable.name !== surfaceY,
+    );
+  }, [surfaceSystem, surfaceX, surfaceY]);
+
+  const surfaceIsOneDimensional = surfaceSystem?.inputs.length === 1;
+
   return (
     <section aria-labelledby="fuzzy-title" className="panel">
       <h2 id="fuzzy-title">Sistemas difusos</h2>
@@ -458,10 +937,18 @@ export default function FuzzySystemsPanel({
         {fuzzySystems.map((system) => (
           <li key={system.id}>
             <strong>{system.name}</strong> — {system.inference_type} (v
-            {system.definition_version})
+            {system.definition_version}){" "}
+            <button type="button" onClick={() => void startEditing(system.id)}>
+              Editar
+            </button>
           </li>
         ))}
       </ul>
+      {notice && (
+        <p role="status" className="hint">
+          {notice}
+        </p>
+      )}
       <h3>Intercambio FIS / JSON</h3>
       <ul>
         {fuzzySystems.map((system) => (
@@ -548,7 +1035,7 @@ export default function FuzzySystemsPanel({
             setImportPreview(null);
           }}
         >
-          <option value="json">JSON (intercambio del laboratorio)</option>
+          <option value="json">JSON (intercambio del laboratorio o JSON heredado)</option>
           <option value="fis">FIS (Mamdani/Sugeno)</option>
         </select>
         <label htmlFor="fuzzy-import-name">Nombre nuevo (opcional)</label>
@@ -617,13 +1104,7 @@ export default function FuzzySystemsPanel({
             </option>
           ))}
         </select>
-        {surfaceSystem && surfaceSystem.inputs.length !== 2 && (
-          <p role="status" className="hint">
-            La superficie de esta etapa requiere exactamente dos entradas; este sistema
-            tiene {surfaceSystem.inputs.length}.
-          </p>
-        )}
-        {surfaceSystem && surfaceSystem.inputs.length === 2 && (
+        {surfaceSystem && (
           <>
             <label htmlFor="surface-x">Variable X</label>
             <select
@@ -637,18 +1118,22 @@ export default function FuzzySystemsPanel({
                 </option>
               ))}
             </select>
-            <label htmlFor="surface-y">Variable Y</label>
-            <select
-              id="surface-y"
-              value={surfaceY}
-              onChange={(event) => setSurfaceY(event.target.value)}
-            >
-              {surfaceSystem.inputs.map((variable) => (
-                <option key={variable.name} value={variable.name}>
-                  {variable.name}
-                </option>
-              ))}
-            </select>
+            {!surfaceIsOneDimensional && (
+              <>
+                <label htmlFor="surface-y">Variable Y</label>
+                <select
+                  id="surface-y"
+                  value={surfaceY}
+                  onChange={(event) => setSurfaceY(event.target.value)}
+                >
+                  {surfaceSystem.inputs.map((variable) => (
+                    <option key={variable.name} value={variable.name}>
+                      {variable.name}
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
             <label htmlFor="surface-x-min">X mínimo</label>
             <input
               id="surface-x-min"
@@ -667,24 +1152,49 @@ export default function FuzzySystemsPanel({
               onChange={(event) => setSurfaceXMax(event.target.value)}
               required
             />
-            <label htmlFor="surface-y-min">Y mínimo</label>
-            <input
-              id="surface-y-min"
-              type="number"
-              step="any"
-              value={surfaceYMin}
-              onChange={(event) => setSurfaceYMin(event.target.value)}
-              required
-            />
-            <label htmlFor="surface-y-max">Y máximo</label>
-            <input
-              id="surface-y-max"
-              type="number"
-              step="any"
-              value={surfaceYMax}
-              onChange={(event) => setSurfaceYMax(event.target.value)}
-              required
-            />
+            {!surfaceIsOneDimensional && (
+              <>
+                <label htmlFor="surface-y-min">Y mínimo</label>
+                <input
+                  id="surface-y-min"
+                  type="number"
+                  step="any"
+                  value={surfaceYMin}
+                  onChange={(event) => setSurfaceYMin(event.target.value)}
+                  required
+                />
+                <label htmlFor="surface-y-max">Y máximo</label>
+                <input
+                  id="surface-y-max"
+                  type="number"
+                  step="any"
+                  value={surfaceYMax}
+                  onChange={(event) => setSurfaceYMax(event.target.value)}
+                  required
+                />
+              </>
+            )}
+            {surfaceExtraInputs.map((variable) => (
+              <label key={variable.name} htmlFor={`surface-fixed-${variable.name}`}>
+                Valor fijo de {variable.name}
+              </label>
+            ))}
+            {surfaceExtraInputs.map((variable) => (
+              <input
+                key={variable.name}
+                id={`surface-fixed-${variable.name}`}
+                type="number"
+                step="any"
+                value={surfaceFixed[variable.name] ?? ""}
+                onChange={(event) =>
+                  setSurfaceFixed((current) => ({
+                    ...current,
+                    [variable.name]: event.target.value,
+                  }))
+                }
+                required
+              />
+            ))}
             <label htmlFor="surface-resolution">Resolución</label>
             <input
               id="surface-resolution"
@@ -713,10 +1223,19 @@ export default function FuzzySystemsPanel({
         <div className="result-box">
           <h3>Superficie de respuesta · {surfaceResult.system_name}</h3>
           <p>
-            {surfaceResult.x_variable} × {surfaceResult.y_variable} ·{" "}
-            {surfaceResult.x_values.length}×{surfaceResult.y_values.length} puntos ·
-            motor {surfaceResult.inference_type} {surfaceResult.engine_version}
+            {surfaceResult.dimension === 1
+              ? `${surfaceResult.x_variable} · ${surfaceResult.x_values.length} puntos`
+              : `${surfaceResult.x_variable} × ${surfaceResult.y_variable} · ${surfaceResult.x_values.length}×${surfaceResult.y_values.length} puntos`}{" "}
+            · motor {surfaceResult.inference_type} {surfaceResult.engine_version}
           </p>
+          {Object.keys(surfaceResult.fixed_inputs).length > 0 && (
+            <p className="hint">
+              Entradas fijas:{" "}
+              {Object.entries(surfaceResult.fixed_inputs)
+                .map(([name, value]) => `${name}=${value.toFixed(4)}`)
+                .join(", ")}
+            </p>
+          )}
           <label htmlFor="surface-output">Salida</label>
           <select
             id="surface-output"
@@ -729,210 +1248,680 @@ export default function FuzzySystemsPanel({
               </option>
             ))}
           </select>
-          <div
-            className="table-wrap"
-            role="region"
-            aria-labelledby="surface-table-caption"
-            tabIndex={0}
-          >
-            <table>
-              <caption id="surface-table-caption">
-                Superficie de {surfaceOutput}: filas {surfaceResult.x_variable}, columnas{" "}
-                {surfaceResult.y_variable}
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col">{surfaceResult.x_variable} \\ {surfaceResult.y_variable}</th>
-                  {surfaceResult.y_values.map((value, index) => (
-                    <th key={index} scope="col">
-                      {value.toFixed(3)}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {surfaceResult.x_values.map((xValue, xIndex) => (
-                  <tr key={xIndex}>
-                    <th scope="row">{xValue.toFixed(3)}</th>
-                    {(surfaceResult.outputs[surfaceOutput]?.[xIndex] ?? []).map(
-                      (value, yIndex) => (
-                        <td key={yIndex}>{value.toFixed(4)}</td>
-                      ),
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          {surfaceResult.dimension === 1 ? (
+            <SimplePlot
+              title={`Superficie de ${surfaceOutput}`}
+              description={`Valor de ${surfaceOutput} frente a ${surfaceResult.x_variable}.`}
+              xValues={surfaceResult.x_values}
+              xLabel={surfaceResult.x_variable}
+              yLabel={surfaceOutput}
+              series={[
+                {
+                  label: surfaceOutput,
+                  values: surfaceMatrix.map((row) => row[0] ?? 0),
+                  color: "#1f5f99",
+                },
+              ]}
+              tableCaption={`Respuesta de ${surfaceOutput} por ${surfaceResult.x_variable}`}
+              tableHeaders={[surfaceResult.x_variable, surfaceOutput]}
+              tableRows={surfaceResult.x_values.map((value, index) => [
+                value.toFixed(4),
+                (surfaceMatrix[index]?.[0] ?? 0).toFixed(4),
+              ])}
+            />
+          ) : (
+            <>
+              <HeatmapPlot
+                title={`Mapa de calor de ${surfaceOutput}`}
+                description={`Color y tabla de valores de ${surfaceOutput} frente a ${surfaceResult.x_variable} y ${surfaceResult.y_variable ?? "Y"}.`}
+                xLabel={surfaceResult.x_variable}
+                yLabel={surfaceResult.y_variable ?? "Y"}
+                xValues={surfaceResult.x_values}
+                yValues={surfaceResult.y_values}
+                matrix={surfaceMatrix}
+              />
+              <div
+                className="table-wrap"
+                role="region"
+                aria-labelledby="surface-table-caption"
+                tabIndex={0}
+              >
+                <table>
+                  <caption id="surface-table-caption">
+                    Superficie de {surfaceOutput}: filas {surfaceResult.x_variable},
+                    columnas {surfaceResult.y_variable}
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">
+                        {surfaceResult.x_variable} \\ {surfaceResult.y_variable}
+                      </th>
+                      {surfaceResult.y_values.map((value, index) => (
+                        <th key={index} scope="col">
+                          {value.toFixed(3)}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {surfaceResult.x_values.map((xValue, xIndex) => (
+                      <tr key={xIndex}>
+                        <th scope="row">{xValue.toFixed(3)}</th>
+                        {(surfaceMatrix[xIndex] ?? []).map((value, yIndex) => (
+                          <td key={yIndex}>{value.toFixed(4)}</td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
         </div>
       )}
+      <h3>{editingId ? "Editar sistema difuso" : "Crear sistema difuso"}</h3>
       <div className="button-row">
-        <button type="button" onClick={() => loadExample("mamdani")}>
+        <button type="button" onClick={() => startNew("mamdani")}>
           Ejemplo Mamdani
         </button>
-        <button type="button" onClick={() => loadExample("tsk")}>
+        <button type="button" onClick={() => startNew("tsk")}>
           Ejemplo TSK
         </button>
+        <button type="button" onClick={() => startNew()}>
+          Nuevo sistema
+        </button>
+        {editingId && (
+          <button
+            type="button"
+            onClick={() => {
+              setEditingId(null);
+              setEditor(defaultEditor(editor.inferenceType));
+            }}
+          >
+            Cancelar edición
+          </button>
+        )}
       </div>
-      <form onSubmit={create} className="stack-form" aria-labelledby="fuzzy-title">
+      <form onSubmit={saveSystem} className="stack-form" aria-labelledby="fuzzy-title">
         <label htmlFor="fuzzy-name">Nombre</label>
         <input
           id="fuzzy-name"
-          value={name}
-          onChange={(event) => setName(event.target.value)}
+          value={editor.name}
+          onChange={(event) => updateEditor({ name: event.target.value })}
           required
         />
         <label htmlFor="fuzzy-type">Tipo de inferencia</label>
         <select
           id="fuzzy-type"
-          value={inferenceType}
-          onChange={(event) => setInferenceType(event.target.value as "mamdani" | "tsk")}
+          value={editor.inferenceType}
+          disabled={editingId !== null}
+          onChange={(event) => {
+            const type = event.target.value as "mamdani" | "tsk";
+            if (editingId) {
+              return;
+            }
+            setEditor(defaultEditor(type));
+          }}
         >
           <option value="mamdani">Mamdani</option>
           <option value="tsk">TSK</option>
         </select>
-        <fieldset>
-          <legend>Entrada «error»</legend>
-          <label htmlFor="input-min">Universo mínimo</label>
-          <input
-            id="input-min"
-            type="number"
-            step="any"
-            value={inputMin}
-            onChange={(event) => setInputMin(event.target.value)}
-          />
-          <label htmlFor="input-max">Universo máximo</label>
-          <input
-            id="input-max"
-            type="number"
-            step="any"
-            value={inputMax}
-            onChange={(event) => setInputMax(event.target.value)}
-          />
-          <TermRows
-            prefix="input"
-            title="Términos de entrada"
-            terms={inputTerms}
-            onChange={setInputTerms}
-            onField={(index, field, value) =>
-              updateTerm(inputTerms, setInputTerms, index, field, value)
-            }
-          />
-        </fieldset>
-        <fieldset>
-          <legend>Salida «control»</legend>
-          <label htmlFor="output-min">Universo mínimo</label>
-          <input
-            id="output-min"
-            type="number"
-            step="any"
-            value={outputMin}
-            onChange={(event) => setOutputMin(event.target.value)}
-          />
-          <label htmlFor="output-max">Universo máximo</label>
-          <input
-            id="output-max"
-            type="number"
-            step="any"
-            value={outputMax}
-            onChange={(event) => setOutputMax(event.target.value)}
-          />
-          {inferenceType === "mamdani" && (
+        <details>
+          <summary>Configuración de inferencia</summary>
+          <label htmlFor="fuzzy-and">Conjunción (AND)</label>
+          <select
+            id="fuzzy-and"
+            value={editor.andMethod}
+            onChange={(event) => updateEditor({ andMethod: event.target.value })}
+          >
+            <option value="min">min</option>
+            <option value="product">product</option>
+          </select>
+          <label htmlFor="fuzzy-or">Disyunción (OR)</label>
+          <select
+            id="fuzzy-or"
+            value={editor.orMethod}
+            onChange={(event) => updateEditor({ orMethod: event.target.value })}
+          >
+            <option value="max">max</option>
+          </select>
+          <label htmlFor="fuzzy-negation">Negación</label>
+          <select
+            id="fuzzy-negation"
+            value={editor.negationMethod}
+            onChange={(event) => updateEditor({ negationMethod: event.target.value })}
+          >
+            <option value="standard">standard</option>
+          </select>
+          {editor.inferenceType === "mamdani" ? (
             <>
-              <label htmlFor="fuzzy-defuzz">Defuzzificación</label>
+              <label htmlFor="fuzzy-implication">Implicación</label>
               <select
-                id="fuzzy-defuzz"
-                value={defuzz}
-                onChange={(event) => setDefuzz(event.target.value)}
+                id="fuzzy-implication"
+                value={editor.implicationMethod}
+                onChange={(event) => updateEditor({ implicationMethod: event.target.value })}
               >
-                <option value="centroid">centroid</option>
-                <option value="bisector">bisector</option>
-                <option value="mom">mom</option>
-                <option value="som">som</option>
-                <option value="lom">lom</option>
+                <option value="min">min</option>
+                <option value="product">product</option>
               </select>
-              <TermRows
-                prefix="output"
-                title="Términos de salida"
-                terms={outputTerms}
-                onChange={setOutputTerms}
-                onField={(index, field, value) =>
-                  updateTerm(outputTerms, setOutputTerms, index, field, value)
-                }
+              <label htmlFor="fuzzy-aggregation">Agregación</label>
+              <select
+                id="fuzzy-aggregation"
+                value={editor.aggregationMethod}
+                onChange={(event) => updateEditor({ aggregationMethod: event.target.value })}
+              >
+                <option value="max">max</option>
+              </select>
+              <label htmlFor="fuzzy-resolution">Resolución de salida</label>
+              <input
+                id="fuzzy-resolution"
+                type="number"
+                min="2"
+                step="1"
+                value={editor.outputResolution}
+                onChange={(event) => updateEditor({ outputResolution: event.target.value })}
               />
             </>
-          )}
-        </fieldset>
-        <fieldset>
-          <legend>Reglas</legend>
-          {rules.map((rule, index) => (
-            <div key={`rule-${index}`} className="rule-card">
-              <label htmlFor={`rule-label-${index}`}>Etiqueta</label>
-              <input
-                id={`rule-label-${index}`}
-                value={rule.label}
-                onChange={(event) => updateRule(index, "label", event.target.value)}
-              />
-              <label htmlFor={`rule-input-${index}`}>Antecedente (término de error)</label>
+          ) : (
+            <>
+              <label htmlFor="fuzzy-tsk-aggregation">Agregación TSK</label>
               <select
-                id={`rule-input-${index}`}
-                value={rule.inputTerm}
-                onChange={(event) => updateRule(index, "inputTerm", event.target.value)}
+                id="fuzzy-tsk-aggregation"
+                value={editor.tskAggregation}
+                onChange={(event) => updateEditor({ tskAggregation: event.target.value })}
               >
-                {inputTerms.map((term) => (
-                  <option key={term.label} value={term.label}>
-                    {term.label}
-                  </option>
-                ))}
+                <option value="weighted_average">weighted_average</option>
               </select>
-              {inferenceType === "mamdani" ? (
-                <>
-                  <label htmlFor={`rule-output-${index}`}>Consecuente (término de salida)</label>
-                  <select
-                    id={`rule-output-${index}`}
-                    value={rule.outputTerm}
-                    onChange={(event) => updateRule(index, "outputTerm", event.target.value)}
-                  >
-                    {outputTerms.map((term) => (
-                      <option key={term.label} value={term.label}>
-                        {term.label}
-                      </option>
-                    ))}
-                  </select>
-                </>
-              ) : (
-                <>
-                  <label htmlFor={`rule-constant-${index}`}>Constante TSK</label>
-                  <input
-                    id={`rule-constant-${index}`}
-                    type="number"
-                    step="any"
-                    value={rule.constant}
-                    onChange={(event) => updateRule(index, "constant", event.target.value)}
-                  />
-                  <label htmlFor={`rule-coefficient-${index}`}>Coeficiente de error</label>
-                  <input
-                    id={`rule-coefficient-${index}`}
-                    type="number"
-                    step="any"
-                    value={rule.coefficient}
-                    onChange={(event) => updateRule(index, "coefficient", event.target.value)}
-                  />
-                </>
-              )}
-              <label htmlFor={`rule-weight-${index}`}>Peso</label>
+            </>
+          )}
+          <label htmlFor="fuzzy-out-of-range">Entrada fuera de rango</label>
+          <select
+            id="fuzzy-out-of-range"
+            value={editor.outOfRangePolicy}
+            onChange={(event) => updateEditor({ outOfRangePolicy: event.target.value })}
+          >
+            <option value="error">error</option>
+            <option value="clip">clip</option>
+          </select>
+        </details>
+        <fieldset>
+          <legend>Entradas ({editor.inputs.length})</legend>
+          {editor.inputs.map((variable, index) => (
+            <div key={variable.key} className="variable-card">
+              <label htmlFor={`input-name-${index}`}>Nombre</label>
               <input
-                id={`rule-weight-${index}`}
+                id={`input-name-${index}`}
+                value={variable.name}
+                onChange={(event) =>
+                  replaceVariable("inputs", index, {
+                    ...variable,
+                    name: event.target.value,
+                  })
+                }
+                required
+              />
+              <label htmlFor={`input-unit-${index}`}>Unidad (opcional)</label>
+              <input
+                id={`input-unit-${index}`}
+                value={variable.unit}
+                onChange={(event) =>
+                  replaceVariable("inputs", index, {
+                    ...variable,
+                    unit: event.target.value,
+                  })
+                }
+              />
+              <label htmlFor={`input-min-${index}`}>Universo mínimo</label>
+              <input
+                id={`input-min-${index}`}
                 type="number"
                 step="any"
-                min="0"
-                max="1"
-                value={rule.weight}
-                onChange={(event) => updateRule(index, "weight", event.target.value)}
+                value={variable.universeMin}
+                onChange={(event) =>
+                  replaceVariable("inputs", index, {
+                    ...variable,
+                    universeMin: event.target.value,
+                  })
+                }
               />
+              <label htmlFor={`input-max-${index}`}>Universo máximo</label>
+              <input
+                id={`input-max-${index}`}
+                type="number"
+                step="any"
+                value={variable.universeMax}
+                onChange={(event) =>
+                  replaceVariable("inputs", index, {
+                    ...variable,
+                    universeMax: event.target.value,
+                  })
+                }
+              />
+              <TermRows
+                prefix={`input-${index}`}
+                title="Términos de entrada"
+                terms={variable.terms}
+                onField={(termIndex, field, value) =>
+                  updateTerm("inputs", index, termIndex, field, value)
+                }
+                onAdd={() => addTerm("inputs", index)}
+                onRemove={(termIndex) => removeTerm("inputs", index, termIndex)}
+              />
+              <button type="button" onClick={() => removeVariable("inputs", index)}>
+                Quitar entrada
+              </button>
+            </div>
+          ))}
+          <button type="button" onClick={() => addVariable("inputs")}>
+            Añadir entrada
+          </button>
+        </fieldset>
+        <fieldset>
+          <legend>Salidas ({editor.outputs.length})</legend>
+          {editor.outputs.map((variable, index) => (
+            <div key={variable.key} className="variable-card">
+              <label htmlFor={`output-name-${index}`}>Nombre</label>
+              <input
+                id={`output-name-${index}`}
+                value={variable.name}
+                onChange={(event) =>
+                  replaceVariable("outputs", index, {
+                    ...variable,
+                    name: event.target.value,
+                  })
+                }
+                required
+              />
+              <label htmlFor={`output-unit-${index}`}>Unidad (opcional)</label>
+              <input
+                id={`output-unit-${index}`}
+                value={variable.unit}
+                onChange={(event) =>
+                  replaceVariable("outputs", index, {
+                    ...variable,
+                    unit: event.target.value,
+                  })
+                }
+              />
+              <label htmlFor={`output-min-${index}`}>Universo mínimo</label>
+              <input
+                id={`output-min-${index}`}
+                type="number"
+                step="any"
+                value={variable.universeMin}
+                onChange={(event) =>
+                  replaceVariable("outputs", index, {
+                    ...variable,
+                    universeMin: event.target.value,
+                  })
+                }
+              />
+              <label htmlFor={`output-max-${index}`}>Universo máximo</label>
+              <input
+                id={`output-max-${index}`}
+                type="number"
+                step="any"
+                value={variable.universeMax}
+                onChange={(event) =>
+                  replaceVariable("outputs", index, {
+                    ...variable,
+                    universeMax: event.target.value,
+                  })
+                }
+              />
+              {editor.inferenceType === "mamdani" ? (
+                <>
+                  <label htmlFor={`output-defuzz-${index}`}>Defuzzificación</label>
+                  <select
+                    id={`output-defuzz-${index}`}
+                    value={variable.defuzzMethod}
+                    onChange={(event) =>
+                      replaceVariable("outputs", index, {
+                        ...variable,
+                        defuzzMethod: event.target.value,
+                      })
+                    }
+                  >
+                    <option value="centroid">centroid</option>
+                    <option value="bisector">bisector</option>
+                    <option value="mom">mom</option>
+                    <option value="som">som</option>
+                    <option value="lom">lom</option>
+                  </select>
+                  <TermRows
+                    prefix={`output-${index}`}
+                    title="Términos de salida"
+                    terms={variable.terms}
+                    onField={(termIndex, field, value) =>
+                      updateTerm("outputs", index, termIndex, field, value)
+                    }
+                    onAdd={() => addTerm("outputs", index)}
+                    onRemove={(termIndex) => removeTerm("outputs", index, termIndex)}
+                  />
+                </>
+              ) : (
+                <p className="hint">
+                  Las salidas TSK no tienen términos ni defuzzificación; se combinan por
+                  promedio ponderado de los consecuentes.
+                </p>
+              )}
+              <button type="button" onClick={() => removeVariable("outputs", index)}>
+                Quitar salida
+              </button>
+            </div>
+          ))}
+          <button type="button" onClick={() => addVariable("outputs")}>
+            Añadir salida
+          </button>
+        </fieldset>
+        <fieldset>
+          <legend>Reglas ({editor.rules.length})</legend>
+          {editor.rules.map((rule, ruleIndex) => (
+            <div key={`rule-${ruleIndex}`} className="rule-card">
+              <label htmlFor={`rule-label-${ruleIndex}`}>Etiqueta</label>
+              <input
+                id={`rule-label-${ruleIndex}`}
+                value={rule.label}
+                onChange={(event) => updateRule(ruleIndex, { label: event.target.value })}
+              />
+              <label htmlFor={`rule-connector-${ruleIndex}`}>Conector</label>
+              <select
+                id={`rule-connector-${ruleIndex}`}
+                value={rule.connector}
+                onChange={(event) =>
+                  updateRule(ruleIndex, { connector: event.target.value as "and" | "or" })
+                }
+              >
+                <option value="and">AND</option>
+                <option value="or">OR</option>
+              </select>
+              <label className="checkbox-label">
+                <input
+                  type="checkbox"
+                  checked={rule.enabled}
+                  onChange={(event) =>
+                    updateRule(ruleIndex, { enabled: event.target.checked })
+                  }
+                />{" "}
+                Regla habilitada
+              </label>
+              <h4>Antecedentes</h4>
+              {rule.antecedents.map((antecedent, antecedentIndex) => {
+                const inputVariable = editor.inputs.find(
+                  (variable) => variable.name === antecedent.variable,
+                );
+                return (
+                  <div key={`antecedent-${ruleIndex}-${antecedentIndex}`}>
+                    <label htmlFor={`antecedent-variable-${ruleIndex}-${antecedentIndex}`}>
+                      Variable
+                    </label>
+                    <select
+                      id={`antecedent-variable-${ruleIndex}-${antecedentIndex}`}
+                      value={antecedent.variable}
+                      onChange={(event) => {
+                        const nextVariable = event.target.value;
+                        const target = editor.inputs.find(
+                          (variable) => variable.name === nextVariable,
+                        );
+                        updateAntecedent(ruleIndex, antecedentIndex, {
+                          variable: nextVariable,
+                          term: target?.terms[0]?.label ?? "",
+                        });
+                      }}
+                    >
+                      {editor.inputs.map((variable) => (
+                        <option key={variable.key} value={variable.name}>
+                          {variable.name}
+                        </option>
+                      ))}
+                    </select>
+                    <label htmlFor={`antecedent-term-${ruleIndex}-${antecedentIndex}`}>
+                      Término
+                    </label>
+                    <select
+                      id={`antecedent-term-${ruleIndex}-${antecedentIndex}`}
+                      value={antecedent.term}
+                      onChange={(event) =>
+                        updateAntecedent(ruleIndex, antecedentIndex, {
+                          term: event.target.value,
+                        })
+                      }
+                    >
+                      {(inputVariable?.terms ?? []).map((term) => (
+                        <option key={term.label} value={term.label}>
+                          {term.label}
+                        </option>
+                      ))}
+                    </select>
+                    <label className="checkbox-label">
+                      <input
+                        type="checkbox"
+                        checked={antecedent.negated}
+                        onChange={(event) =>
+                          updateAntecedent(ruleIndex, antecedentIndex, {
+                            negated: event.target.checked,
+                          })
+                        }
+                      />{" "}
+                      Negado
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateRule(ruleIndex, {
+                          antecedents: rule.antecedents.filter(
+                            (_, position) => position !== antecedentIndex,
+                          ),
+                        })
+                      }
+                    >
+                      Quitar antecedente
+                    </button>
+                  </div>
+                );
+              })}
               <button
                 type="button"
-                onClick={() => setRules(rules.filter((_, position) => position !== index))}
+                onClick={() => {
+                  const firstInput = editor.inputs[0];
+                  if (!firstInput) {
+                    return;
+                  }
+                  updateRule(ruleIndex, {
+                    antecedents: [
+                      ...rule.antecedents,
+                      {
+                        variable: firstInput.name,
+                        term: firstInput.terms[0]?.label ?? "",
+                        negated: false,
+                      },
+                    ],
+                  });
+                }}
+              >
+                Añadir antecedente
+              </button>
+              <h4>Consecuentes</h4>
+              {rule.consequents.map((consequent, consequentIndex) => {
+                const outputVariable = editor.outputs.find(
+                  (variable) => variable.name === consequent.variable,
+                );
+                return (
+                  <div key={`consequent-${ruleIndex}-${consequentIndex}`}>
+                    <label
+                      htmlFor={`consequent-variable-${ruleIndex}-${consequentIndex}`}
+                    >
+                      Variable de salida
+                    </label>
+                    <select
+                      id={`consequent-variable-${ruleIndex}-${consequentIndex}`}
+                      value={consequent.variable}
+                      onChange={(event) => {
+                        const nextVariable = event.target.value;
+                        const target = editor.outputs.find(
+                          (variable) => variable.name === nextVariable,
+                        );
+                        updateConsequent(ruleIndex, consequentIndex, {
+                          variable: nextVariable,
+                          term: target?.terms[0]?.label ?? "",
+                        });
+                      }}
+                    >
+                      {editor.outputs.map((variable) => (
+                        <option key={variable.key} value={variable.name}>
+                          {variable.name}
+                        </option>
+                      ))}
+                    </select>
+                    {editor.inferenceType === "mamdani" ? (
+                      <>
+                        <label
+                          htmlFor={`consequent-term-${ruleIndex}-${consequentIndex}`}
+                        >
+                          Término
+                        </label>
+                        <select
+                          id={`consequent-term-${ruleIndex}-${consequentIndex}`}
+                          value={consequent.term}
+                          onChange={(event) =>
+                            updateConsequent(ruleIndex, consequentIndex, {
+                              term: event.target.value,
+                            })
+                          }
+                        >
+                          {(outputVariable?.terms ?? []).map((term) => (
+                            <option key={term.label} value={term.label}>
+                              {term.label}
+                            </option>
+                          ))}
+                        </select>
+                      </>
+                    ) : (
+                      <>
+                        <label
+                          htmlFor={`consequent-kind-${ruleIndex}-${consequentIndex}`}
+                        >
+                          Tipo de consecuente
+                        </label>
+                        <select
+                          id={`consequent-kind-${ruleIndex}-${consequentIndex}`}
+                          value={consequent.kind}
+                          onChange={(event) =>
+                            updateConsequent(ruleIndex, consequentIndex, {
+                              kind: event.target.value as "constant" | "linear",
+                            })
+                          }
+                        >
+                          <option value="constant">Constante</option>
+                          <option value="linear">Lineal</option>
+                        </select>
+                        <label
+                          htmlFor={`consequent-constant-${ruleIndex}-${consequentIndex}`}
+                        >
+                          Constante
+                        </label>
+                        <input
+                          id={`consequent-constant-${ruleIndex}-${consequentIndex}`}
+                          type="number"
+                          step="any"
+                          value={consequent.constant}
+                          onChange={(event) =>
+                            updateConsequent(ruleIndex, consequentIndex, {
+                              constant: event.target.value,
+                            })
+                          }
+                        />
+                        {consequent.kind === "linear" &&
+                          editor.inputs.map((input) => (
+                            <div key={input.key}>
+                              <label
+                                htmlFor={`consequent-coeff-${ruleIndex}-${consequentIndex}-${input.key}`}
+                              >
+                                Coeficiente de {input.name}
+                              </label>
+                              <input
+                                id={`consequent-coeff-${ruleIndex}-${consequentIndex}-${input.key}`}
+                                type="number"
+                                step="any"
+                                value={consequent.coefficients[input.name] ?? "0"}
+                                onChange={(event) =>
+                                  updateConsequent(ruleIndex, consequentIndex, {
+                                    coefficients: {
+                                      ...consequent.coefficients,
+                                      [input.name]: event.target.value,
+                                    },
+                                  })
+                                }
+                              />
+                            </div>
+                          ))}
+                      </>
+                    )}
+                    <label htmlFor={`consequent-weight-${ruleIndex}-${consequentIndex}`}>
+                      Peso
+                    </label>
+                    <input
+                      id={`consequent-weight-${ruleIndex}-${consequentIndex}`}
+                      type="number"
+                      step="any"
+                      min="0"
+                      max="1"
+                      value={consequent.weight}
+                      onChange={(event) =>
+                        updateConsequent(ruleIndex, consequentIndex, {
+                          weight: event.target.value,
+                        })
+                      }
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateRule(ruleIndex, {
+                          consequents: rule.consequents.filter(
+                            (_, position) => position !== consequentIndex,
+                          ),
+                        })
+                      }
+                    >
+                      Quitar consecuente
+                    </button>
+                  </div>
+                );
+              })}
+              <button
+                type="button"
+                onClick={() => {
+                  const firstOutput = editor.outputs[0];
+                  if (!firstOutput) {
+                    return;
+                  }
+                  updateRule(ruleIndex, {
+                    consequents: [
+                      ...rule.consequents,
+                      {
+                        variable: firstOutput.name,
+                        kind: editor.inferenceType === "mamdani" ? "mamdani" : "constant",
+                        term: firstOutput.terms[0]?.label ?? "",
+                        constant: "0",
+                        coefficients: Object.fromEntries(
+                          editor.inputs.map((input) => [input.name, "0"]),
+                        ),
+                        weight: "1",
+                      },
+                    ],
+                  });
+                }}
+              >
+                Añadir consecuente
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setEditor((current) => ({
+                    ...current,
+                    rules: current.rules.filter((_, position) => position !== ruleIndex),
+                  }))
+                }
               >
                 Quitar regla
               </button>
@@ -940,25 +1929,17 @@ export default function FuzzySystemsPanel({
           ))}
           <button
             type="button"
-            onClick={() =>
-              setRules([
-                ...rules,
-                {
-                  label: `Regla ${rules.length + 1}`,
-                  inputTerm: inputTerms[0]?.label ?? "",
-                  outputTerm: outputTerms[0]?.label ?? "",
-                  constant: "0",
-                  coefficient: "0",
-                  weight: "1",
-                },
-              ])
-            }
+            onClick={() => setEditor((current) => ({ ...current, rules: [...current.rules, newRule()] }))}
           >
             Añadir regla
           </button>
         </fieldset>
         <button type="submit" disabled={busy}>
-          {busy ? "Guardando…" : "Crear sistema difuso"}
+          {busy
+            ? "Guardando…"
+            : editingId
+              ? "Actualizar sistema difuso"
+              : "Crear sistema difuso"}
         </button>
       </form>
       {error && (
@@ -986,14 +1967,24 @@ export default function FuzzySystemsPanel({
             </option>
           ))}
         </select>
-        <label htmlFor="evaluate-error">Error</label>
-        <input
-          id="evaluate-error"
-          type="number"
-          step="any"
-          value={evaluateErrorValue}
-          onChange={(event) => setEvaluateErrorValue(event.target.value)}
-        />
+        {evaluateSystem &&
+          evaluateSystem.inputs.map((variable) => (
+            <div key={variable.name}>
+              <label htmlFor={`evaluate-${variable.name}`}>{variable.name}</label>
+              <input
+                id={`evaluate-${variable.name}`}
+                type="number"
+                step="any"
+                value={evaluateInputs[variable.name] ?? "0"}
+                onChange={(event) =>
+                  setEvaluateInputs((current) => ({
+                    ...current,
+                    [variable.name]: event.target.value,
+                  }))
+                }
+              />
+            </div>
+          ))}
         <button type="submit" disabled={!evaluateId}>
           Evaluar
         </button>
@@ -1015,10 +2006,16 @@ export default function FuzzySystemsPanel({
               .join(", ")}
           </p>
           {evaluation.trace && (
-            <p>
-              Traza disponible con{" "}
-              {Array.isArray(evaluation.trace.rules) ? evaluation.trace.rules.length : 0} reglas.
-            </p>
+            <details>
+              <summary>
+                Traza de inferencia (
+                {Array.isArray(evaluation.trace.rules)
+                  ? evaluation.trace.rules.length
+                  : 0}{" "}
+                reglas)
+              </summary>
+              <pre>{JSON.stringify(evaluation.trace, null, 2)}</pre>
+            </details>
           )}
         </div>
       )}
@@ -1030,14 +2027,16 @@ function TermRows({
   prefix,
   title,
   terms,
-  onChange,
   onField,
+  onAdd,
+  onRemove,
 }: {
   prefix: string;
   title: string;
   terms: TermForm[];
-  onChange: (terms: TermForm[]) => void;
   onField: (index: number, field: keyof TermForm, value: string) => void;
+  onAdd: () => void;
+  onRemove: (index: number) => void;
 }) {
   return (
     <div>
@@ -1068,23 +2067,12 @@ function TermRows({
             value={term.parameters}
             onChange={(event) => onField(index, "parameters", event.target.value)}
           />
-          <button
-            type="button"
-            onClick={() => onChange(terms.filter((_, position) => position !== index))}
-          >
+          <button type="button" onClick={() => onRemove(index)}>
             Quitar término
           </button>
         </div>
       ))}
-      <button
-        type="button"
-        onClick={() =>
-          onChange([
-            ...terms,
-            { label: `term_${terms.length + 1}`, kind: "trimf", parameters: "0, 1, 2" },
-          ])
-        }
-      >
+      <button type="button" onClick={onAdd}>
         Añadir término
       </button>
     </div>

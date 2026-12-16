@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Protocol, runtime_checkable
 
-from ..control import Controller, StateSpaceModel, TimeDomain
+from ..control import Controller, SignalConditioner, StateSpaceModel, TimeDomain
 
 
 class ReferenceSignal(Protocol):
@@ -75,6 +75,8 @@ class SimulationScenario:
     step: float
     initial_state: tuple[float, ...] = ()
     solver_options: SolverOptions = field(default_factory=SolverOptions)
+    sensor: SignalConditioner | None = None
+    actuator: SignalConditioner | None = None
 
 
 @dataclass(frozen=True)

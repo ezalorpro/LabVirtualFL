@@ -44,6 +44,18 @@ export default function SimulationsPanel({
   const [finalValue, setFinalValue] = useState("1");
   const [stepTime, setStepTime] = useState("0");
   const [initialState, setInitialState] = useState("");
+  const [sensorEnabled, setSensorEnabled] = useState(false);
+  const [sensorGain, setSensorGain] = useState("1");
+  const [sensorBias, setSensorBias] = useState("0");
+  const [sensorTau, setSensorTau] = useState("");
+  const [sensorMin, setSensorMin] = useState("");
+  const [sensorMax, setSensorMax] = useState("");
+  const [actuatorEnabled, setActuatorEnabled] = useState(false);
+  const [actuatorGain, setActuatorGain] = useState("1");
+  const [actuatorBias, setActuatorBias] = useState("0");
+  const [actuatorTau, setActuatorTau] = useState("");
+  const [actuatorMin, setActuatorMin] = useState("");
+  const [actuatorMax, setActuatorMax] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [selectedId, setSelectedId] = useState("");
@@ -110,6 +122,23 @@ export default function SimulationsPanel({
     setError(null);
     setBusy(true);
     try {
+      const conditioner = (
+        enabled: boolean,
+        gain: string,
+        bias: string,
+        tau: string,
+        min: string,
+        max: string,
+      ) =>
+        enabled
+          ? {
+              gain: Number(gain),
+              bias: Number(bias),
+              minimum: min.trim() === "" ? null : Number(min),
+              maximum: max.trim() === "" ? null : Number(max),
+              filter_time_constant: tau.trim() === "" ? null : Number(tau),
+            }
+          : null;
       const created = await api.createSimulation(projectId, {
         name,
         plant_id: plantId,
@@ -123,6 +152,22 @@ export default function SimulationsPanel({
         },
         initial_state: parseState(initialState),
         solver_options: {},
+        sensor: conditioner(
+          sensorEnabled,
+          sensorGain,
+          sensorBias,
+          sensorTau,
+          sensorMin,
+          sensorMax,
+        ),
+        actuator: conditioner(
+          actuatorEnabled,
+          actuatorGain,
+          actuatorBias,
+          actuatorTau,
+          actuatorMin,
+          actuatorMax,
+        ),
       });
       setSelectedId(created.id);
       await onChanged();
@@ -243,6 +288,113 @@ export default function SimulationsPanel({
         <p id="simulation-initial-state-hint" className="hint">
           Números separados por comas; deja vacío para el estado inicial por defecto.
         </p>
+        <fieldset>
+          <legend>Bloques opcionales de planta</legend>
+          <label className="checkbox-label">
+            <input
+              type="checkbox"
+              checked={sensorEnabled}
+              onChange={(event) => setSensorEnabled(event.target.checked)}
+            />{" "}
+            Activar bloque de sensor
+          </label>
+          {sensorEnabled && (
+            <>
+              <label htmlFor="sensor-gain">Ganancia del sensor</label>
+              <input
+                id="sensor-gain"
+                type="number"
+                step="any"
+                value={sensorGain}
+                onChange={(event) => setSensorGain(event.target.value)}
+              />
+              <label htmlFor="sensor-bias">Sesgo del sensor</label>
+              <input
+                id="sensor-bias"
+                type="number"
+                step="any"
+                value={sensorBias}
+                onChange={(event) => setSensorBias(event.target.value)}
+              />
+              <label htmlFor="sensor-tau">Filtro del sensor (constante de tiempo)</label>
+              <input
+                id="sensor-tau"
+                type="number"
+                step="any"
+                value={sensorTau}
+                onChange={(event) => setSensorTau(event.target.value)}
+              />
+              <label htmlFor="sensor-min">Saturación mínima del sensor</label>
+              <input
+                id="sensor-min"
+                type="number"
+                step="any"
+                value={sensorMin}
+                onChange={(event) => setSensorMin(event.target.value)}
+              />
+              <label htmlFor="sensor-max">Saturación máxima del sensor</label>
+              <input
+                id="sensor-max"
+                type="number"
+                step="any"
+                value={sensorMax}
+                onChange={(event) => setSensorMax(event.target.value)}
+              />
+            </>
+          )}
+          <label className="checkbox-label">
+            <input
+              type="checkbox"
+              checked={actuatorEnabled}
+              onChange={(event) => setActuatorEnabled(event.target.checked)}
+            />{" "}
+            Activar bloque de actuador
+          </label>
+          {actuatorEnabled && (
+            <>
+              <label htmlFor="actuator-gain">Ganancia del actuador</label>
+              <input
+                id="actuator-gain"
+                type="number"
+                step="any"
+                value={actuatorGain}
+                onChange={(event) => setActuatorGain(event.target.value)}
+              />
+              <label htmlFor="actuator-bias">Sesgo del actuador</label>
+              <input
+                id="actuator-bias"
+                type="number"
+                step="any"
+                value={actuatorBias}
+                onChange={(event) => setActuatorBias(event.target.value)}
+              />
+              <label htmlFor="actuator-tau">Filtro del actuador (constante de tiempo)</label>
+              <input
+                id="actuator-tau"
+                type="number"
+                step="any"
+                value={actuatorTau}
+                onChange={(event) => setActuatorTau(event.target.value)}
+              />
+              <label htmlFor="actuator-min">Saturación mínima del actuador</label>
+              <input
+                id="actuator-min"
+                type="number"
+                step="any"
+                value={actuatorMin}
+                onChange={(event) => setActuatorMin(event.target.value)}
+              />
+              <label htmlFor="actuator-max">Saturación máxima del actuador</label>
+              <input
+                id="actuator-max"
+                type="number"
+                step="any"
+                value={actuatorMax}
+                onChange={(event) => setActuatorMax(event.target.value)}
+              />
+            </>
+          )}
+        </fieldset>
         <button type="submit" disabled={busy}>
           {busy ? "Encolando…" : "Crear y encolar simulación"}
         </button>
@@ -362,6 +514,7 @@ export default function SimulationsPanel({
                       <th scope="col">Referencia</th>
                       <th scope="col">Salida</th>
                       <th scope="col">Control</th>
+                      <th scope="col">Control aplicado</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -373,6 +526,9 @@ export default function SimulationsPanel({
                         </td>
                         <td data-label="Salida">{result.result.output[index].toFixed(4)}</td>
                         <td data-label="Control">{result.result.control[index].toFixed(4)}</td>
+                        <td data-label="Control aplicado">
+                          {result.result.applied_control[index].toFixed(4)}
+                        </td>
                       </tr>
                     ))}
                   </tbody>

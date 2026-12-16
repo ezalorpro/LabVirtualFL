@@ -87,3 +87,26 @@ def test_compare_finished_simulations(client: TestClient, api_app: FastAPI) -> N
     )
     assert cross.status_code == 404
     assert cross.json()["code"] == "simulacion_no_encontrada"
+
+    exported = client.post(
+        f"/api/v1/projects/{project_id}/comparisons",
+        params={"download": "true", "format": "json"},
+        json={"simulation_ids": ids},
+    )
+    assert exported.status_code == 200, exported.text
+    assert "attachment" in exported.headers["content-disposition"]
+    assert exported.headers["content-disposition"].endswith('comparison.json"')
+    assert len(exported.json()["simulations"]) == 2
+
+    csv_export = client.post(
+        f"/api/v1/projects/{project_id}/comparisons",
+        params={"download": "true", "format": "csv"},
+        json={"simulation_ids": ids},
+    )
+    assert csv_export.status_code == 200, csv_export.text
+    assert "attachment" in csv_export.headers["content-disposition"]
+    assert csv_export.headers["content-type"].startswith("text/csv")
+    lines = csv_export.text.strip().splitlines()
+    assert lines[0].startswith("simulation_id,simulation_name,time")
+    assert len(lines) == 1 + 6 + 11
+    assert "applied_control" in lines[0]

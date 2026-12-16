@@ -21,9 +21,15 @@ from labvirtual.application.ports import Repository
 from labvirtual.application.simulations import (
     PlantRealizer,
     controller_from_definition,
+    plant_from_record,
     resolve_simulation,
 )
-from labvirtual.domain.control import ControlValidationError, TimeDomain, TransferFunctionPlant
+from labvirtual.domain.control import (
+    ControlValidationError,
+    StateSpaceModel,
+    TimeDomain,
+    TransferFunctionPlant,
+)
 from labvirtual.domain.errors import DomainError
 from labvirtual.domain.fuzzy import build_engine
 
@@ -122,6 +128,7 @@ def _transfer_definition(
     time_domain: str,
     sample_time: float | None,
     delay_samples: int,
+    delay_seconds: float,
 ) -> tuple[TransferFunctionPlant, dict[str, Any]]:
     try:
         domain = TimeDomain(time_domain)
@@ -136,13 +143,71 @@ def _transfer_definition(
         time_domain=domain,
         sample_time=sample_time,
         delay_samples=delay_samples,
+        delay_seconds=delay_seconds,
     )
     return plant, {
         "numerator": list(plant.numerator),
         "denominator": list(plant.denominator),
         "sample_time": plant.sample_time,
         "delay_samples": plant.delay_samples,
+        "delay_seconds": plant.delay_seconds,
     }
+
+
+def _state_space_definition(
+    *,
+    a: Sequence[Sequence[float]] | None,
+    b: Sequence[Sequence[float]] | None,
+    c: Sequence[Sequence[float]] | None,
+    d: Sequence[Sequence[float]] | None,
+    time_domain: str,
+    sample_time: float | None,
+    delay_samples: int,
+    delay_seconds: float,
+) -> tuple[StateSpaceModel, dict[str, Any]]:
+    try:
+        domain = TimeDomain(time_domain)
+    except ValueError as exc:
+        raise ControlValidationError(
+            f"Dominio temporal desconocido: {time_domain!r}.",
+            code="dominio_temporal_desconocido",
+        ) from exc
+    if a is None or b is None or c is None or d is None:
+        raise ControlValidationError(
+            "Una planta en espacio de estados requiere las matrices A, B, C y D.",
+            code="planta_invalida",
+        )
+    try:
+        model = StateSpaceModel(
+            A=tuple(tuple(float(value) for value in row) for row in a),
+            B=tuple(tuple(float(value) for value in row) for row in b),
+            C=tuple(tuple(float(value) for value in row) for row in c),
+            D=tuple(tuple(float(value) for value in row) for row in d),
+            time_domain=domain,
+            sample_time=sample_time,
+            delay_samples=delay_samples,
+            delay_seconds=delay_seconds,
+        )
+    except (TypeError, ValueError) as exc:
+        raise ControlValidationError(
+            "Las matrices de la planta no son válidas.",
+            code="planta_invalida",
+        ) from exc
+    return model, {
+        "a": [list(row) for row in model.A],
+        "b": [list(row) for row in model.B],
+        "c": [list(row) for row in model.C],
+        "d": [list(row) for row in model.D],
+        "sample_time": model.sample_time,
+        "delay_samples": model.delay_samples,
+        "delay_seconds": model.delay_seconds,
+    }
+
+
+def _plant_delay_column(plant: TransferFunctionPlant | StateSpaceModel) -> float:
+    if plant.time_domain is TimeDomain.CONTINUOUS:
+        return float(plant.delay_seconds)
+    return float(plant.delay_samples)
 
 
 def list_plants(repository: Repository, project_id: str) -> list[PlantRecord]:
@@ -162,26 +227,51 @@ def create_plant(
     description: str | None,
     representation: str,
     time_domain: str,
-    numerator: Sequence[float],
-    denominator: Sequence[float],
+    numerator: Sequence[float] | None,
+    denominator: Sequence[float] | None,
     sample_time: float | None,
     delay_samples: int,
+    delay_seconds: float = 0.0,
+    a: Sequence[Sequence[float]] | None = None,
+    b: Sequence[Sequence[float]] | None = None,
+    c: Sequence[Sequence[float]] | None = None,
+    d: Sequence[Sequence[float]] | None = None,
 ) -> PlantRecord:
     _project_active(repository, project_id)
-    if representation != "transfer_function":
+    if representation not in {"transfer_function", "state_space"}:
         raise ControlValidationError(
             f"Representación de planta no soportada: {representation!r}.",
             code="representacion_no_soportada",
         )
     if not name.strip():
         raise ConflictError("El nombre de la planta no puede estar vacío.", code="nombre_invalido")
-    plant, definition = _transfer_definition(
-        numerator=numerator,
-        denominator=denominator,
-        time_domain=time_domain,
-        sample_time=sample_time,
-        delay_samples=delay_samples,
-    )
+    plant: TransferFunctionPlant | StateSpaceModel
+    definition: dict[str, Any]
+    if representation == "transfer_function":
+        if numerator is None or denominator is None:
+            raise ControlValidationError(
+                "Una función de transferencia requiere numerador y denominador.",
+                code="planta_invalida",
+            )
+        plant, definition = _transfer_definition(
+            numerator=numerator,
+            denominator=denominator,
+            time_domain=time_domain,
+            sample_time=sample_time,
+            delay_samples=delay_samples,
+            delay_seconds=delay_seconds,
+        )
+    else:
+        plant, definition = _state_space_definition(
+            a=a,
+            b=b,
+            c=c,
+            d=d,
+            time_domain=time_domain,
+            sample_time=sample_time,
+            delay_samples=delay_samples,
+            delay_seconds=delay_seconds,
+        )
     return repository.create_plant(
         project_id=project_id,
         name=name.strip(),
@@ -189,7 +279,7 @@ def create_plant(
         representation=representation,
         time_domain=plant.time_domain.value,
         definition=definition,
-        delay=float(plant.delay_samples),
+        delay=_plant_delay_column(plant),
     )
 
 
@@ -200,24 +290,75 @@ def update_plant(
 ) -> PlantRecord:
     existing = _plant_active(repository, plant_id)
     definition = dict(existing.definition)
+    representation = str(changes.get("representation", existing.representation))
+    if representation not in {"transfer_function", "state_space"}:
+        raise ControlValidationError(
+            f"Representación de planta no soportada: {representation!r}.",
+            code="representacion_no_soportada",
+        )
     time_domain = str(changes.get("time_domain", existing.time_domain))
-    numerator = changes.get("numerator", definition.get("numerator", []))
-    denominator = changes.get("denominator", definition.get("denominator", []))
     sample_time = changes.get("sample_time", definition.get("sample_time"))
+    if existing.time_domain == "discrete":
+        default_delay_samples = int(existing.delay)
+        default_delay_seconds = 0.0
+    else:
+        default_delay_samples = 0
+        default_delay_seconds = float(existing.delay)
     delay_samples = int(
-        changes.get("delay_samples", definition.get("delay_samples", existing.delay))
+        changes.get(
+            "delay_samples",
+            definition.get("delay_samples", default_delay_samples),
+        )
     )
-    plant, new_definition = _transfer_definition(
-        numerator=numerator,
-        denominator=denominator,
-        time_domain=time_domain,
-        sample_time=sample_time,
-        delay_samples=delay_samples,
+    delay_seconds = float(
+        changes.get("delay_seconds", definition.get("delay_seconds", default_delay_seconds))
     )
+    plant: TransferFunctionPlant | StateSpaceModel
+    new_definition: dict[str, Any]
+    if representation == "transfer_function":
+        numerator = changes.get(
+            "numerator",
+            definition.get("numerator") if existing.representation == representation else None,
+        )
+        denominator = changes.get(
+            "denominator",
+            definition.get("denominator") if existing.representation == representation else None,
+        )
+        if numerator is None or denominator is None:
+            raise ControlValidationError(
+                "Una función de transferencia requiere numerador y denominador.",
+                code="planta_invalida",
+            )
+        plant, new_definition = _transfer_definition(
+            numerator=numerator,
+            denominator=denominator,
+            time_domain=time_domain,
+            sample_time=sample_time,
+            delay_samples=delay_samples,
+            delay_seconds=delay_seconds,
+        )
+    else:
+        matrices: dict[str, Sequence[Sequence[float]] | None] = {}
+        for field in ("a", "b", "c", "d"):
+            matrices[field] = changes.get(
+                field,
+                definition.get(field) if existing.representation == representation else None,
+            )
+        plant, new_definition = _state_space_definition(
+            a=matrices["a"],
+            b=matrices["b"],
+            c=matrices["c"],
+            d=matrices["d"],
+            time_domain=time_domain,
+            sample_time=sample_time,
+            delay_samples=delay_samples,
+            delay_seconds=delay_seconds,
+        )
     updated_changes: dict[str, Any] = {
+        "representation": representation,
         "definition": new_definition,
         "time_domain": plant.time_domain.value,
-        "delay": float(plant.delay_samples),
+        "delay": _plant_delay_column(plant),
     }
     if "name" in changes:
         name = changes["name"]
@@ -238,6 +379,54 @@ def update_plant(
 def archive_plant(repository: Repository, plant_id: str) -> None:
     _plant_active(repository, plant_id)
     repository.archive_plant(plant_id)
+
+
+def discretize_plant_record(
+    repository: Repository,
+    plant_id: str,
+    *,
+    name: str,
+    description: str | None,
+    sample_time: float,
+    method: str,
+    discretizer: Any,
+) -> PlantRecord:
+    """Crea una planta discreta equivalente a partir de una continua."""
+
+    existing = _plant_active(repository, plant_id)
+    if not name.strip():
+        raise ConflictError("El nombre de la planta no puede estar vacío.", code="nombre_invalido")
+    source = plant_from_record(existing)
+    result = discretizer(source, sample_time=sample_time, method=method)
+    if isinstance(result, StateSpaceModel):
+        representation = "state_space"
+        definition = {
+            "a": [list(row) for row in result.A],
+            "b": [list(row) for row in result.B],
+            "c": [list(row) for row in result.C],
+            "d": [list(row) for row in result.D],
+            "sample_time": result.sample_time,
+            "delay_samples": result.delay_samples,
+            "delay_seconds": result.delay_seconds,
+        }
+    else:
+        representation = "transfer_function"
+        definition = {
+            "numerator": list(result.numerator),
+            "denominator": list(result.denominator),
+            "sample_time": result.sample_time,
+            "delay_samples": result.delay_samples,
+            "delay_seconds": result.delay_seconds,
+        }
+    return repository.create_plant(
+        project_id=existing.project_id,
+        name=name.strip(),
+        description=description,
+        representation=representation,
+        time_domain=result.time_domain.value,
+        definition=definition,
+        delay=_plant_delay_column(result),
+    )
 
 
 # Sistemas difusos --------------------------------------------------------------
@@ -312,10 +501,21 @@ def update_fuzzy_system(
     build_engine(system)
     candidate = replace(existing, name=name, description=description, system=system)
     for controller in repository.list_controllers(existing.project_id):
-        if controller.kind != "fuzzy" or controller.fuzzy_system_id != existing.id:
+        referenced_ids = (
+            [controller.fuzzy_system_id]
+            if controller.kind == "fuzzy"
+            else [fuzzy_id for _, fuzzy_id in controller.fuzzy_system_refs]
+        )
+        if existing.id not in referenced_ids:
             continue
         try:
-            controller_from_definition(controller.kind, controller.definition, candidate)
+            records = _controller_fuzzy_records(
+                repository,
+                controller,
+                override_id=existing.id,
+                override_record=candidate,
+            )
+            controller_from_definition(controller.kind, controller.definition, records)
         except DomainError as exc:
             raise ConflictError(
                 "El sistema difuso actualizado no es compatible con los controladores existentes.",
@@ -336,6 +536,104 @@ def update_fuzzy_system(
 
 
 # Controladores -----------------------------------------------------------------
+def _controller_fuzzy_records(
+    repository: Repository,
+    controller: ControllerRecord,
+    *,
+    override_id: str | None = None,
+    override_record: FuzzySystemRecord | None = None,
+) -> dict[str, FuzzySystemRecord]:
+    references = list(controller.fuzzy_system_refs)
+    if not references and controller.kind == "hybrid":
+        blocks = controller.definition.get("blocks")
+        if isinstance(blocks, list):
+            for block in blocks:
+                if (
+                    isinstance(block, Mapping)
+                    and block.get("type") == "fuzzy"
+                    and isinstance(block.get("id"), str)
+                    and isinstance(block.get("fuzzy_system_id"), str)
+                ):
+                    references.append((str(block["id"]), str(block["fuzzy_system_id"])))
+    if controller.kind == "fuzzy":
+        fuzzy_system_id = controller.fuzzy_system_id
+        if fuzzy_system_id is None and references:
+            fuzzy_system_id = references[0][1]
+        if fuzzy_system_id is None:
+            raise ConflictError(
+                "El controlador difuso no tiene sistema difuso asociado.",
+                code="controlador_invalido",
+            )
+        record = (
+            override_record
+            if fuzzy_system_id == override_id and override_record is not None
+            else _fuzzy_active(repository, fuzzy_system_id)
+        )
+        return {"fuzzy_system": record}
+    if controller.kind == "hybrid":
+        records: dict[str, FuzzySystemRecord] = {}
+        for role, fuzzy_system_id in references:
+            records[role] = (
+                override_record
+                if fuzzy_system_id == override_id and override_record is not None
+                else _fuzzy_active(repository, fuzzy_system_id)
+            )
+        return records
+    return {}
+
+
+def _hybrid_definition_and_links(
+    repository: Repository,
+    project_id: str,
+    definition: Mapping[str, Any],
+) -> tuple[dict[str, Any], list[tuple[str, str]]]:
+    if not isinstance(definition, Mapping):
+        raise ControlValidationError(
+            "La definición de un controlador híbrido debe ser un objeto.",
+            code="controlador_invalido",
+        )
+    blocks = definition.get("blocks")
+    if not isinstance(blocks, list) or not blocks:
+        raise ControlValidationError(
+            "La definición híbrida requiere una lista 'blocks' no vacía.",
+            code="controlador_invalido",
+        )
+    records: dict[str, FuzzySystemRecord] = {}
+    links: list[tuple[str, str]] = []
+    for block in blocks:
+        if not isinstance(block, Mapping) or block.get("type") != "fuzzy":
+            continue
+        block_id = block.get("id")
+        fuzzy_system_id = block.get("fuzzy_system_id")
+        if not isinstance(block_id, str) or not block_id:
+            raise ControlValidationError(
+                "Cada bloque híbrido requiere un id de texto.",
+                code="controlador_invalido",
+            )
+        if not isinstance(fuzzy_system_id, str) or not fuzzy_system_id:
+            raise ControlValidationError(
+                f"El bloque difuso '{block_id}' requiere fuzzy_system_id.",
+                code="controlador_invalido",
+            )
+        if block_id in records:
+            raise ControlValidationError(
+                f"El bloque '{block_id}' está duplicado.",
+                code="bloque_duplicado",
+            )
+        fuzzy_record = _fuzzy_active(repository, fuzzy_system_id)
+        if fuzzy_record.project_id != project_id:
+            raise ControlValidationError(
+                "El sistema difuso no pertenece al proyecto del controlador.",
+                code="controlador_invalido",
+            )
+        records[block_id] = fuzzy_record
+        links.append((block_id, fuzzy_system_id))
+    cloned = dict(definition)
+    cloned["blocks"] = [dict(block) if isinstance(block, Mapping) else block for block in blocks]
+    controller_from_definition("hybrid", cloned, records)
+    return cloned, links
+
+
 def list_controllers(repository: Repository, project_id: str) -> list[ControllerRecord]:
     _project_active(repository, project_id)
     return repository.list_controllers(project_id)
@@ -393,7 +691,7 @@ def create_controller(
             "input_map": definition.get("input_map", {"error": "error"}),
             "output_variable": definition.get("output_variable", "control"),
         }
-        controller_from_definition("fuzzy", clean_definition, fuzzy_record)
+        controller_from_definition("fuzzy", clean_definition, {"fuzzy_system": fuzzy_record})
         return repository.create_controller(
             project_id=project_id,
             name=name.strip(),
@@ -401,6 +699,22 @@ def create_controller(
             kind="fuzzy",
             definition=clean_definition,
             fuzzy_system_id=fuzzy_system_id,
+            fuzzy_system_links=[("fuzzy_system", fuzzy_system_id)],
+        )
+    if kind == "hybrid":
+        clean_definition, links = _hybrid_definition_and_links(
+            repository,
+            project_id,
+            definition,
+        )
+        return repository.create_controller(
+            project_id=project_id,
+            name=name.strip(),
+            description=description,
+            kind="hybrid",
+            definition=clean_definition,
+            fuzzy_system_id=None,
+            fuzzy_system_links=links,
         )
     raise ControlValidationError(
         f"Tipo de controlador desconocido: {kind!r}.",
@@ -456,6 +770,7 @@ def update_controller(
                 "kind": "pid",
                 "definition": clean_definition,
                 "fuzzy_system_id": None,
+                "fuzzy_system_links": [],
             },
         )
     elif kind == "fuzzy":
@@ -477,7 +792,7 @@ def update_controller(
             "input_map": base.get("input_map", {"error": "error"}),
             "output_variable": base.get("output_variable", "control"),
         }
-        controller_from_definition("fuzzy", clean_definition, fuzzy_record)
+        controller_from_definition("fuzzy", clean_definition, {"fuzzy_system": fuzzy_record})
         updated = repository.update_controller(
             controller_id,
             {
@@ -486,6 +801,32 @@ def update_controller(
                 "kind": "fuzzy",
                 "definition": clean_definition,
                 "fuzzy_system_id": fuzzy_system_id,
+                "fuzzy_system_links": [("fuzzy_system", fuzzy_system_id)],
+            },
+        )
+    elif kind == "hybrid":
+        if raw_definition is None and existing.kind != "hybrid":
+            raise ControlValidationError(
+                "Un controlador híbrido requiere la definición de bloques.",
+                code="controlador_invalido",
+            )
+        hybrid_definition: Mapping[str, Any] = (
+            raw_definition if raw_definition is not None else existing.definition
+        )
+        clean_definition, links = _hybrid_definition_and_links(
+            repository,
+            existing.project_id,
+            hybrid_definition,
+        )
+        updated = repository.update_controller(
+            controller_id,
+            {
+                "name": name,
+                "description": description,
+                "kind": "hybrid",
+                "definition": clean_definition,
+                "fuzzy_system_id": None,
+                "fuzzy_system_links": links,
             },
         )
     else:
@@ -515,6 +856,8 @@ def create_simulation(
     initial_state: Sequence[float] = (),
     solver_options: Mapping[str, Any] | None = None,
     plant_realizer: PlantRealizer,
+    sensor: Mapping[str, Any] | None = None,
+    actuator: Mapping[str, Any] | None = None,
 ) -> SimulationRecord:
     _project_active(repository, project_id)
     plant = _plant_active(repository, plant_id, project_id)
@@ -524,24 +867,19 @@ def create_simulation(
             f"El controlador {controller_id} no pertenece al proyecto.",
             code="controlador_no_encontrado",
         )
-    fuzzy_record: FuzzySystemRecord | None = None
-    if controller.kind == "fuzzy":
-        if controller.fuzzy_system_id is None:
-            raise ConflictError(
-                "El controlador difuso no tiene sistema difuso asociado.",
-                code="controlador_invalido",
-            )
-        fuzzy_record = _fuzzy_active(repository, controller.fuzzy_system_id)
+    fuzzy_records = _controller_fuzzy_records(repository, controller)
     resolved = resolve_simulation(
         plant=plant,
         controller=controller,
-        fuzzy_system=fuzzy_record,
+        fuzzy_systems=fuzzy_records,
         horizon=horizon,
         step=step,
         reference=reference,
         initial_state=initial_state,
         solver_options=solver_options,
         plant_realizer=plant_realizer,
+        sensor=sensor,
+        actuator=actuator,
     )
     return repository.create_simulation(
         project_id=project_id,
@@ -626,6 +964,7 @@ __all__ = [
     "create_plant",
     "create_project",
     "create_simulation",
+    "discretize_plant_record",
     "get_controller",
     "get_fuzzy_system",
     "get_plant",

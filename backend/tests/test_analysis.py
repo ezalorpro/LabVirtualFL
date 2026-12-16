@@ -133,9 +133,11 @@ def test_poles_and_zeros() -> None:
     result = poles_zeros(plant)
     assert [(pair.real, pair.imag) for pair in result.zeros] == [(-2.0, 0.0)]
     assert [(pair.real, pair.imag) for pair in result.poles] == [(-2.0, 0.0), (-1.0, 0.0)]
-    with pytest.raises(AnalysisValidationError) as error:
-        poles_zeros(_discrete([1.0], [1.0, -0.5], delay_samples=1))
-    assert error.value.code == "retardo_no_soportado"
+    delayed = poles_zeros(_discrete([1.0], [1.0, -0.5], delay_samples=1))
+    assert [(pair.real, pair.imag) for pair in delayed.poles] == [
+        (0.0, 0.0),
+        (0.5, 0.0),
+    ]
 
 
 def test_step_response_continuous_first_order() -> None:
@@ -225,9 +227,12 @@ def test_root_locus_known_cubic() -> None:
     with pytest.raises(AnalysisValidationError) as error:
         root_locus(plant, points=1)
     assert error.value.code == "ganancia_invalida"
-    with pytest.raises(AnalysisValidationError) as error:
-        root_locus(_discrete([1.0], [1.0, -0.5], delay_samples=1))
-    assert error.value.code == "retardo_no_soportado"
+    delayed_locus = root_locus(
+        _discrete([1.0], [1.0, -0.5], delay_samples=1),
+        points=3,
+    )
+    assert len(delayed_locus.roots) == 3
+    assert all(len(root_set) == 2 for root_set in delayed_locus.roots)
 
 
 def test_ziegler_nichols_ultimate_known_plant() -> None:

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   ApiError,
   api,
@@ -9,6 +9,7 @@ import {
   type Plant,
   type PolesZerosResponse,
   type RootLocusResponse,
+  type SavedAnalysisSummary,
   type StepAnalysisResponse,
   type TuningResponse,
 } from "../api";
@@ -88,6 +89,13 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
   const [manualHorizon, setManualHorizon] = useState("2");
   const [manualStep, setManualStep] = useState("0.05");
   const [manualResult, setManualResult] = useState<ManualTuningResponse | null>(null);
+  const [lastStepBody, setLastStepBody] = useState<Record<string, unknown> | null>(null);
+  const [lastImpulseBody, setLastImpulseBody] = useState<Record<string, unknown> | null>(null);
+  const [lastTuningBody, setLastTuningBody] = useState<Record<string, unknown> | null>(null);
+  const [lastManualBody, setLastManualBody] = useState<Record<string, unknown> | null>(null);
+  const [saveName, setSaveName] = useState("");
+  const [savedAnalyses, setSavedAnalyses] = useState<SavedAnalysisSummary[]>([]);
+  const [savedError, setSavedError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -110,6 +118,27 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
     setError(null);
     setMessage(null);
   }, [plantId, projectId]);
+
+  const loadSavedAnalyses = useCallback(async () => {
+    if (!projectId) {
+      setSavedAnalyses([]);
+      return;
+    }
+    try {
+      setSavedAnalyses(await api.listSavedAnalyses(projectId));
+      setSavedError(null);
+    } catch (caught) {
+      setSavedError(
+        caught instanceof ApiError || caught instanceof Error
+          ? caught.message
+          : "No se pudieron cargar los análisis guardados.",
+      );
+    }
+  }, [projectId]);
+
+  useEffect(() => {
+    void loadSavedAnalyses();
+  }, [loadSavedAnalyses]);
 
   const selectedPlant = plants.find((plant) => plant.id === plantId);
 
@@ -157,14 +186,15 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
     if (initial === null) {
       return;
     }
+    const body = {
+      horizon: Number(horizon),
+      step: Number(stepSize),
+      initial_state: initial,
+      solver_options: {},
+    };
+    setLastStepBody(body);
     await run(
-      () =>
-        api.getPlantStep(plantId, {
-          horizon: Number(horizon),
-          step: Number(stepSize),
-          initial_state: initial,
-          solver_options: {},
-        }),
+      () => api.getPlantStep(plantId, body),
       setStepResult,
       "Respuesta al escalón",
     );
@@ -175,14 +205,15 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
     if (initial === null) {
       return;
     }
+    const body = {
+      horizon: Number(horizon),
+      step: Number(stepSize),
+      initial_state: initial,
+      solver_options: {},
+    };
+    setLastImpulseBody(body);
     await run(
-      () =>
-        api.getPlantImpulse(plantId, {
-          horizon: Number(horizon),
-          step: Number(stepSize),
-          initial_state: initial,
-          solver_options: {},
-        }),
+      () => api.getPlantImpulse(plantId, body),
       setImpulseResult,
       "Respuesta al impulso",
     );
@@ -217,6 +248,7 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
     if (body === null) {
       return;
     }
+    setLastTuningBody(body);
     await run(() => api.tunePid(plantId, body), setTuning, "Sintonización");
   }
 
@@ -261,11 +293,41 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
   }
 
   async function analyzeManualTuning() {
+    const body = buildManualTuningBody();
+    setLastManualBody(body);
     await run(
-      () => api.manualTune(plantId, buildManualTuningBody()),
+      () => api.manualTune(plantId, body),
       setManualResult,
       "Ajuste manual",
     );
+  }
+
+  async function saveAnalysis<T>(
+    action: (name: string | null) => Promise<T>,
+    setter: (value: T) => void,
+    label: string,
+  ) {
+    if (!plantId) {
+      setError("Selecciona una planta para analizar.");
+      return;
+    }
+    setError(null);
+    setMessage(null);
+    setBusy(true);
+    try {
+      const result = await action(saveName.trim() || null);
+      setter(result);
+      await loadSavedAnalyses();
+      setMessage(`${label} guardado en el proyecto.`);
+    } catch (caught) {
+      setError(
+        caught instanceof ApiError || caught instanceof Error
+          ? caught.message
+          : "No se pudo guardar el análisis.",
+      );
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function downloadResult(path: string, body?: unknown) {
@@ -522,6 +584,13 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
           </option>
         ))}
       </select>
+      <label htmlFor="classic-save-name">Nombre para guardar análisis (opcional)</label>
+      <input
+        id="classic-save-name"
+        value={saveName}
+        onChange={(event) => setSaveName(event.target.value)}
+        placeholder="Se usa el tipo de análisis si se deja vacío"
+      />
       <div className="button-row">
         <button type="button" onClick={() => void analyzeFrequency()} disabled={busy || !plantId}>
           Respuesta en frecuencia
@@ -559,6 +628,19 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
             }
           >
             Descargar JSON de frecuencia
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              void saveAnalysis(
+                (name) => api.getPlantFrequency(plantId, {}, name),
+                setFrequency,
+                "Respuesta en frecuencia",
+              )
+            }
+          >
+            Guardar análisis de frecuencia
           </button>
           <p>
             Dominio {frequency.time_domain} · {frequency.frequencies.length} puntos de
@@ -630,6 +712,19 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
           >
             Descargar JSON de márgenes
           </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              void saveAnalysis(
+                (name) => api.getPlantMargins(plantId, name),
+                setMargins,
+                "Márgenes de estabilidad",
+              )
+            }
+          >
+            Guardar márgenes
+          </button>
           <dl className="metrics-list">
             <div>
               <dt>Margen de ganancia</dt>
@@ -680,6 +775,19 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
           >
             Descargar JSON de polos y ceros
           </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              void saveAnalysis(
+                (name) => api.getPlantPolesZeros(plantId, name),
+                setPolesZeros,
+                "Polos y ceros",
+              )
+            }
+          >
+            Guardar polos y ceros
+          </button>
           <h4>Polos</h4>
           <ul>
             {polesZeros.poles.length === 0 ? (
@@ -715,6 +823,20 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
             }
           >
             Descargar JSON del lugar de las raíces
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              void saveAnalysis(
+                (name) =>
+                  api.getPlantRootLocus(plantId, { max_gain: 100, points: 200 }, name),
+                setRootLocus,
+                "Lugar de las raíces",
+              )
+            }
+          >
+            Guardar lugar de las raíces
           </button>
           <p>
             Dominio {rootLocus.time_domain} · {rootLocus.gains.length} ganancias hasta{" "}
@@ -793,6 +915,29 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
           <button type="button" onClick={() => void downloadTemporal("step")}>
             Descargar JSON del escalón
           </button>
+          <button
+            type="button"
+            disabled={busy || lastStepBody === null}
+            onClick={() =>
+              void saveAnalysis(
+                (name) =>
+                  api.getPlantStep(
+                    plantId,
+                    lastStepBody ?? {
+                      horizon: Number(horizon),
+                      step: Number(stepSize),
+                      initial_state: [],
+                      solver_options: {},
+                    },
+                    name,
+                  ),
+                setStepResult,
+                "Respuesta al escalón",
+              )
+            }
+          >
+            Guardar respuesta al escalón
+          </button>
           <p>
             Dominio {stepResult.time_domain} · horizonte {stepResult.horizon} · paso{" "}
             {stepResult.step} · versión de simulación {stepResult.simulation_version}
@@ -819,6 +964,29 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
           <h3>Respuesta al impulso en lazo abierto</h3>
           <button type="button" onClick={() => void downloadTemporal("impulse")}>
             Descargar JSON del impulso
+          </button>
+          <button
+            type="button"
+            disabled={busy || lastImpulseBody === null}
+            onClick={() =>
+              void saveAnalysis(
+                (name) =>
+                  api.getPlantImpulse(
+                    plantId,
+                    lastImpulseBody ?? {
+                      horizon: Number(horizon),
+                      step: Number(stepSize),
+                      initial_state: [],
+                      solver_options: {},
+                    },
+                    name,
+                  ),
+                setImpulseResult,
+                "Respuesta al impulso",
+              )
+            }
+          >
+            Guardar respuesta al impulso
           </button>
           <p>
             Dominio {impulseResult.time_domain} · horizonte {impulseResult.horizon} · paso{" "}
@@ -1038,6 +1206,19 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
           <button type="button" onClick={() => void downloadTuning()}>
             Descargar JSON de sintonización
           </button>
+          <button
+            type="button"
+            disabled={busy || lastTuningBody === null}
+            onClick={() =>
+              void saveAnalysis(
+                (name) => api.tunePid(plantId, lastTuningBody ?? {}, name),
+                setTuning,
+                "Sintonización",
+              )
+            }
+          >
+            Guardar sintonización
+          </button>
           <p>
             Tipo {tuning.controller_type.toUpperCase()}
             {tuning.ultimate_gain !== null &&
@@ -1068,8 +1249,8 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
             </p>
           )}
           <p className="hint">
-            Copia estos valores al crear un bloque PID en «Controladores». El ajuste manual
-            guiado se incorporará en la cobertura de la Fase 3.
+            Copia estos valores al crear un bloque PID en «Controladores» o guarda el
+            análisis como artefacto del proyecto.
           </p>
         </div>
       )}
@@ -1086,6 +1267,19 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
             }
           >
             Descargar JSON del ajuste manual
+          </button>
+          <button
+            type="button"
+            disabled={busy || lastManualBody === null}
+            onClick={() =>
+              void saveAnalysis(
+                (name) => api.manualTune(plantId, lastManualBody ?? {}, name),
+                setManualResult,
+                "Ajuste manual",
+              )
+            }
+          >
+            Guardar ajuste manual
           </button>
           <p>
             PID Kp={formatNumber(manualResult.gains.kp, 6)} · Ki=
@@ -1117,6 +1311,36 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
             tableRows={manualRows}
           />
         </div>
+      )}
+      <h3>Análisis guardados</h3>
+      {savedError && (
+        <p role="alert" className="error">
+          {savedError}
+        </p>
+      )}
+      {savedAnalyses.length === 0 ? (
+        <p className="hint">
+          Aún no hay análisis guardados en este proyecto. Usa los botones «Guardar» de
+          cada resultado.
+        </p>
+      ) : (
+        <ul>
+          {savedAnalyses.map((analysis) => (
+            <li key={analysis.id}>
+              <strong>{analysis.name || analysis.kind}</strong> — {analysis.kind} · motor{" "}
+              {analysis.engine_version} ·{" "}
+              {new Date(analysis.created_at).toLocaleString("es-ES")}
+              {analysis.artifact && (
+                <>
+                  {" "}
+                  <a href={api.savedAnalysisArtifactUrl(analysis.id)} download>
+                    Descargar JSON
+                  </a>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   );

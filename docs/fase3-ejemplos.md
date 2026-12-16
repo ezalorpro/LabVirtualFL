@@ -6,7 +6,7 @@
   - `GET /api/v1/examples`: resumen, etiquetas y conteo de recursos.
   - `POST /api/v1/examples/{id}/instantiate`: crea un proyecto nuevo con los recursos del ejemplo; acepta un `name` opcional para el proyecto. Un id inexistente devuelve 404 `ejemplo_no_encontrado`.
 - **UI:** el panel «Catálogo de ejemplos» muestra los ejemplos y crea el proyecto seleccionándolo automáticamente.
-- **Límite:** los ejemplos son plantillas didácticas propias; el catálogo curado del legado sigue pendiente de revisión de licencias y de clasificación de sus 22 JSON/8 FIS.
+- **Bloqueo declarado:** los ejemplos son plantillas didácticas propias. El catálogo curado del legado (22 JSON y 8 FIS) está **bloqueado** por licencia y clasificación pendientes; no se copiaron datos. Ver bloqueo B-01 en [inventario de pendientes](inventario-pendientes.md).
 
 ## Pruebas
 

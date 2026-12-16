@@ -80,6 +80,23 @@ services:
       retries: 5
       start_period: 10s
 
+  e2e:
+    build:
+      context: ./frontend
+      target: e2e
+    image: labvirtual-frontend-e2e:dev
+    profiles: ["e2e"]
+    depends_on:
+      api:
+        condition: service_healthy
+      worker:
+        condition: service_started
+      frontend:
+        condition: service_healthy
+    environment:
+      LABVIRTUAL_E2E_BASE_URL: http://frontend:5173
+    command: ["pnpm", "exec", "playwright", "test"]
+
 volumes:
   labvirtual-data:
   labvirtual-frontend-node-modules:

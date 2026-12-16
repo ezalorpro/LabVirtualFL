@@ -1,8 +1,8 @@
 # Fase 1 · Contrato y núcleo de simulación
 
-- **Estado:** implementado y verificado el 2026-12-15
+- **Estado:** implementado y verificado el 2026-12-15; ampliado el 2026-12-16 con retardo continuo, discretización y bloques híbridos/bloques de planta (ver [inventario de pendientes](inventario-pendientes.md)).
 - **Alcance:** continuación de la Fase 1 después de [M1](m1-implementacion.md): contrato de plantas lineales, controladores, escenario, solucionador y bucle de simulación en lazo cerrado.
-- **No incluido:** persistencia SQLite/Alembic, API de negocio, trabajador con cola, UI funcional, análisis clásico completo, sintonización PID, composiciones híbridas de controladores, retardos continuos, plantas no lineales ni importación/exportación FIS/JSON. La Fase 2 no está iniciada.
+- **No incluido en esta etapa (cerrado después):** persistencia SQLite/Alembic, API de negocio, trabajador con cola, UI funcional, análisis clásico completo, sintonización PID, composiciones híbridas de controladores, retardos continuos e importación/exportación FIS/JSON. Las plantas no lineales siguen fuera del alcance de la versión 1.0.
 
 ## Objetivo de esta etapa
 
@@ -34,7 +34,7 @@ El plan maestro incluye en la Fase 1 «definir simulación», y el plan de domin
 
 - **Dominio discreto:** actualización exacta de la ecuación de estado `x[k+1] = A x[k] + B v[k]`, con `v` igual al control o al control retrasado entero `delay_samples` muestras. El retardo se implementa con el historial exacto de controles y se verifica por desplazamiento de muestra.
 - **Dominio continuo:** integración por intervalos con control constante (retención de orden cero) usando `SciPyLinearSolver`, que implementa el puerto `ContinuousSolver` del dominio con `scipy.integrate.solve_ivp`. Método, `rtol`, `atol` y `max_step` son explícitos en `SolverOptions`.
-- El retardo continuo se rechaza con `retardo_continuo_no_soportado`; queda pendiente para la cobertura completa de la versión 1.0.
+- El retardo continuo se expresa con `delay_seconds` y se integró en la Fase 3: frecuencia exacta, simulación continua exacta por tramos del control retenido y Padé en polos/ceros y lugar de raíces. El campo antiguo `delay_samples` distinto de cero en continuo conserva el rechazo `retardo_continuo_no_soportado` para no reinterpretar datos. Ver [fase3-espacio-estados-discretizacion-retardo.md](fase3-espacio-estados-discretizacion-retardo.md).
 - Un fallo del solucionador o un estado no finito produce `SolverError`; un control no finito o no numérico es un error de simulación, nunca un cero silencioso.
 
 ## Errores principales
@@ -52,7 +52,7 @@ La suite cubre, entre otros:
 - Planta continua de primer orden con PID (`kp=2`, `ki=kd=0`) comparada contra la solución analítica muestreada de la ecuación lineal en cada intervalo.
 - Lazo cerrado discreto con controlador difuso TSK comparado con una recurrencia analítica independiente.
 - Lazo cerrado discreto con controlador Mamdani comparado con una recurrencia independiente que invoca el motor directamente.
-- Rechazo explícito de escenarios inválidos, plantas no SISO, feedthrough, retardo continuo, solucionador ausente y fallo del solucionador.
+- Rechazo explícito de escenarios inválidos, plantas no SISO, feedthrough, retardo continuo declarado con el campo antiguo de muestras, solucionador ausente y fallo del solucionador; el retardo continuo en segundos se verificó en `test_state_space_delay_discretization.py`.
 
 Comandos verificados en contenedores:
 
@@ -73,4 +73,4 @@ Resultado de esta sesión: **206 passed**, Ruff y formato sin errores, mypy estr
 
 1. Cerrar el corpus comparativo mínimo del legado, que sigue pendiente de revisión de licencias; no se incorporaron datos del legado en esta etapa.
 2. La Fase 1 se cierra con esa brecha declarada: la validación del núcleo se cerró con casos analíticos, propiedades, referencias independientes y convergencia; no se copiaron datos ni código del legado.
-3. La Fase 2 (primera entrega operativa) se implementó después; ver [docs/fase2-primera-entrega.md](fase2-primera-entrega.md). Quedan para fases posteriores: análisis clásico y sintonización completos, composiciones híbridas de control, retardos continuos, plantas no lineales y FIS/JSON.
+3. La Fase 2 se implementó después (ver [docs/fase2-primera-entrega.md](fase2-primera-entrega.md)) y la Fase 3 cerró el análisis clásico, la sintonización, las composiciones híbridas, los retardos continuos y FIS/JSON. Solo el corpus comparativo/licencias sigue **bloqueado** (ver [inventario](inventario-pendientes.md)); las plantas no lineales no forman parte del alcance de la versión 1.0.

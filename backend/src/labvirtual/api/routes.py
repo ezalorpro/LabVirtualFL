@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import json
 from typing import Any
 
@@ -11,6 +13,7 @@ from labvirtual.api.schemas import (
     ComparisonRequest,
     ControllerCreate,
     ControllerUpdate,
+    DiscretizeRequest,
     ExampleInstantiateRequest,
     FuzzyEvaluateRequest,
     FuzzyImportRequest,
@@ -27,6 +30,7 @@ from labvirtual.api.schemas import (
     TuningRequest,
 )
 from labvirtual.api.serializers import (
+    analysis_run_dict,
     artifact_dict,
     comparison_dict,
     controller_dict,
@@ -47,6 +51,7 @@ from labvirtual.api.serializers import (
     tuning_dict,
 )
 from labvirtual.application import (
+    analysis_runs,
     analysis_service,
     comparison_service,
     examples_service,
@@ -85,6 +90,72 @@ def _analysis_export(
     )
 
 
+def _maybe_save_analysis(
+    request: Request,
+    *,
+    plant_id: str,
+    kind: str,
+    name: str | None,
+    parameters: dict[str, Any],
+    payload: dict[str, Any],
+    save: bool,
+) -> dict[str, Any]:
+    if not save:
+        return payload
+    repository = _repository(request)
+    plant = services.get_plant(repository, plant_id)
+    stored = analysis_runs.store_analysis_run(
+        repository,
+        request.app.state.artifact_store,
+        project_id=plant.project_id,
+        plant_id=plant.id,
+        kind=kind,
+        name=name,
+        parameters=parameters,
+        payload=payload,
+    )
+    payload["saved_analysis"] = analysis_run_dict(stored)
+    return payload
+
+
+def _comparison_csv(payload: dict[str, Any]) -> str:
+    simulations = payload.get("simulations", [])
+    metric_names = [str(metric) for metric in payload.get("metrics", [])]
+    base_headers = [
+        "simulation_id",
+        "simulation_name",
+        "time",
+        "reference",
+        "output",
+        "control",
+        "applied_control",
+    ]
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow(base_headers + [f"metric_{name}" for name in metric_names])
+    for entry in simulations:
+        series = entry.get("series", {})
+        metrics = entry.get("metrics", {})
+        times = series.get("time", [])
+        references = series.get("reference", [])
+        outputs = series.get("output", [])
+        controls = series.get("control", [])
+        applied = series.get("applied_control", controls)
+        for index, time in enumerate(times):
+            row = [
+                entry.get("id"),
+                entry.get("name") or "",
+                time,
+                references[index] if index < len(references) else "",
+                outputs[index] if index < len(outputs) else "",
+                controls[index] if index < len(controls) else "",
+                applied[index] if index < len(applied) else "",
+            ]
+            row.extend(metrics.get(metric, "") for metric in metric_names)
+            writer.writerow(row)
+    return buffer.getvalue()
+
+
 @router.get("/examples")
 def list_examples() -> list[dict[str, Any]]:
     return examples_service.list_examples()
@@ -117,6 +188,7 @@ def _plant_realizer(request: Request) -> PlantRealizer:
 @router.get("/health")
 def health() -> dict[str, str]:
     from labvirtual import __version__
+    from labvirtual.domain.analysis import ANALYSIS_SEMANTICS_VERSION
     from labvirtual.domain.fuzzy.version import (
         MAMDANI_SEMANTICS_VERSION,
         TSK_SEMANTICS_VERSION,
@@ -127,6 +199,7 @@ def health() -> dict[str, str]:
         "version": __version__,
         "mamdani_semantics_version": MAMDANI_SEMANTICS_VERSION,
         "tsk_semantics_version": TSK_SEMANTICS_VERSION,
+        "analysis_semantics_version": ANALYSIS_SEMANTICS_VERSION,
     }
 
 
@@ -194,6 +267,11 @@ def create_plant(
         denominator=payload.denominator,
         sample_time=payload.sample_time,
         delay_samples=payload.delay_samples,
+        delay_seconds=payload.delay_seconds,
+        a=payload.a,
+        b=payload.b,
+        c=payload.c,
+        d=payload.d,
     )
     return plant_dict(plant)
 
@@ -223,6 +301,24 @@ def archive_plant(plant_id: str, request: Request) -> Response:
     return Response(status_code=204)
 
 
+@router.post("/plants/{plant_id}/discretize", status_code=201)
+def discretize_plant(
+    plant_id: str,
+    payload: DiscretizeRequest,
+    request: Request,
+) -> dict[str, Any]:
+    plant = services.discretize_plant_record(
+        _repository(request),
+        plant_id,
+        name=payload.name,
+        description=payload.description,
+        sample_time=payload.sample_time,
+        method=payload.method,
+        discretizer=request.app.state.plant_discretizer,
+    )
+    return plant_dict(plant)
+
+
 # Análisis clásico --------------------------------------------------------------
 @router.get("/plants/{plant_id}/analysis/frequency", response_model=None)
 def plant_frequency_analysis(
@@ -232,6 +328,8 @@ def plant_frequency_analysis(
     max_frequency: float | None = Query(default=None, gt=0),
     points: int = Query(default=200, ge=2, le=2000),
     download: bool = Query(default=False),
+    save: bool = Query(default=False),
+    name: str | None = Query(default=None),
 ) -> dict[str, Any] | Response:
     response = analysis_service.frequency_analysis(
         _repository(request),
@@ -240,8 +338,22 @@ def plant_frequency_analysis(
         max_frequency=max_frequency,
         points=points,
     )
+    payload = frequency_response_dict(plant_id, response)
+    payload = _maybe_save_analysis(
+        request,
+        plant_id=plant_id,
+        kind="frequency",
+        name=name,
+        parameters={
+            "min_frequency": min_frequency,
+            "max_frequency": max_frequency,
+            "points": points,
+        },
+        payload=payload,
+        save=save,
+    )
     return _analysis_export(
-        frequency_response_dict(plant_id, response),
+        payload,
         f"{plant_id}-frequency.json",
         download,
     )
@@ -255,6 +367,8 @@ def plant_margins_analysis(
     max_frequency: float | None = Query(default=None, gt=0),
     points: int = Query(default=2000, ge=2, le=10000),
     download: bool = Query(default=False),
+    save: bool = Query(default=False),
+    name: str | None = Query(default=None),
 ) -> dict[str, Any] | Response:
     margins = analysis_service.margins_analysis(
         _repository(request),
@@ -263,8 +377,22 @@ def plant_margins_analysis(
         max_frequency=max_frequency,
         points=points,
     )
+    payload = margins_dict(plant_id, margins)
+    payload = _maybe_save_analysis(
+        request,
+        plant_id=plant_id,
+        kind="margins",
+        name=name,
+        parameters={
+            "min_frequency": min_frequency,
+            "max_frequency": max_frequency,
+            "points": points,
+        },
+        payload=payload,
+        save=save,
+    )
     return _analysis_export(
-        margins_dict(plant_id, margins),
+        payload,
         f"{plant_id}-margins.json",
         download,
     )
@@ -274,11 +402,28 @@ def plant_margins_analysis(
 def plant_poles_zeros_analysis(
     plant_id: str,
     request: Request,
+    pade_order: int = Query(default=4, ge=1, le=10),
     download: bool = Query(default=False),
+    save: bool = Query(default=False),
+    name: str | None = Query(default=None),
 ) -> dict[str, Any] | Response:
-    result = analysis_service.poles_zeros_analysis(_repository(request), plant_id)
+    result = analysis_service.poles_zeros_analysis(
+        _repository(request),
+        plant_id,
+        pade_order=pade_order,
+    )
+    payload = poles_zeros_dict(plant_id, result)
+    payload = _maybe_save_analysis(
+        request,
+        plant_id=plant_id,
+        kind="poles_zeros",
+        name=name,
+        parameters={"pade_order": pade_order},
+        payload=payload,
+        save=save,
+    )
     return _analysis_export(
-        poles_zeros_dict(plant_id, result),
+        payload,
         f"{plant_id}-poles-zeros.json",
         download,
     )
@@ -290,7 +435,10 @@ def plant_step_analysis(
     payload: StepAnalysisRequest,
     request: Request,
     download: bool = Query(default=False),
+    save: bool = Query(default=False),
+    name: str | None = Query(default=None),
 ) -> dict[str, Any] | Response:
+    parameters = payload.model_dump()
     result = analysis_service.step_analysis(
         _repository(request),
         plant_id,
@@ -301,8 +449,18 @@ def plant_step_analysis(
         plant_realizer=_plant_realizer(request),
         solver=request.app.state.solver,
     )
+    response_payload = step_response_dict(plant_id, result)
+    response_payload = _maybe_save_analysis(
+        request,
+        plant_id=plant_id,
+        kind="step",
+        name=name,
+        parameters=parameters,
+        payload=response_payload,
+        save=save,
+    )
     return _analysis_export(
-        step_response_dict(plant_id, result),
+        response_payload,
         f"{plant_id}-step.json",
         download,
     )
@@ -314,7 +472,10 @@ def plant_impulse_analysis(
     payload: StepAnalysisRequest,
     request: Request,
     download: bool = Query(default=False),
+    save: bool = Query(default=False),
+    name: str | None = Query(default=None),
 ) -> dict[str, Any] | Response:
+    parameters = payload.model_dump()
     result = analysis_service.impulse_analysis(
         _repository(request),
         plant_id,
@@ -325,8 +486,18 @@ def plant_impulse_analysis(
         plant_realizer=_plant_realizer(request),
         solver=request.app.state.solver,
     )
+    response_payload = step_response_dict(plant_id, result)
+    response_payload = _maybe_save_analysis(
+        request,
+        plant_id=plant_id,
+        kind="impulse",
+        name=name,
+        parameters=parameters,
+        payload=response_payload,
+        save=save,
+    )
     return _analysis_export(
-        step_response_dict(plant_id, result),
+        response_payload,
         f"{plant_id}-impulse.json",
         download,
     )
@@ -338,16 +509,34 @@ def plant_root_locus_analysis(
     request: Request,
     max_gain: float = Query(default=100.0, gt=0),
     points: int = Query(default=200, ge=2, le=2000),
+    pade_order: int = Query(default=4, ge=1, le=10),
     download: bool = Query(default=False),
+    save: bool = Query(default=False),
+    name: str | None = Query(default=None),
 ) -> dict[str, Any] | Response:
     result = analysis_service.root_locus_analysis(
         _repository(request),
         plant_id,
         max_gain=max_gain,
         points=points,
+        pade_order=pade_order,
+    )
+    payload = root_locus_dict(plant_id, result)
+    payload = _maybe_save_analysis(
+        request,
+        plant_id=plant_id,
+        kind="root_locus",
+        name=name,
+        parameters={
+            "max_gain": max_gain,
+            "points": points,
+            "pade_order": pade_order,
+        },
+        payload=payload,
+        save=save,
     )
     return _analysis_export(
-        root_locus_dict(plant_id, result),
+        payload,
         f"{plant_id}-root-locus.json",
         download,
     )
@@ -359,7 +548,10 @@ def plant_tuning(
     payload: TuningRequest,
     request: Request,
     download: bool = Query(default=False),
+    save: bool = Query(default=False),
+    name: str | None = Query(default=None),
 ) -> dict[str, Any] | Response:
+    parameters = payload.model_dump()
     fopdt = (
         FopdtModel(
             gain=payload.fopdt.gain,
@@ -378,8 +570,18 @@ def plant_tuning(
         csv_text=payload.csv,
         step_amplitude=payload.step_amplitude,
     )
+    response_payload = tuning_dict(plant_id, result)
+    response_payload = _maybe_save_analysis(
+        request,
+        plant_id=plant_id,
+        kind="tuning",
+        name=name,
+        parameters=parameters,
+        payload=response_payload,
+        save=save,
+    )
     return _analysis_export(
-        tuning_dict(plant_id, result),
+        response_payload,
         f"{plant_id}-tuning.json",
         download,
     )
@@ -391,7 +593,10 @@ def plant_manual_tuning(
     payload: ManualTuningRequest,
     request: Request,
     download: bool = Query(default=False),
+    save: bool = Query(default=False),
+    name: str | None = Query(default=None),
 ) -> dict[str, Any] | Response:
+    parameters = payload.model_dump()
     result = analysis_service.manual_tuning_analysis(
         _repository(request),
         plant_id,
@@ -408,8 +613,18 @@ def plant_manual_tuning(
         plant_realizer=_plant_realizer(request),
         solver=request.app.state.solver,
     )
+    response_payload = manual_tuning_dict(plant_id, result)
+    response_payload = _maybe_save_analysis(
+        request,
+        plant_id=plant_id,
+        kind="manual_tuning",
+        name=name,
+        parameters=parameters,
+        payload=response_payload,
+        save=save,
+    )
     return _analysis_export(
-        manual_tuning_dict(plant_id, result),
+        response_payload,
         f"{plant_id}-tuning-manual.json",
         download,
     )
@@ -480,6 +695,35 @@ def fuzzy_system_export_preview(
         "filename": exported.filename,
         "losses": list(exported.losses),
     }
+
+
+@router.get("/projects/{project_id}/analyses")
+def list_saved_analyses(project_id: str, request: Request) -> list[dict[str, Any]]:
+    return [
+        analysis_run_dict(record)
+        for record in analysis_runs.list_analysis_runs(_repository(request), project_id)
+    ]
+
+
+@router.get("/analyses/{analysis_id}")
+def get_saved_analysis(analysis_id: str, request: Request) -> dict[str, Any]:
+    record = analysis_runs.get_analysis_run(_repository(request), analysis_id)
+    return analysis_run_dict(record, include_result=True)
+
+
+@router.get("/analyses/{analysis_id}/artifact")
+def download_saved_analysis(analysis_id: str, request: Request) -> Response:
+    record, content = analysis_runs.read_analysis_artifact(
+        _repository(request),
+        request.app.state.artifact_store,
+        analysis_id,
+    )
+    filename = f"{record.id}-{record.kind}.json"
+    return Response(
+        content=content,
+        media_type="application/json",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @router.get("/fuzzy-systems/{fuzzy_system_id}/export")
@@ -566,6 +810,7 @@ def fuzzy_system_surface(
         x_max=payload.x_max,
         y_min=payload.y_min,
         y_max=payload.y_max,
+        fixed_inputs=payload.fixed_inputs,
         resolution=payload.resolution,
     )
     return surface_dict(result)
@@ -623,19 +868,38 @@ def update_controller(
 
 
 # Simulaciones ------------------------------------------------------------------
-@router.post("/projects/{project_id}/comparisons")
+@router.post("/projects/{project_id}/comparisons", response_model=None)
 def compare_project_simulations(
     project_id: str,
     payload: ComparisonRequest,
     request: Request,
-) -> dict[str, Any]:
+    download: bool = Query(default=False),
+    format: str = Query(default="json", pattern="^(json|csv)$"),
+) -> dict[str, Any] | Response:
     result = comparison_service.compare_simulations(
         _repository(request),
         request.app.state.artifact_store,
         project_id,
         payload.simulation_ids,
     )
-    return comparison_dict(result)
+    body = comparison_dict(result)
+    if not download:
+        return body
+    if format == "csv":
+        return Response(
+            content=_comparison_csv(body),
+            media_type="text/csv",
+            headers={
+                "Content-Disposition": f'attachment; filename="{project_id}-comparison.csv"',
+            },
+        )
+    return Response(
+        content=json.dumps(body, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
+        media_type="application/json",
+        headers={
+            "Content-Disposition": f'attachment; filename="{project_id}-comparison.json"',
+        },
+    )
 
 
 @router.get("/projects/{project_id}/simulations")
@@ -664,6 +928,8 @@ def create_simulation(
         initial_state=payload.initial_state,
         solver_options=payload.solver_options.model_dump(),
         plant_realizer=_plant_realizer(request),
+        sensor=payload.sensor.model_dump() if payload.sensor is not None else None,
+        actuator=payload.actuator.model_dump() if payload.actuator is not None else None,
     )
     return simulation_dict(simulation)
 

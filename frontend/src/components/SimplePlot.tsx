@@ -5,6 +5,7 @@ export type PlotSeries = {
   values: (number | null)[];
   color: string;
   dashed?: boolean;
+  xValues?: number[];
 };
 
 type Props = {
@@ -47,7 +48,12 @@ export default function SimplePlot({
     const usableWidth = WIDTH - PADDING.left - PADDING.right;
     const usableHeight = HEIGHT - PADDING.top - PADDING.bottom;
     const transformedX = xValues.map((value) => (logX ? Math.log10(value) : value));
-    const finiteX = transformedX.filter((value) => Number.isFinite(value));
+    const perSeriesX = series.map((item) =>
+      (item.xValues ?? xValues).map((value) => (logX ? Math.log10(value) : value)),
+    );
+    const finiteX = [...transformedX, ...perSeriesX.flat()].filter((value) =>
+      Number.isFinite(value),
+    );
     const xMin = finiteX.length > 0 ? Math.min(...finiteX) : 0;
     const xMax = finiteX.length > 0 ? Math.max(...finiteX) : 1;
     const finiteY = series.flatMap((item) =>
@@ -66,7 +72,8 @@ export default function SimplePlot({
       PADDING.left + ((value - xMin) / xSpan) * usableWidth;
     const projectY = (value: number) =>
       PADDING.top + ((yMax - value) / ySpan) * usableHeight;
-    const paths = series.map((item) => {
+    const paths = series.map((item, seriesIndex) => {
+      const seriesX = perSeriesX[seriesIndex];
       const segments: string[] = [];
       let current: string[] = [];
       const flush = () => {
@@ -77,7 +84,7 @@ export default function SimplePlot({
         current = [];
       };
       item.values.forEach((value, index) => {
-        const xValue = transformedX[index];
+        const xValue = seriesX?.[index];
         if (
           value === null ||
           !Number.isFinite(value) ||

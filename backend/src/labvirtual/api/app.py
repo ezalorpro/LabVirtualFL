@@ -18,13 +18,14 @@ from labvirtual.application.errors import (
     NotFoundError,
 )
 from labvirtual.config import Settings
+from labvirtual.domain.analysis import ANALYSIS_SEMANTICS_VERSION
 from labvirtual.domain.errors import DomainError
 from labvirtual.domain.fuzzy.version import (
     MAMDANI_SEMANTICS_VERSION,
     TSK_SEMANTICS_VERSION,
 )
 from labvirtual.infrastructure.artifacts import FileArtifactStore
-from labvirtual.infrastructure.control import SciPyLinearSolver, realize_plant
+from labvirtual.infrastructure.control import SciPyLinearSolver, discretize_plant, realize_plant
 from labvirtual.infrastructure.persistence.database import Database
 from labvirtual.infrastructure.persistence.migrations import upgrade_database
 from labvirtual.infrastructure.persistence.repository import SqlAlchemyRepository
@@ -82,6 +83,7 @@ def create_app(
     application.state.repository = SqlAlchemyRepository(database)
     application.state.artifact_store = FileArtifactStore(settings.artifacts_dir)
     application.state.plant_realizer = realize_plant
+    application.state.plant_discretizer = discretize_plant
     application.state.solver = SciPyLinearSolver()
     origins = {settings.frontend_origin}
     if "localhost" in settings.frontend_origin:
@@ -124,6 +126,7 @@ def create_app(
             "version": __version__,
             "mamdani_semantics_version": MAMDANI_SEMANTICS_VERSION,
             "tsk_semantics_version": TSK_SEMANTICS_VERSION,
+            "analysis_semantics_version": ANALYSIS_SEMANTICS_VERSION,
         }
 
     application.include_router(router)

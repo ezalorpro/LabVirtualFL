@@ -8,6 +8,7 @@ from numbers import Real
 
 from ..control import (
     Controller,
+    SignalConditioner,
     StateSpaceModel,
     TimeDomain,
     validate_state_space_model,
@@ -96,6 +97,16 @@ def _validate_scenario(scenario: SimulationScenario) -> tuple[int, tuple[float, 
         raise SimulationValidationError(
             "El controlador no cumple el contrato Controller.",
             code="controlador_invalido",
+        )
+    if scenario.sensor is not None and not isinstance(scenario.sensor, SignalConditioner):
+        raise SimulationValidationError(
+            "El bloque de sensor no es un acondicionador de señal válido.",
+            code="bloque_invalido",
+        )
+    if scenario.actuator is not None and not isinstance(scenario.actuator, SignalConditioner):
+        raise SimulationValidationError(
+            "El bloque de actuador no es un acondicionador de señal válido.",
+            code="bloque_invalido",
         )
     if not hasattr(scenario.reference, "value") or not callable(scenario.reference.value):
         raise SimulationValidationError(
@@ -226,6 +237,10 @@ def _simulate_discrete(
     plant = scenario.plant
     controller = scenario.controller
     controller.reset()
+    if scenario.sensor is not None:
+        scenario.sensor.reset()
+    if scenario.actuator is not None:
+        scenario.actuator.reset()
     step = scenario.step
     state = initial_state
     times: list[float] = []
@@ -241,20 +256,27 @@ def _simulate_discrete(
         time = index * step
         reference = _reference_value(scenario.reference, time)
         output = _output_from_state(plant, state)
-        signals: dict[str, float] = {
-            "error": reference - output,
-            "reference": reference,
-            "output": output,
-        }
         dt = 0.0 if index == 0 else step
+        measured_output = (
+            scenario.sensor.apply(output, dt) if scenario.sensor is not None else output
+        )
+        signals: dict[str, float] = {
+            "error": reference - measured_output,
+            "reference": reference,
+            "output": measured_output,
+            "plant_output": output,
+        }
         control = _control_value(controller, signals, dt)
+        effective_control = (
+            scenario.actuator.apply(control, dt) if scenario.actuator is not None else control
+        )
         if delay == 0:
-            applied = control
+            applied = effective_control
         elif index >= delay:
             applied = history[index - delay]
         else:
             applied = 0.0
-        history.append(control)
+        history.append(effective_control)
         times.append(time)
         references.append(reference)
         outputs.append(output)
@@ -311,6 +333,71 @@ def _validate_solver_result(
     return state, result.message
 
 
+def _delayed_control_at(
+    time: float,
+    delay: float,
+    history: Sequence[float],
+    step: float,
+) -> float:
+    source_time = time - delay
+    if source_time < 0.0 or not history:
+        return 0.0
+    index = int(math.floor(source_time / step + 1e-12))
+    if index < 0:
+        return 0.0
+    if index >= len(history):
+        index = len(history) - 1
+    return float(history[index])
+
+
+def _integrate_continuous_interval(
+    *,
+    plant: StateSpaceModel,
+    state: tuple[float, ...],
+    history: Sequence[float],
+    step: float,
+    delay: float,
+    interval_start: float,
+    options: SolverOptions,
+    solver: ContinuousSolver,
+    diagnostics: list[str],
+) -> tuple[float, ...]:
+    interval_end = interval_start + step
+    tolerance = 1e-12 * max(1.0, abs(interval_start), abs(interval_end))
+    boundaries = [interval_start]
+    if delay > 0.0:
+        first_index = max(0, int(math.floor((interval_start - delay) / step)) - 1)
+        for boundary_index in range(first_index, first_index + 4):
+            boundary = boundary_index * step + delay
+            if boundary >= interval_end - tolerance:
+                break
+            if boundary > interval_start + tolerance:
+                boundaries.append(boundary)
+    boundaries.append(interval_end)
+    current_state = state
+    for segment_start, segment_end in zip(boundaries, boundaries[1:], strict=False):
+        if segment_end - segment_start <= tolerance:
+            continue
+        midpoint = 0.5 * (segment_start + segment_end)
+        control = _delayed_control_at(midpoint, delay, history, step)
+        step_result = solver.integrate_linear_system(
+            A=plant.A,
+            B=plant.B,
+            control=control,
+            initial_state=current_state,
+            t_start=segment_start,
+            t_end=segment_end,
+            options=options,
+        )
+        current_state, message = _validate_solver_result(
+            step_result,
+            state_count=plant.state_count,
+        )
+        if message and message not in diagnostics:
+            diagnostics.append(message)
+    return current_state
+
+
 def _simulate_continuous(
     scenario: SimulationScenario,
     initial_state: tuple[float, ...],
@@ -320,8 +407,13 @@ def _simulate_continuous(
     plant = scenario.plant
     controller = scenario.controller
     controller.reset()
+    if scenario.sensor is not None:
+        scenario.sensor.reset()
+    if scenario.actuator is not None:
+        scenario.actuator.reset()
     step = scenario.step
     options = scenario.solver_options
+    delay = plant.delay_seconds
     state = initial_state
     times: list[float] = []
     references: list[float] = []
@@ -330,37 +422,48 @@ def _simulate_continuous(
     applied_controls: list[float] = []
     states: list[tuple[float, ...]] = []
     diagnostics: list[str] = []
+    history: list[float] = []
 
     for index in range(intervals + 1):
         time = index * step
         reference = _reference_value(scenario.reference, time)
         output = _output_from_state(plant, state)
-        signals: dict[str, float] = {
-            "error": reference - output,
-            "reference": reference,
-            "output": output,
-        }
         dt = 0.0 if index == 0 else step
+        measured_output = (
+            scenario.sensor.apply(output, dt) if scenario.sensor is not None else output
+        )
+        signals: dict[str, float] = {
+            "error": reference - measured_output,
+            "reference": reference,
+            "output": measured_output,
+            "plant_output": output,
+        }
         control = _control_value(controller, signals, dt)
+        effective_control = (
+            scenario.actuator.apply(control, dt) if scenario.actuator is not None else control
+        )
+        history.append(effective_control)
+        applied = (
+            effective_control if delay == 0.0 else _delayed_control_at(time, delay, history, step)
+        )
         times.append(time)
         references.append(reference)
         outputs.append(output)
         controls.append(control)
-        applied_controls.append(control)
+        applied_controls.append(applied)
         states.append(state)
         if index < intervals:
-            step_result = solver.integrate_linear_system(
-                A=plant.A,
-                B=plant.B,
-                control=control,
-                initial_state=state,
-                t_start=time,
-                t_end=time + step,
+            state = _integrate_continuous_interval(
+                plant=plant,
+                state=state,
+                history=history,
+                step=step,
+                delay=delay,
+                interval_start=time,
                 options=options,
+                solver=solver,
+                diagnostics=diagnostics,
             )
-            state, message = _validate_solver_result(step_result, state_count=plant.state_count)
-            if message and message not in diagnostics:
-                diagnostics.append(message)
 
     metrics = _metrics(times, references, outputs)
     return SimulationResult(

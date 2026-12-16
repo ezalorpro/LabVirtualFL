@@ -1,9 +1,9 @@
 # 00 · Plan maestro
 
-- **Estado:** aprobado en Fase 0 (M0 cerrado); Fase 1 cerrada con brecha declarada del corpus del legado; Fase 2 (primera entrega operativa) implementada y Fase 3 iniciada con el primer corte de análisis clásico y sintonización Ziegler-Nichols (ver [docs/m1-implementacion.md](../m1-implementacion.md), [docs/fase1-simulacion.md](../fase1-simulacion.md), [docs/fase2-primera-entrega.md](../fase2-primera-entrega.md) y [docs/fase3-analisis-clasico.md](../fase3-analisis-clasico.md))
+- **Estado:** aprobado en Fase 0 (M0 cerrado); Fase 1 cerrada con brecha declarada del corpus del legado; Fase 2 (primera entrega operativa) implementada; Fase 3 cerrada funcionalmente el 2026-12-16 salvo los bloqueos externos de licencia/decisión; proyecto listo para la Fase 4 · Mejora final de UI/UX (ver [docs/agent-handoff.md](../agent-handoff.md), [inventario de pendientes](../inventario-pendientes.md), [docs/m1-implementacion.md](../m1-implementacion.md), [docs/fase1-simulacion.md](../fase1-simulacion.md), [docs/fase2-primera-entrega.md](../fase2-primera-entrega.md) y [docs/fase3-analisis-clasico.md](../fase3-analisis-clasico.md))
 - **Fecha de redacción:** 2026-12-15
 - **Fecha de aprobación:** 2026-12-15
-- **Actualización:** 2026-12-15, entorno contenedor aprobado en [ADR 0007](../adr/0007-entorno-contenedor-desde-el-inicio.md)
+- **Actualización:** 2026-12-16, cierre de la Fase 3 y ADR 0009–0011; 2026-12-15, entorno contenedor aprobado en [ADR 0007](../adr/0007-entorno-contenedor-desde-el-inicio.md)
 - **Nombre de trabajo:** Laboratorio Virtual de Control con Lógica Difusa
 - **Alcance de este documento:** visión, límites, capacidades objetivo, decisiones aprobadas, estrategia de entrega y criterios de aceptación.
 - **Decisiones registradas:** [docs/adr/README.md](../adr/README.md)

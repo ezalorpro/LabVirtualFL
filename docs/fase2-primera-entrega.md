@@ -1,6 +1,6 @@
 # Fase 2 · Primera entrega operativa
 
-- **Estado:** implementada y verificada el 2026-12-15
+- **Estado:** implementada y verificada el 2026-12-15; pendientes tempranos y UI ampliados el 2026-12-16 (ver [inventario de pendientes](inventario-pendientes.md)).
 - **Alcance:** persistencia SQLite con SQLAlchemy 2 y Alembic, API REST `/api/v1`, trabajador con cola SQLite, artefactos de resultados, flujo de simulación de punta a punta y UI inicial en React.
 - **Criterio de salida cubierto:** una simulación se crea, encola, ejecuta en un proceso trabajador separado, se guarda, se recupera y se exporta de punta a punta.
 
@@ -88,19 +88,19 @@ Se creó una simulación TSK mediante la API real, el trabajador la ejecutó, `G
 
 - Un solo proceso trabajador y cola en SQLite, suficiente para la versión local monousuario; no se añadió Redis.
 - Las operaciones de borrado de proyectos/plantas/sistemas/controladores son archivado lógico; no se ofrece exportación completa de proyecto ni importación FIS/JSON en esta entrega.
-- La simulación sigue siendo SISO y estrictamente propia para el lazo cerrado; el retardo continuo sigue rechazado explícitamente.
-- La UI inicial restringe el editor difuso a una entrada `error` y una salida `control`; la API admite definiciones arbitrarias dentro del contrato de dominio.
+- La simulación sigue siendo SISO y estrictamente propia para el lazo cerrado; el retardo continuo en segundos y los bloques de sensor/actuador se incorporaron en la Fase 3.
+- La UI inicial restringía el editor difuso a una entrada `error` y una salida `control`; la cobertura de la Fase 3 añadió el editor completo multivariable, la edición estructurada de sistemas y controladores y las pruebas Playwright.
 - No hay autenticación ni cuentas (ADR 0001, modo local monousuario). Los datos no salen del contenedor salvo por los artefactos descargados.
 - No se incorporaron datos del legado; la licencia del proyecto y del corpus comparativo sigue pendiente.
 
 ## Actualización de pendientes tempranos
 
-- **Edición de configuraciones:** la API admite `PATCH /fuzzy-systems/{id}` y `PATCH /controllers/{id}`. La edición de un sistema difuso conserva su tipo de inferencia, reconstruye la definición normalizada y rechaza el cambio si deja incompatibles los controladores existentes; la edición de controladores valida de nuevo la definición y la relación con el sistema difuso. La edición estructurada completa desde la UI y el editor de sistemas de varias entradas quedan para la Fase 3.
+- **Edición de configuraciones:** la API admite `PATCH /fuzzy-systems/{id}`, `PATCH /controllers/{id}` y `PATCH /plants/{id}`. La edición de un sistema difuso conserva su tipo de inferencia, reconstruye la definición normalizada y rechaza el cambio si deja incompatibles los controladores existentes; la edición de controladores valida de nuevo la definición y la relación con el sistema difuso. La edición estructurada completa desde la UI y el editor de sistemas de varias entradas se cerraron en la Fase 3.
 - **Respaldo y restauración:** implementados en `labvirtual.backup` con validación de manifiesto, checksums, tamaños y rutas; el procedimiento y las garantías están en [Respaldo y restauración](respaldo-restauracion.md). Cubre el criterio de operación SQLite del plan 04.
-- **Pendiente declarado:** los datos del legado siguen pendientes de licencia; la comparación automática de UI y la importación/exportación FIS/JSON se abordan en la fase de cobertura.
+- **Pendientes de licencia:** los datos del legado siguen **bloqueados** por licencia; la comparación automática de UI, la importación/exportación FIS/JSON y el resto de la cobertura de la Fase 3 se cerraron el 2026-12-16. Ver [inventario](inventario-pendientes.md).
 
 ## Siguientes pasos
 
-1. Ampliar la cobertura funcional de la Fase 2/3: edición de sistemas difusos y controladores, historial/comparación, FIS/JSON y análisis clásico/sintonización.
-2. Revisar licencias y ejecutar la validación comparativa con el legado cuando exista autorización.
+1. La cobertura funcional de la Fase 2/3 está cerrada; el siguiente paso es la **Fase 4 · Mejora final de UI/UX** conforme a la ADR 0008.
+2. Revisar licencias y ejecutar la validación comparativa con el legado cuando exista autorización; los tres bloqueos están en [inventario de pendientes](inventario-pendientes.md).
 3. Mantener la UI sin cálculos: cualquier nueva fórmula o regla debe residir en el dominio y ejecutarse en el servidor.

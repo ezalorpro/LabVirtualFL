@@ -60,6 +60,7 @@ class ControllerRecord:
     created_at: datetime
     updated_at: datetime
     archived_at: datetime | None
+    fuzzy_system_refs: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -114,3 +115,21 @@ class ArtifactInput:
     relative_path: str
     sha256: str
     size_bytes: int
+
+
+@dataclass(frozen=True)
+class AnalysisRunRecord:
+    """Análisis clásico o sintonización persistido en el proyecto."""
+
+    id: str
+    project_id: str
+    plant_id: str | None
+    kind: str
+    name: str | None
+    parameters: dict[str, Any]
+    result: dict[str, Any]
+    engine_version: str
+    artifact_relative_path: str | None
+    artifact_sha256: str | None
+    artifact_size_bytes: int | None
+    created_at: datetime

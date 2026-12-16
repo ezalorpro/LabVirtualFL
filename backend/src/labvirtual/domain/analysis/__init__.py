@@ -11,6 +11,7 @@ from .frequency import (
     poles_zeros,
     stability_margins,
 )
+from .rational import pade_delay_polynomials, rationalize_plant, validate_pade_order
 from .rootlocus import RootLocusBranchPoint, RootLocusResult, root_locus
 from .step import impulse_response, step_response
 from .tuning import (
@@ -23,10 +24,12 @@ from .tuning import (
     validate_fopdt_model,
     ziegler_nichols_ultimate,
 )
+from .version import ANALYSIS_SEMANTICS_VERSION
 
 __all__ = [
     "AnalysisError",
     "AnalysisValidationError",
+    "ANALYSIS_SEMANTICS_VERSION",
     "ComplexPair",
     "FrequencyResponse",
     "FopdtFit",
@@ -44,8 +47,11 @@ __all__ = [
     "log_frequency_grid",
     "poles_zeros",
     "root_locus",
+    "pade_delay_polynomials",
+    "rationalize_plant",
     "stability_margins",
     "step_response",
+    "validate_pade_order",
     "validate_fopdt_model",
     "ziegler_nichols_ultimate",
 ]

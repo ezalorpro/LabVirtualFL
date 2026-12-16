@@ -6,7 +6,7 @@ import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from ..control import TransferFunctionPlant
+from ..control import StateSpaceModel, TransferFunctionPlant
 from .errors import AnalysisValidationError
 from .frequency import stability_margins
 
@@ -55,7 +55,7 @@ class FopdtFit:
 
 
 def ziegler_nichols_ultimate(
-    plant: TransferFunctionPlant,
+    plant: TransferFunctionPlant | StateSpaceModel,
     *,
     controller_type: str = "pid",
     min_frequency: float = 1e-4,

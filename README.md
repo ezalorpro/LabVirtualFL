@@ -4,7 +4,7 @@ Aplicación web en construcción para reemplazar el antiguo *Laboratorio Virtual
 
 El objetivo no es portar el código ni la interfaz de Qt. Se está rediseñando el producto desde el dominio: **Mamdani y Takagi-Sugeno-Kang (TSK)**, análisis clásico, sintonización PID, simulación en lazo cerrado, historial de resultados y todas las capacidades del legado ampliadas.
 
-> **Estado: M0 cerrado — Fase 1 cerrada con brecha declarada, Fase 2 implementada y Fase 3 en curso.** Las decisiones de producto y arquitectura están aprobadas en [ADR](docs/adr/README.md). El plan incluye además una **Fase 4 · Mejora final de UI/UX** entre la cobertura funcional y la versión 1.0 (ADR 0008). El entorno contenedor, el núcleo difuso Mamdani/TSK, la simulación, la persistencia SQLite/Alembic, la API REST, el trabajador con cola, la UI inicial y la edición API están implementados y verificados de punta a punta. La Fase 3 incorpora análisis clásico completo (Bode, Nyquist y Nichols, márgenes, polos/ceros, escalón, impulso y lugar de las raíces con ramas y puntos de bifurcación), sintonización Ziegler-Nichols, Cohen-Coon, CSV FOPDT y manual, exportación JSON, intercambio FIS/JSON, superficies de dos entradas, comparación de ejecuciones y catálogo de ejemplos propios; siguen pendientes espacio de estados, discretización, retardo continuo, guardado persistente de análisis, JSON heredado, superficies avanzadas/mapa de calor, superposición/exportación conjunta de comparaciones, esquemas híbridos/bloques de planta, catálogo curado del legado y pruebas de UI automatizadas. El corpus comparativo del legado sigue pendiente de licencias (no se copiaron datos). El detalle está en [handoff](docs/agent-handoff.md), [M1](docs/m1-implementacion.md), [Fase 1 · Simulación](docs/fase1-simulacion.md), [Fase 2 · Primera entrega operativa](docs/fase2-primera-entrega.md) y [Fase 3 · Análisis clásico](docs/fase3-analisis-clasico.md). La consola Jupyter de `Main Console` está excluida por completo del producto.
+> **Estado: M0 cerrado — Fase 1 cerrada con brecha declarada, Fase 2 implementada y Fase 3 cerrada funcionalmente; lista para la Fase 4.** Las decisiones de producto y arquitectura están aprobadas en [ADR](docs/adr/README.md), incluidas las ADR 0009–0011 de este cierre. El plan incluye la **Fase 4 · Mejora final de UI/UX** entre la cobertura funcional y la versión 1.0 (ADR 0008). El entorno contenedor, el núcleo difuso Mamdani/TSK, la simulación, la persistencia SQLite/Alembic, la API REST, el trabajador con cola, la UI y la edición estructurada están implementados y verificados de punta a punta. La Fase 3 cierra análisis clásico completo (Bode, Nyquist y Nichols, márgenes, polos/ceros, escalón, impulso y lugar de las raíces con ramas y puntos de bifurcación), sintonización Ziegler-Nichols, Cohen-Coon, CSV FOPDT y manual, exportación y guardado persistente de análisis, espacio de estados, discretización con los siete métodos del legado, retardo continuo, intercambio FIS/JSON y JSON heredado, superficies de una o más entradas con mapa de calor, comparación de 2 a 4 ejecuciones con superposición y exportación conjunta, esquemas híbridos con bloques de sensor/accionador/filtros, catálogo de ejemplos propios y pruebas de UI automatizadas con Playwright y axe. Quedan **bloqueados** por licencia/decisión únicamente el catálogo curado del legado, el corpus comparativo/validación de paridad y la definición de licencia del proyecto; no se copiaron datos del legado. El inventario trazable está en [inventario de pendientes](docs/inventario-pendientes.md) y el detalle en [handoff](docs/agent-handoff.md), [M1](docs/m1-implementacion.md), [Fase 1 · Simulación](docs/fase1-simulacion.md), [Fase 2 · Primera entrega operativa](docs/fase2-primera-entrega.md) y los documentos de [Fase 3](docs/fase3-analisis-clasico.md). La consola Jupyter de `Main Console` está excluida por completo del producto.
 
 ## Punto de partida
 
@@ -21,9 +21,9 @@ El objetivo no es portar el código ni la interfaz de Qt. Se está rediseñando 
 | Producto y alcance | Aprobados en M0 (versión 1.0 completa, sin producto mínimo) |
 | Decisiones de arquitectura | Aprobadas y registradas en [ADR](docs/adr/README.md) |
 | Planes técnicos | Aprobados; preguntas restantes no bloqueantes |
-| Código de aplicación | Dominio difuso/control/simulación/análisis clásico, persistencia SQLite/Alembic, API REST `/api/v1`, trabajador con cola, artefactos, respaldo/restauración y UI React con herramientas clásicas |
+| Código de aplicación | Dominio difuso/control/simulación/análisis clásico, persistencia SQLite/Alembic, API REST `/api/v1`, trabajador con cola, artefactos, respaldo/restauración y UI React con herramientas clásicas, editor difuso multivariable y controladores híbridos |
 | Entorno y comandos de ejecución | Implementado y verificado con Docker 29.7.2 + Compose v5.5.0 y con Podman 5.7.0 sin root + podman-compose 1.5.0; versiones fijadas dentro de las imágenes |
-| Pruebas y compuertas | Suite de dominio, simulación, análisis clásico, persistencia, API, cola, respaldo y extremo a extremo en contenedor; 257 pruebas; pytest, Ruff, mypy y build del frontend activos |
+| Pruebas y compuertas | Suite de dominio, simulación, análisis clásico, persistencia, API, cola, respaldo, análisis persistidos, bloques híbridos, JSON heredado y estados/retardo/discretización; 277 pruebas de backend y 3 pruebas E2E de UI (Playwright + axe); pytest, Ruff, mypy y build del frontend activos |
 | Validación numérica del legado | No ejecutada; auditoría estática completada |
 | Licencia | Pendiente de definir |
 
@@ -55,6 +55,9 @@ El host solo necesita Git y un motor Docker o Podman con Compose. Python, `uv`, 
 
 # Ejecutar lint, formato, tipos, pruebas y compilación del frontend
 ./scripts/quality.sh
+
+# Ejecutar las pruebas E2E de interfaz (levanta, espera, prueba y detiene el entorno)
+./scripts/test-ui.sh
 
 # Levantar API, trabajador y frontend
 ./scripts/compose.sh up -d --build
@@ -96,11 +99,16 @@ Si el UID/GID de tu usuario no es `1000`, copia `.env.example` a `.env` y ajusta
 | [Fase 3 · Ejemplos](docs/fase3-ejemplos.md) | Catálogo de proyectos didácticos propios y creación de proyecto desde ejemplo |
 | [Fase 3 · Exportación de análisis](docs/fase3-exportacion-analisis.md) | Descarga JSON de análisis clásico y sintonización desde API y UI |
 | [Fase 3 · Ramas del lugar de raíces](docs/fase3-lugar-raices-ramas.md) | Seguimiento de ramas y detección de puntos de bifurcación reales |
+| [Fase 3 · Espacio de estados, discretización y retardo](docs/fase3-espacio-estados-discretizacion-retardo.md) | Plantas en espacio de estados, siete métodos de discretización y retardo continuo exacto/Padé |
+| [Fase 3 · Bloques híbridos](docs/fase3-bloques-hibridos.md) | Controladores híbridos por composición de bloques y bloques de planta sensor/actuador |
+| [Fase 3 · Análisis persistidos](docs/fase3-analisis-persistidos.md) | Guardado, listado, detalle y descarga de análisis y sintonizaciones como artefactos del proyecto |
+| [Fase 3 · Pruebas de UI](docs/fase3-pruebas-ui.md) | Playwright 1.49.0, axe-core, servicio E2E y `scripts/test-ui.sh` |
+| [Inventario de pendientes](docs/inventario-pendientes.md) | Lista exhaustiva con criterio de aceptación, estado, evidencia y bloqueos de licencia |
 
 ## Siguiente paso
 
-Continuar la cobertura de la Fase 3: ramas/puntos de bifurcación del lugar de las raíces, espacio de estados, Cohen-Coon/CSV, FIS/JSON, superficies, comparación, esquemas híbridos y pruebas de UI automatizadas; después, la Fase 4 de mejora final de UI/UX y la versión 1.0. Además, revisar licencias y ejecutar la validación comparativa con el legado cuando exista autorización. El orden y las tareas concretas están en el [handoff](docs/agent-handoff.md).
+Iniciar la **Fase 4 · Mejora final de UI/UX** (ADR 0008) con la cobertura funcional de la Fase 3 cerrada. Los tres bloqueos de licencia/decisión (catálogo curado del legado, corpus comparativo/paridad y licencia del proyecto) están registrados en el [inventario de pendientes](docs/inventario-pendientes.md) y no impiden la Fase 4. El orden y las tareas concretas están en el [handoff](docs/agent-handoff.md).
 
 ## Licencia
 
-Pendiente de definir. Cualquier reutilización futura de código o datos del proyecto legado requiere revisar antes las licencias de los componentes originales, de las bibliotecas incorporadas y del material de comparación.
+Pendiente de definir (bloqueo B-03 del [inventario de pendientes](docs/inventario-pendientes.md)). Cualquier reutilización futura de código o datos del proyecto legado requiere revisar antes las licencias de los componentes originales, de las bibliotecas incorporadas y del material de comparación.

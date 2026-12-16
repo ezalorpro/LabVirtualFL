@@ -24,22 +24,33 @@ class ProjectUpdate(RequestModel):
 class PlantCreate(RequestModel):
     name: str = Field(min_length=1, max_length=200)
     description: str | None = None
-    representation: Literal["transfer_function"] = "transfer_function"
+    representation: Literal["transfer_function", "state_space"] = "transfer_function"
     time_domain: Literal["continuous", "discrete"]
-    numerator: list[float]
-    denominator: list[float]
+    numerator: list[float] | None = None
+    denominator: list[float] | None = None
+    a: list[list[float]] | None = None
+    b: list[list[float]] | None = None
+    c: list[list[float]] | None = None
+    d: list[list[float]] | None = None
     sample_time: float | None = None
     delay_samples: int = Field(default=0, ge=0)
+    delay_seconds: float = Field(default=0.0, ge=0)
 
 
 class PlantUpdate(RequestModel):
     name: str | None = Field(default=None, min_length=1, max_length=200)
     description: str | None = None
+    representation: Literal["transfer_function", "state_space"] | None = None
     time_domain: Literal["continuous", "discrete"] | None = None
     numerator: list[float] | None = None
     denominator: list[float] | None = None
+    a: list[list[float]] | None = None
+    b: list[list[float]] | None = None
+    c: list[list[float]] | None = None
+    d: list[list[float]] | None = None
     sample_time: float | None = None
     delay_samples: int | None = Field(default=None, ge=0)
+    delay_seconds: float | None = Field(default=None, ge=0)
 
 
 class TermIn(RequestModel):
@@ -115,25 +126,26 @@ class FuzzyImportRequest(RequestModel):
 
 class FuzzySurfaceRequest(RequestModel):
     x_variable: str
-    y_variable: str
+    y_variable: str | None = None
     x_min: float
     x_max: float
-    y_min: float
-    y_max: float
+    y_min: float | None = None
+    y_max: float | None = None
+    fixed_inputs: dict[str, float] = Field(default_factory=dict)
     resolution: int = Field(default=21, ge=2, le=101)
 
 
 class ControllerCreate(RequestModel):
     name: str = Field(min_length=1, max_length=200)
     description: str | None = None
-    kind: Literal["pid", "fuzzy"]
+    kind: Literal["pid", "fuzzy", "hybrid"]
     definition: dict[str, Any]
 
 
 class ControllerUpdate(RequestModel):
     name: str | None = Field(default=None, min_length=1, max_length=200)
     description: str | None = None
-    kind: Literal["pid", "fuzzy"] | None = None
+    kind: Literal["pid", "fuzzy", "hybrid"] | None = None
     definition: dict[str, Any] | None = None
 
 
@@ -150,6 +162,14 @@ class SolverOptionsIn(RequestModel):
     max_step: float | None = None
 
 
+class SignalConditionerIn(RequestModel):
+    gain: float = 1.0
+    bias: float = 0.0
+    minimum: float | None = None
+    maximum: float | None = None
+    filter_time_constant: float | None = None
+
+
 class SimulationCreate(RequestModel):
     plant_id: str
     controller_id: str
@@ -159,6 +179,15 @@ class SimulationCreate(RequestModel):
     reference: ReferenceIn = Field(default_factory=ReferenceIn)
     initial_state: list[float] = Field(default_factory=list)
     solver_options: SolverOptionsIn = Field(default_factory=SolverOptionsIn)
+    sensor: SignalConditionerIn | None = None
+    actuator: SignalConditionerIn | None = None
+
+
+class DiscretizeRequest(RequestModel):
+    name: str = Field(min_length=1, max_length=200)
+    description: str | None = None
+    sample_time: float
+    method: str
 
 
 class StepAnalysisRequest(RequestModel):

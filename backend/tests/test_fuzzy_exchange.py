@@ -131,10 +131,10 @@ def test_native_json_roundtrip_without_losses() -> None:
     assert renamed.system.name == "Renombrado"
 
 
-def test_legacy_json_list_is_rejected_with_clear_code() -> None:
+def test_legacy_json_list_without_variables_is_rejected() -> None:
     with pytest.raises(ValidationError) as error:
         import_json(json.dumps([[], [], []]))
-    assert error.value.code == "json_legado_no_soportado"
+    assert error.value.code == "json_legado_invalido"
 
 
 def test_fis_mamdani_export_import_preserves_behavior() -> None:

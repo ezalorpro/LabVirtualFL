@@ -36,7 +36,12 @@ from labvirtual.domain.analysis import (
     step_response,
     ziegler_nichols_ultimate,
 )
-from labvirtual.domain.control import PidController, TimeDomain, TransferFunctionPlant
+from labvirtual.domain.control import (
+    PidController,
+    TimeDomain,
+    TransferFunctionPlant,
+    to_transfer_function,
+)
 from labvirtual.domain.simulation import (
     ContinuousSolver,
     SimulationResult,
@@ -56,7 +61,7 @@ class ManualTuningResult:
 
 
 def _plant_tf(repository: Repository, plant_id: str) -> TransferFunctionPlant:
-    return plant_from_record(get_plant(repository, plant_id))
+    return to_transfer_function(plant_from_record(get_plant(repository, plant_id)))
 
 
 def _frequency_range(
@@ -107,8 +112,16 @@ def margins_analysis(
     )
 
 
-def poles_zeros_analysis(repository: Repository, plant_id: str) -> PolesZeros:
-    return poles_zeros(_plant_tf(repository, plant_id))
+def poles_zeros_analysis(
+    repository: Repository,
+    plant_id: str,
+    *,
+    pade_order: int = 4,
+) -> PolesZeros:
+    return poles_zeros(
+        plant_from_record(get_plant(repository, plant_id)),
+        pade_order=pade_order,
+    )
 
 
 def step_analysis(
@@ -147,11 +160,6 @@ def impulse_analysis(
     solver: ContinuousSolver | None,
 ) -> SimulationResult:
     plant = plant_from_record(get_plant(repository, plant_id))
-    if plant.time_domain is TimeDomain.CONTINUOUS and plant.delay_samples != 0:
-        raise AnalysisValidationError(
-            "El retardo continuo no está soportado en la respuesta al impulso.",
-            code="retardo_continuo_no_soportado",
-        )
     model = plant_realizer(plant)
     options, _ = solver_options_from_dict(solver_options)
     return impulse_response(
@@ -170,9 +178,10 @@ def root_locus_analysis(
     *,
     max_gain: float = 100.0,
     points: int = 200,
+    pade_order: int = 4,
 ) -> RootLocusResult:
-    plant = _plant_tf(repository, plant_id)
-    return root_locus(plant, max_gain=max_gain, points=points)
+    plant = plant_from_record(get_plant(repository, plant_id))
+    return root_locus(plant, max_gain=max_gain, points=points, pade_order=pade_order)
 
 
 def tune_pid_analysis(

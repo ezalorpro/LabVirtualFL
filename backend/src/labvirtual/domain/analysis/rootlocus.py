@@ -8,9 +8,10 @@ from numbers import Real
 
 import numpy as np
 
-from ..control import TimeDomain, TransferFunctionPlant
+from ..control import StateSpaceModel, TimeDomain, TransferFunctionPlant
 from .errors import AnalysisValidationError
 from .frequency import ComplexPair
+from .rational import rationalize_plant
 
 
 @dataclass(frozen=True)
@@ -122,10 +123,11 @@ def _detect_branch_points(
 
 
 def root_locus(
-    plant: TransferFunctionPlant,
+    plant: TransferFunctionPlant | StateSpaceModel,
     *,
     max_gain: float = 100.0,
     points: int = 200,
+    pade_order: int = 4,
 ) -> RootLocusResult:
     """Evalúa las raíces de ``den(s) + K num(s)`` para un barrido de K.
 
@@ -133,16 +135,12 @@ def root_locus(
     de ramas por proximidad y los puntos de bifurcación reales encontrados.
     """
 
-    if not isinstance(plant, TransferFunctionPlant):
+    if not isinstance(plant, (TransferFunctionPlant, StateSpaceModel)):
         raise AnalysisValidationError(
-            "El lugar de las raíces de esta etapa requiere una TransferFunctionPlant.",
+            "El lugar de las raíces requiere una planta lineal válida.",
             code="representacion_no_soportada",
         )
-    if plant.delay_samples != 0:
-        raise AnalysisValidationError(
-            "El lugar de las raíces con retardo se abordará en una etapa posterior.",
-            code="retardo_no_soportado",
-        )
+    rational_plant = rationalize_plant(plant, pade_order=pade_order)
     if isinstance(max_gain, bool) or not isinstance(max_gain, Real):
         raise AnalysisValidationError(
             "max_gain debe ser un número.",
@@ -160,8 +158,8 @@ def root_locus(
             code="ganancia_invalida",
             context={"points": points},
         )
-    denominator = np.asarray(plant.denominator, dtype=np.float64)
-    numerator = np.asarray(plant.numerator, dtype=np.float64)
+    denominator = np.asarray(rational_plant.denominator, dtype=np.float64)
+    numerator = np.asarray(rational_plant.numerator, dtype=np.float64)
     if numerator.size < denominator.size:
         numerator = np.concatenate([np.zeros(denominator.size - numerator.size), numerator])
     elif numerator.size > denominator.size:
@@ -179,7 +177,7 @@ def root_locus(
     root_sets = [np.roots(np.polyadd(denominator, gain * numerator)) for gain in gains]
     roots = tuple(_pairs(root_set) for root_set in root_sets)
     return RootLocusResult(
-        time_domain=plant.time_domain,
+        time_domain=rational_plant.time_domain,
         gains=tuple(float(gain) for gain in gains),
         roots=roots,
         branches=_track_branches(root_sets),

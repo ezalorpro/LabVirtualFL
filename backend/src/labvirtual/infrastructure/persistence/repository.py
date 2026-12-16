@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from labvirtual.application.errors import ConflictError
 from labvirtual.application.fuzzy_codec import system_from_dict
 from labvirtual.application.models import (
+    AnalysisRunRecord,
     ArtifactInput,
     ArtifactRecord,
     ControllerRecord,
@@ -28,6 +29,7 @@ from labvirtual.domain.fuzzy import (
 )
 from labvirtual.infrastructure.persistence.database import Database
 from labvirtual.infrastructure.persistence.models import (
+    AnalysisRunRow,
     ControllerFuzzySystemRow,
     ControllerRow,
     FuzzySystemRow,
@@ -117,6 +119,23 @@ def _artifact_record(row: ResultArtifactRow) -> ArtifactRecord:
         relative_path=row.relative_path,
         sha256=row.sha256,
         size_bytes=row.size_bytes,
+        created_at=row.created_at,
+    )
+
+
+def _analysis_record(row: AnalysisRunRow) -> AnalysisRunRecord:
+    return AnalysisRunRecord(
+        id=row.id,
+        project_id=row.project_id,
+        plant_id=row.plant_id,
+        kind=row.kind,
+        name=row.name,
+        parameters=dict(row.parameters_json),
+        result=dict(row.result_json),
+        engine_version=row.engine_version,
+        artifact_relative_path=row.artifact_relative_path,
+        artifact_sha256=row.artifact_sha256,
+        artifact_size_bytes=row.artifact_size_bytes,
         created_at=row.created_at,
     )
 
@@ -799,11 +818,17 @@ class SqlAlchemyRepository:
 
     # Controladores -------------------------------------------------------------
     def _controller_record(self, session: Session, row: ControllerRow) -> ControllerRecord:
-        relation = session.scalars(
-            select(ControllerFuzzySystemRow)
-            .where(ControllerFuzzySystemRow.controller_id == row.id)
-            .order_by(ControllerFuzzySystemRow.position)
-        ).first()
+        relations = list(
+            session.scalars(
+                select(ControllerFuzzySystemRow)
+                .where(ControllerFuzzySystemRow.controller_id == row.id)
+                .order_by(ControllerFuzzySystemRow.position)
+            )
+        )
+        primary = next(
+            (item for item in relations if item.block_role == "fuzzy_system"),
+            relations[0] if relations else None,
+        )
         return ControllerRecord(
             id=row.id,
             project_id=row.project_id,
@@ -811,10 +836,11 @@ class SqlAlchemyRepository:
             description=row.description,
             kind=row.kind,
             definition=dict(row.definition_json),
-            fuzzy_system_id=relation.fuzzy_system_id if relation is not None else None,
+            fuzzy_system_id=primary.fuzzy_system_id if primary is not None else None,
             created_at=row.created_at,
             updated_at=row.updated_at,
             archived_at=row.archived_at,
+            fuzzy_system_refs=tuple((item.block_role, item.fuzzy_system_id) for item in relations),
         )
 
     def list_controllers(
@@ -847,6 +873,7 @@ class SqlAlchemyRepository:
         kind: str,
         definition: Mapping[str, Any],
         fuzzy_system_id: str | None = None,
+        fuzzy_system_links: Sequence[tuple[str, str]] | None = None,
     ) -> ControllerRecord:
         with self._database.session() as session:
             row = ControllerRow(
@@ -858,13 +885,20 @@ class SqlAlchemyRepository:
             )
             session.add(row)
             session.flush()
-            if fuzzy_system_id is not None:
+            links: list[tuple[str, str]]
+            if fuzzy_system_links is not None:
+                links = list(fuzzy_system_links)
+            elif fuzzy_system_id is not None:
+                links = [("fuzzy_system", fuzzy_system_id)]
+            else:
+                links = []
+            for position, (block_role, linked_fuzzy_id) in enumerate(links):
                 session.add(
                     ControllerFuzzySystemRow(
                         controller_id=row.id,
-                        fuzzy_system_id=fuzzy_system_id,
-                        block_role="fuzzy_system",
-                        position=0,
+                        fuzzy_system_id=linked_fuzzy_id,
+                        block_role=block_role,
+                        position=position,
                     )
                 )
             try:
@@ -902,7 +936,29 @@ class SqlAlchemyRepository:
                     setattr(row, field, changes[field])
             if "definition" in changes:
                 row.definition_json = dict(changes["definition"])
-            if "fuzzy_system_id" in changes:
+            if "fuzzy_system_links" in changes:
+                existing_relations = list(
+                    session.scalars(
+                        select(ControllerFuzzySystemRow).where(
+                            ControllerFuzzySystemRow.controller_id == controller_id
+                        )
+                    )
+                )
+                for existing_relation in existing_relations:
+                    session.delete(existing_relation)
+                session.flush()
+                for position, (block_role, linked_fuzzy_id) in enumerate(
+                    changes.get("fuzzy_system_links") or []
+                ):
+                    session.add(
+                        ControllerFuzzySystemRow(
+                            controller_id=controller_id,
+                            fuzzy_system_id=linked_fuzzy_id,
+                            block_role=block_role,
+                            position=position,
+                        )
+                    )
+            elif "fuzzy_system_id" in changes:
                 relation = session.scalars(
                     select(ControllerFuzzySystemRow).where(
                         ControllerFuzzySystemRow.controller_id == controller_id
@@ -1159,6 +1215,53 @@ class SqlAlchemyRepository:
         with self._database.session() as session:
             row = session.get(ResultArtifactRow, artifact_id)
             return _artifact_record(row) if row is not None else None
+
+    # Análisis y sintonizaciones persistidos ------------------------------------
+    def create_analysis_run(
+        self,
+        *,
+        project_id: str,
+        plant_id: str | None,
+        kind: str,
+        name: str | None,
+        parameters: Mapping[str, Any],
+        result: Mapping[str, Any],
+        engine_version: str,
+        artifact_relative_path: str | None,
+        artifact_sha256: str | None,
+        artifact_size_bytes: int | None,
+    ) -> AnalysisRunRecord:
+        with self._database.session() as session:
+            row = AnalysisRunRow(
+                project_id=project_id,
+                plant_id=plant_id,
+                kind=kind,
+                name=name,
+                parameters_json=dict(parameters),
+                result_json=dict(result),
+                engine_version=engine_version,
+                artifact_relative_path=artifact_relative_path,
+                artifact_sha256=artifact_sha256,
+                artifact_size_bytes=artifact_size_bytes,
+            )
+            session.add(row)
+            session.commit()
+            session.refresh(row)
+            return _analysis_record(row)
+
+    def list_analysis_runs(self, project_id: str) -> list[AnalysisRunRecord]:
+        with self._database.session() as session:
+            rows = session.scalars(
+                select(AnalysisRunRow)
+                .where(AnalysisRunRow.project_id == project_id)
+                .order_by(AnalysisRunRow.created_at.desc(), AnalysisRunRow.id)
+            )
+            return [_analysis_record(row) for row in rows]
+
+    def get_analysis_run(self, analysis_id: str) -> AnalysisRunRecord | None:
+        with self._database.session() as session:
+            row = session.get(AnalysisRunRow, analysis_id)
+            return _analysis_record(row) if row is not None else None
 
 
 # Alias para composición y pruebas

@@ -10,6 +10,7 @@ from labvirtual.application.analysis_service import ManualTuningResult
 from labvirtual.application.comparison_service import ComparisonResult
 from labvirtual.application.fuzzy_codec import system_to_dict
 from labvirtual.application.models import (
+    AnalysisRunRecord,
     ArtifactRecord,
     ControllerRecord,
     FuzzySystemRecord,
@@ -55,10 +56,42 @@ def plant_dict(record: PlantRecord) -> dict[str, Any]:
         "description": record.description,
         "representation": record.representation,
         "time_domain": record.time_domain,
-        "numerator": list(definition.get("numerator", [])),
-        "denominator": list(definition.get("denominator", [])),
+        "numerator": (
+            list(definition.get("numerator", []))
+            if record.representation == "transfer_function"
+            else None
+        ),
+        "denominator": (
+            list(definition.get("denominator", []))
+            if record.representation == "transfer_function"
+            else None
+        ),
+        "a": (
+            [list(row) for row in definition.get("a", [])]
+            if record.representation == "state_space"
+            else None
+        ),
+        "b": (
+            [list(row) for row in definition.get("b", [])]
+            if record.representation == "state_space"
+            else None
+        ),
+        "c": (
+            [list(row) for row in definition.get("c", [])]
+            if record.representation == "state_space"
+            else None
+        ),
+        "d": (
+            [list(row) for row in definition.get("d", [])]
+            if record.representation == "state_space"
+            else None
+        ),
         "sample_time": definition.get("sample_time"),
         "delay_samples": definition.get("delay_samples", int(record.delay)),
+        "delay_seconds": definition.get(
+            "delay_seconds",
+            float(record.delay) if record.time_domain == "continuous" else 0.0,
+        ),
         "created_at": _iso(record.created_at),
         "updated_at": _iso(record.updated_at),
         "archived_at": _iso(record.archived_at),
@@ -165,6 +198,35 @@ def artifact_dict(record: ArtifactRecord) -> dict[str, Any]:
     }
 
 
+def analysis_run_dict(
+    record: AnalysisRunRecord,
+    *,
+    include_result: bool = False,
+) -> dict[str, Any]:
+    data: dict[str, Any] = {
+        "id": record.id,
+        "project_id": record.project_id,
+        "plant_id": record.plant_id,
+        "kind": record.kind,
+        "name": record.name,
+        "parameters": dict(record.parameters),
+        "engine_version": record.engine_version,
+        "artifact": (
+            {
+                "relative_path": record.artifact_relative_path,
+                "sha256": record.artifact_sha256,
+                "size_bytes": record.artifact_size_bytes,
+            }
+            if record.artifact_relative_path is not None
+            else None
+        ),
+        "created_at": _iso(record.created_at),
+    }
+    if include_result:
+        data["result"] = record.result
+    return data
+
+
 def evaluation_dict(result: EvaluationResult) -> dict[str, Any]:
     config = dataclasses.asdict(result.config)
     data: dict[str, Any] = {
@@ -188,6 +250,8 @@ def surface_dict(result: SurfaceResult) -> dict[str, Any]:
         "engine_version": result.engine_version,
         "x_variable": result.x_variable,
         "y_variable": result.y_variable,
+        "dimension": result.dimension,
+        "fixed_inputs": dict(result.fixed_inputs),
         "x_values": list(result.x_values),
         "y_values": list(result.y_values),
         "outputs": {name: [list(row) for row in rows] for name, rows in result.outputs.items()},
@@ -381,6 +445,7 @@ def comparison_dict(result: ComparisonResult) -> dict[str, Any]:
                     "reference": payload.get("reference", []),
                     "output": payload.get("output", []),
                     "control": payload.get("control", []),
+                    "applied_control": payload.get("applied_control", []),
                 },
                 "artifacts": [artifact_dict(item) for item in entry.artifacts],
             }
