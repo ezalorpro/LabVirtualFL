@@ -16,6 +16,7 @@ from labvirtual.application.models import (
     SimulationRecord,
     SimulationResultRecord,
 )
+from labvirtual.application.surface_service import SurfaceResult
 from labvirtual.domain.analysis import (
     ComplexPair,
     FrequencyResponse,
@@ -175,6 +176,20 @@ def evaluation_dict(result: EvaluationResult) -> dict[str, Any]:
         "trace": dataclasses.asdict(result.trace) if result.trace is not None else None,
     }
     return data
+
+
+def surface_dict(result: SurfaceResult) -> dict[str, Any]:
+    return {
+        "system_id": result.system_id,
+        "system_name": result.system_name,
+        "inference_type": result.inference_type,
+        "engine_version": result.engine_version,
+        "x_variable": result.x_variable,
+        "y_variable": result.y_variable,
+        "x_values": list(result.x_values),
+        "y_values": list(result.y_values),
+        "outputs": {name: [list(row) for row in rows] for name, rows in result.outputs.items()},
+    }
 
 
 def _complex_pairs(pairs: tuple[ComplexPair, ...]) -> list[dict[str, float]]:

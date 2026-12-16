@@ -233,6 +233,18 @@ export type FuzzyImportResult = {
   fuzzy_system?: FuzzySystem;
 };
 
+export type SurfaceResponse = {
+  system_id: string;
+  system_name: string;
+  inference_type: string;
+  engine_version: string;
+  x_variable: string;
+  y_variable: string;
+  x_values: number[];
+  y_values: number[];
+  outputs: Record<string, number[][]>;
+};
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(path, {
     ...options,
@@ -294,6 +306,11 @@ export const api = {
       `/api/v1/projects/${projectId}/fuzzy-systems/import`,
       { method: "POST", body: JSON.stringify(body) },
     ),
+  getFuzzySurface: (fuzzySystemId: string, body: Record<string, unknown>) =>
+    request<SurfaceResponse>(`/api/v1/fuzzy-systems/${fuzzySystemId}/surface`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
   evaluateFuzzySystem: (fuzzySystemId: string, inputs: Record<string, number>) =>
     request<EvaluationResponse>(`/api/v1/fuzzy-systems/${fuzzySystemId}/evaluate`, {
       method: "POST",

@@ -5,7 +5,9 @@ import {
   type EvaluationResponse,
   type FuzzyExportPreview,
   type FuzzyImportResult,
+  type FuzzySystem,
   type FuzzySystemSummary,
+  type SurfaceResponse,
 } from "../api";
 
 type Props = {
@@ -135,12 +137,73 @@ export default function FuzzySystemsPanel({
   const [importError, setImportError] = useState<string | null>(null);
   const [importNotice, setImportNotice] = useState<string | null>(null);
   const [importBusy, setImportBusy] = useState(false);
+  const [surfaceSystemId, setSurfaceSystemId] = useState("");
+  const [surfaceSystem, setSurfaceSystem] = useState<FuzzySystem | null>(null);
+  const [surfaceX, setSurfaceX] = useState("");
+  const [surfaceY, setSurfaceY] = useState("");
+  const [surfaceXMin, setSurfaceXMin] = useState("-10");
+  const [surfaceXMax, setSurfaceXMax] = useState("10");
+  const [surfaceYMin, setSurfaceYMin] = useState("-10");
+  const [surfaceYMax, setSurfaceYMax] = useState("10");
+  const [surfaceResolution, setSurfaceResolution] = useState("11");
+  const [surfaceResult, setSurfaceResult] = useState<SurfaceResponse | null>(null);
+  const [surfaceOutput, setSurfaceOutput] = useState("");
+  const [surfaceError, setSurfaceError] = useState<string | null>(null);
+  const [surfaceBusy, setSurfaceBusy] = useState(false);
 
   useEffect(() => {
     if (!evaluateId && fuzzySystems.length > 0) {
       setEvaluateId(fuzzySystems[0].id);
     }
   }, [evaluateId, fuzzySystems]);
+
+  useEffect(() => {
+    if (!surfaceSystemId && fuzzySystems.length > 0) {
+      setSurfaceSystemId(fuzzySystems[0].id);
+    }
+  }, [surfaceSystemId, fuzzySystems]);
+
+  useEffect(() => {
+    if (!surfaceSystemId) {
+      setSurfaceSystem(null);
+      return;
+    }
+    let active = true;
+    setSurfaceError(null);
+    setSurfaceResult(null);
+    void api
+      .getFuzzySystem(surfaceSystemId)
+      .then((system) => {
+        if (!active) {
+          return;
+        }
+        setSurfaceSystem(system);
+        const first = system.inputs[0];
+        const second = system.inputs[1];
+        if (first && second) {
+          setSurfaceX(first.name);
+          setSurfaceY(second.name);
+          setSurfaceXMin(String(first.universe_min));
+          setSurfaceXMax(String(first.universe_max));
+          setSurfaceYMin(String(second.universe_min));
+          setSurfaceYMax(String(second.universe_max));
+          setSurfaceOutput(system.outputs[0]?.name ?? "");
+        }
+      })
+      .catch((caught) => {
+        if (active) {
+          setSurfaceSystem(null);
+          setSurfaceError(
+            caught instanceof ApiError || caught instanceof Error
+              ? caught.message
+              : "No se pudo consultar el sistema.",
+          );
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [surfaceSystemId]);
 
   function loadExample(type: "mamdani" | "tsk") {
     const selected = type === "mamdani" ? mamdaniExample() : tskExample();
@@ -360,6 +423,34 @@ export default function FuzzySystemsPanel({
     }
   }
 
+  async function calculateSurface(event: FormEvent) {
+    event.preventDefault();
+    setSurfaceError(null);
+    setSurfaceResult(null);
+    setSurfaceBusy(true);
+    try {
+      const result = await api.getFuzzySurface(surfaceSystemId, {
+        x_variable: surfaceX,
+        y_variable: surfaceY,
+        x_min: Number(surfaceXMin),
+        x_max: Number(surfaceXMax),
+        y_min: Number(surfaceYMin),
+        y_max: Number(surfaceYMax),
+        resolution: Number(surfaceResolution),
+      });
+      setSurfaceResult(result);
+      if (!result.outputs[surfaceOutput]) {
+        setSurfaceOutput(Object.keys(result.outputs)[0] ?? "");
+      }
+    } catch (caught) {
+      setSurfaceError(
+        caught instanceof ApiError || caught instanceof Error ? caught.message : "Error.",
+      );
+    } finally {
+      setSurfaceBusy(false);
+    }
+  }
+
   return (
     <section aria-labelledby="fuzzy-title" className="panel">
       <h2 id="fuzzy-title">Sistemas difusos</h2>
@@ -505,6 +596,174 @@ export default function FuzzySystemsPanel({
           <button type="button" onClick={() => void confirmImport()} disabled={importBusy}>
             {importBusy ? "Importando…" : "Importar como sistema nuevo"}
           </button>
+        </div>
+      )}
+      <form
+        onSubmit={calculateSurface}
+        className="grid-form"
+        aria-labelledby="fuzzy-surface-title"
+      >
+        <h3 id="fuzzy-surface-title">Superficie de respuesta</h3>
+        <label htmlFor="surface-system">Sistema</label>
+        <select
+          id="surface-system"
+          value={surfaceSystemId}
+          onChange={(event) => setSurfaceSystemId(event.target.value)}
+        >
+          <option value="">Selecciona</option>
+          {fuzzySystems.map((system) => (
+            <option key={system.id} value={system.id}>
+              {system.name} ({system.inference_type})
+            </option>
+          ))}
+        </select>
+        {surfaceSystem && surfaceSystem.inputs.length !== 2 && (
+          <p role="status" className="hint">
+            La superficie de esta etapa requiere exactamente dos entradas; este sistema
+            tiene {surfaceSystem.inputs.length}.
+          </p>
+        )}
+        {surfaceSystem && surfaceSystem.inputs.length === 2 && (
+          <>
+            <label htmlFor="surface-x">Variable X</label>
+            <select
+              id="surface-x"
+              value={surfaceX}
+              onChange={(event) => setSurfaceX(event.target.value)}
+            >
+              {surfaceSystem.inputs.map((variable) => (
+                <option key={variable.name} value={variable.name}>
+                  {variable.name}
+                </option>
+              ))}
+            </select>
+            <label htmlFor="surface-y">Variable Y</label>
+            <select
+              id="surface-y"
+              value={surfaceY}
+              onChange={(event) => setSurfaceY(event.target.value)}
+            >
+              {surfaceSystem.inputs.map((variable) => (
+                <option key={variable.name} value={variable.name}>
+                  {variable.name}
+                </option>
+              ))}
+            </select>
+            <label htmlFor="surface-x-min">X mínimo</label>
+            <input
+              id="surface-x-min"
+              type="number"
+              step="any"
+              value={surfaceXMin}
+              onChange={(event) => setSurfaceXMin(event.target.value)}
+              required
+            />
+            <label htmlFor="surface-x-max">X máximo</label>
+            <input
+              id="surface-x-max"
+              type="number"
+              step="any"
+              value={surfaceXMax}
+              onChange={(event) => setSurfaceXMax(event.target.value)}
+              required
+            />
+            <label htmlFor="surface-y-min">Y mínimo</label>
+            <input
+              id="surface-y-min"
+              type="number"
+              step="any"
+              value={surfaceYMin}
+              onChange={(event) => setSurfaceYMin(event.target.value)}
+              required
+            />
+            <label htmlFor="surface-y-max">Y máximo</label>
+            <input
+              id="surface-y-max"
+              type="number"
+              step="any"
+              value={surfaceYMax}
+              onChange={(event) => setSurfaceYMax(event.target.value)}
+              required
+            />
+            <label htmlFor="surface-resolution">Resolución</label>
+            <input
+              id="surface-resolution"
+              type="number"
+              min="2"
+              max="101"
+              step="1"
+              value={surfaceResolution}
+              onChange={(event) => setSurfaceResolution(event.target.value)}
+              required
+            />
+            <div className="button-row">
+              <button type="submit" disabled={surfaceBusy || !surfaceSystemId}>
+                {surfaceBusy ? "Calculando…" : "Calcular superficie"}
+              </button>
+            </div>
+          </>
+        )}
+      </form>
+      {surfaceError && (
+        <p role="alert" className="error">
+          {surfaceError}
+        </p>
+      )}
+      {surfaceResult && surfaceSystem && (
+        <div className="result-box">
+          <h3>Superficie de respuesta · {surfaceResult.system_name}</h3>
+          <p>
+            {surfaceResult.x_variable} × {surfaceResult.y_variable} ·{" "}
+            {surfaceResult.x_values.length}×{surfaceResult.y_values.length} puntos ·
+            motor {surfaceResult.inference_type} {surfaceResult.engine_version}
+          </p>
+          <label htmlFor="surface-output">Salida</label>
+          <select
+            id="surface-output"
+            value={surfaceOutput}
+            onChange={(event) => setSurfaceOutput(event.target.value)}
+          >
+            {Object.keys(surfaceResult.outputs).map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+          <div
+            className="table-wrap"
+            role="region"
+            aria-labelledby="surface-table-caption"
+            tabIndex={0}
+          >
+            <table>
+              <caption id="surface-table-caption">
+                Superficie de {surfaceOutput}: filas {surfaceResult.x_variable}, columnas{" "}
+                {surfaceResult.y_variable}
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">{surfaceResult.x_variable} \\ {surfaceResult.y_variable}</th>
+                  {surfaceResult.y_values.map((value, index) => (
+                    <th key={index} scope="col">
+                      {value.toFixed(3)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {surfaceResult.x_values.map((xValue, xIndex) => (
+                  <tr key={xIndex}>
+                    <th scope="row">{xValue.toFixed(3)}</th>
+                    {(surfaceResult.outputs[surfaceOutput]?.[xIndex] ?? []).map(
+                      (value, yIndex) => (
+                        <td key={yIndex}>{value.toFixed(4)}</td>
+                      ),
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
       <div className="button-row">

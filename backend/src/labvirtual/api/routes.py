@@ -12,6 +12,7 @@ from labvirtual.api.schemas import (
     ControllerUpdate,
     FuzzyEvaluateRequest,
     FuzzyImportRequest,
+    FuzzySurfaceRequest,
     FuzzySystemCreate,
     FuzzySystemUpdate,
     PlantCreate,
@@ -37,9 +38,10 @@ from labvirtual.api.serializers import (
     root_locus_dict,
     simulation_dict,
     step_response_dict,
+    surface_dict,
     tuning_dict,
 )
-from labvirtual.application import analysis_service, fuzzy_exchange, services
+from labvirtual.application import analysis_service, fuzzy_exchange, services, surface_service
 from labvirtual.application.errors import NotFoundError
 from labvirtual.application.fuzzy_codec import system_to_dict
 from labvirtual.application.ports import Repository
@@ -413,6 +415,26 @@ def evaluate_fuzzy_system(
     response = evaluation_dict(result)
     response["system"] = {"id": record.id, "name": record.name}
     return response
+
+
+@router.post("/fuzzy-systems/{fuzzy_system_id}/surface")
+def fuzzy_system_surface(
+    fuzzy_system_id: str,
+    payload: FuzzySurfaceRequest,
+    request: Request,
+) -> dict[str, Any]:
+    result = surface_service.generate_surface(
+        _repository(request),
+        fuzzy_system_id,
+        x_variable=payload.x_variable,
+        y_variable=payload.y_variable,
+        x_min=payload.x_min,
+        x_max=payload.x_max,
+        y_min=payload.y_min,
+        y_max=payload.y_max,
+        resolution=payload.resolution,
+    )
+    return surface_dict(result)
 
 
 # Controladores -----------------------------------------------------------------

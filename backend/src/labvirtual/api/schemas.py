@@ -113,6 +113,16 @@ class FuzzyImportRequest(RequestModel):
     confirm: bool = False
 
 
+class FuzzySurfaceRequest(RequestModel):
+    x_variable: str
+    y_variable: str
+    x_min: float
+    x_max: float
+    y_min: float
+    y_max: float
+    resolution: int = Field(default=21, ge=2, le=101)
+
+
 class ControllerCreate(RequestModel):
     name: str = Field(min_length=1, max_length=200)
     description: str | None = None
