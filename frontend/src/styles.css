@@ -587,6 +587,23 @@ fieldset > label {
   background: #fbfdff;
 }
 
+.result-focus {
+  scroll-margin-block-start: 1rem;
+}
+
+.result-focus:focus {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
+.result-switcher .button-row {
+  margin-block-end: 0;
+}
+
+.simulation-result {
+  border-radius: var(--radius-md);
+}
+
 .result-box > h3:first-child,
 .result-box > h4:first-child {
   margin-top: 0;

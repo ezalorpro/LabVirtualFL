@@ -13,6 +13,7 @@ import {
   type StepAnalysisResponse,
   type TuningResponse,
 } from "../api";
+import { useResultFocus } from "../hooks/useResultFocus";
 import { EmptyState, LoadingState } from "./Feedback";
 import RootLocusPlot from "./RootLocusPlot";
 import SimplePlot, { type PlotSeries } from "./SimplePlot";
@@ -21,6 +22,16 @@ type Props = {
   projectId: string;
   plants: Plant[];
 };
+
+type ResultKind =
+  | "frequency"
+  | "margins"
+  | "poles_zeros"
+  | "root_locus"
+  | "step"
+  | "impulse"
+  | "tuning"
+  | "manual";
 
 function formatNumber(value: number | null | undefined, digits = 4): string {
   if (value === null || value === undefined || !Number.isFinite(value)) {
@@ -101,6 +112,8 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [activeResult, setActiveResult] = useState<ResultKind | null>(null);
+  const { ref: resultFocusRef, focusResult } = useResultFocus<HTMLDivElement>();
 
   useEffect(() => {
     if (!plants.some((plant) => plant.id === plantId)) {
@@ -119,6 +132,7 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
     setManualResult(null);
     setError(null);
     setMessage(null);
+    setActiveResult(null);
   }, [plantId, projectId]);
 
   const loadSavedAnalyses = useCallback(async () => {
@@ -151,6 +165,7 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
     action: () => Promise<T>,
     setter: (value: T) => void,
     label: string,
+    kind: ResultKind,
   ) {
     if (!plantId) {
       setError("Selecciona una planta para analizar.");
@@ -162,6 +177,8 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
     try {
       const result = await action();
       setter(result);
+      setActiveResult(kind);
+      focusResult();
       setMessage(`${label} completado.`);
     } catch (caught) {
       setError(
@@ -202,6 +219,7 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
       () => api.getPlantStep(plantId, body),
       setStepResult,
       "Respuesta al escalón",
+      "step",
     );
   }
 
@@ -221,15 +239,26 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
       () => api.getPlantImpulse(plantId, body),
       setImpulseResult,
       "Respuesta al impulso",
+      "impulse",
     );
   }
 
   async function analyzeFrequency() {
-    await run(() => api.getPlantFrequency(plantId), setFrequency, "Respuesta en frecuencia");
+    await run(
+      () => api.getPlantFrequency(plantId),
+      setFrequency,
+      "Respuesta en frecuencia",
+      "frequency",
+    );
   }
 
   async function analyzeMargins() {
-    await run(() => api.getPlantMargins(plantId), setMargins, "Márgenes de estabilidad");
+    await run(
+      () => api.getPlantMargins(plantId),
+      setMargins,
+      "Márgenes de estabilidad",
+      "margins",
+    );
   }
 
   async function analyzePolesZeros() {
@@ -237,6 +266,7 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
       () => api.getPlantPolesZeros(plantId),
       setPolesZeros,
       "Polos y ceros",
+      "poles_zeros",
     );
   }
 
@@ -245,6 +275,7 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
       () => api.getPlantRootLocus(plantId, { max_gain: 100, points: 200 }),
       setRootLocus,
       "Lugar de las raíces",
+      "root_locus",
     );
   }
 
@@ -254,7 +285,7 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
       return;
     }
     setLastTuningBody(body);
-    await run(() => api.tunePid(plantId, body), setTuning, "Sintonización");
+    await run(() => api.tunePid(plantId, body), setTuning, "Sintonización", "tuning");
   }
 
   function buildTuningBody(): Record<string, unknown> | null {
@@ -304,6 +335,7 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
       () => api.manualTune(plantId, body),
       setManualResult,
       "Ajuste manual",
+      "manual",
     );
   }
 
@@ -311,6 +343,7 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
     action: (name: string | null) => Promise<T>,
     setter: (value: T) => void,
     label: string,
+    kind: ResultKind,
   ) {
     if (!plantId) {
       setError("Selecciona una planta para analizar.");
@@ -322,6 +355,8 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
     try {
       const result = await action(saveName.trim() || null);
       setter(result);
+      setActiveResult(kind);
+      focusResult();
       await loadSavedAnalyses();
       setMessage(`${label} guardado en el proyecto.`);
     } catch (caught) {
@@ -568,6 +603,36 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
     [impulseResult],
   );
 
+  const availableResults: { kind: ResultKind; label: string }[] = [];
+  if (frequency) {
+    availableResults.push({ kind: "frequency", label: "Respuesta en frecuencia" });
+  }
+  if (margins) {
+    availableResults.push({ kind: "margins", label: "Márgenes de estabilidad" });
+  }
+  if (polesZeros) {
+    availableResults.push({ kind: "poles_zeros", label: "Polos y ceros" });
+  }
+  if (rootLocus) {
+    availableResults.push({ kind: "root_locus", label: "Lugar de las raíces" });
+  }
+  if (stepResult) {
+    availableResults.push({ kind: "step", label: "Respuesta al escalón" });
+  }
+  if (impulseResult) {
+    availableResults.push({ kind: "impulse", label: "Respuesta al impulso" });
+  }
+  if (tuning) {
+    availableResults.push({ kind: "tuning", label: "Sintonización PID" });
+  }
+  if (manualResult) {
+    availableResults.push({ kind: "manual", label: "Ajuste manual" });
+  }
+  const activeResultKind =
+    activeResult && availableResults.some((item) => item.kind === activeResult)
+      ? activeResult
+      : (availableResults[0]?.kind ?? null);
+
   return (
     <section aria-labelledby="classic-tools-title" className="panel">
       <p className="eyebrow">Análisis clásico y sintonización</p>
@@ -646,8 +711,37 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
         {busy && <LoadingState label="Calculando en el servidor…" compact />}
       </div>
 
-      {frequency && (
-        <div className="result-box">
+      {availableResults.length > 0 && (
+        <div className="subpanel result-switcher">
+          <p className="eyebrow">Resultados</p>
+          <div className="button-row" role="group" aria-label="Resultados disponibles">
+            {availableResults.map((item) => (
+              <button
+                key={item.kind}
+                type="button"
+                aria-label={`Mostrar ${item.label}`}
+                aria-pressed={activeResultKind === item.kind}
+                onClick={() => {
+                  setActiveResult(item.kind);
+                  setMessage(null);
+                  focusResult();
+                }}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {activeResultKind === "frequency" && frequency && (
+        <div
+          className="result-box result-focus"
+          ref={resultFocusRef}
+          tabIndex={-1}
+          role="region"
+          aria-label="Resultado: respuesta en frecuencia"
+        >
           <h3>Respuesta en frecuencia · {selectedPlant?.name}</h3>
           <button
             type="button"
@@ -667,6 +761,7 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
                 (name) => api.getPlantFrequency(plantId, {}, name),
                 setFrequency,
                 "Respuesta en frecuencia",
+                "frequency",
               )
             }
           >
@@ -729,8 +824,14 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
         </div>
       )}
 
-      {margins && (
-        <div className="result-box">
+      {activeResultKind === "margins" && margins && (
+        <div
+          className="result-box result-focus"
+          ref={resultFocusRef}
+          tabIndex={-1}
+          role="region"
+          aria-label="Resultado: márgenes de estabilidad"
+        >
           <h3>Márgenes de estabilidad</h3>
           <button
             type="button"
@@ -750,6 +851,7 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
                 (name) => api.getPlantMargins(plantId, name),
                 setMargins,
                 "Márgenes de estabilidad",
+                "margins",
               )
             }
           >
@@ -792,8 +894,14 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
         </div>
       )}
 
-      {polesZeros && (
-        <div className="result-box">
+      {activeResultKind === "poles_zeros" && polesZeros && (
+        <div
+          className="result-box result-focus"
+          ref={resultFocusRef}
+          tabIndex={-1}
+          role="region"
+          aria-label="Resultado: polos y ceros"
+        >
           <h3>Polos y ceros</h3>
           <button
             type="button"
@@ -813,6 +921,7 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
                 (name) => api.getPlantPolesZeros(plantId, name),
                 setPolesZeros,
                 "Polos y ceros",
+                "poles_zeros",
               )
             }
           >
@@ -841,8 +950,14 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
         </div>
       )}
 
-      {rootLocus && (
-        <div className="result-box">
+      {activeResultKind === "root_locus" && rootLocus && (
+        <div
+          className="result-box result-focus"
+          ref={resultFocusRef}
+          tabIndex={-1}
+          role="region"
+          aria-label="Resultado: lugar de las raíces"
+        >
           <h3>Lugar de las raíces</h3>
           <button
             type="button"
@@ -863,6 +978,7 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
                   api.getPlantRootLocus(plantId, { max_gain: 100, points: 200 }, name),
                 setRootLocus,
                 "Lugar de las raíces",
+                "root_locus",
               )
             }
           >
@@ -940,8 +1056,14 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
           </button>
         </div>
       </form>
-      {stepResult && (
-        <div className="result-box">
+      {activeResultKind === "step" && stepResult && (
+        <div
+          className="result-box result-focus"
+          ref={resultFocusRef}
+          tabIndex={-1}
+          role="region"
+          aria-label="Resultado: respuesta al escalón"
+        >
           <h3>Respuesta al escalón en lazo abierto</h3>
           <button type="button" onClick={() => void downloadTemporal("step")}>
             Descargar JSON del escalón
@@ -964,6 +1086,7 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
                   ),
                 setStepResult,
                 "Respuesta al escalón",
+                "step",
               )
             }
           >
@@ -990,8 +1113,14 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
         </div>
       )}
 
-      {impulseResult && (
-        <div className="result-box">
+      {activeResultKind === "impulse" && impulseResult && (
+        <div
+          className="result-box result-focus"
+          ref={resultFocusRef}
+          tabIndex={-1}
+          role="region"
+          aria-label="Resultado: respuesta al impulso"
+        >
           <h3>Respuesta al impulso en lazo abierto</h3>
           <button type="button" onClick={() => void downloadTemporal("impulse")}>
             Descargar JSON del impulso
@@ -1014,6 +1143,7 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
                   ),
                 setImpulseResult,
                 "Respuesta al impulso",
+                "impulse",
               )
             }
           >
@@ -1232,8 +1362,14 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
           Calcular ganancias
         </button>
       </form>
-      {tuning && (
-        <div className="result-box">
+      {activeResultKind === "tuning" && tuning && (
+        <div
+          className="result-box result-focus"
+          ref={resultFocusRef}
+          tabIndex={-1}
+          role="region"
+          aria-label="Resultado: sintonización PID"
+        >
           <h3>Ganancias · {tuning.method}</h3>
           <button type="button" onClick={() => void downloadTuning()}>
             Descargar JSON de sintonización
@@ -1246,6 +1382,7 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
                 (name) => api.tunePid(plantId, lastTuningBody ?? {}, name),
                 setTuning,
                 "Sintonización",
+                "tuning",
               )
             }
           >
@@ -1286,8 +1423,14 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
           </p>
         </div>
       )}
-      {manualResult && (
-        <div className="result-box">
+      {activeResultKind === "manual" && manualResult && (
+        <div
+          className="result-box result-focus"
+          ref={resultFocusRef}
+          tabIndex={-1}
+          role="region"
+          aria-label="Resultado: ajuste manual en lazo cerrado"
+        >
           <h3>Ajuste manual en lazo cerrado</h3>
           <button
             type="button"
@@ -1308,6 +1451,7 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
                 (name) => api.manualTune(plantId, lastManualBody ?? {}, name),
                 setManualResult,
                 "Ajuste manual",
+                "manual",
               )
             }
           >

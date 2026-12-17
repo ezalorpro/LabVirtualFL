@@ -7,6 +7,7 @@ import {
   type Simulation,
   type SimulationResultResponse,
 } from "../api";
+import { useResultFocus } from "../hooks/useResultFocus";
 import BlockFlow, { type FlowBlock } from "./BlockFlow";
 import { EmptyState, LoadingState } from "./Feedback";
 import SimplePlot from "./SimplePlot";
@@ -85,6 +86,10 @@ export default function SimulationsPanel({
   const [result, setResult] = useState<SimulationResultResponse | null>(null);
   const [detailError, setDetailError] = useState<string | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const {
+    ref: detailFocusRef,
+    focusResult: focusDetail,
+  } = useResultFocus<HTMLDivElement>();
 
   useEffect(() => {
     if (!plantId && plants.length > 0) {
@@ -200,6 +205,7 @@ export default function SimulationsPanel({
         ),
       });
       setSelectedId(created.id);
+      focusDetail();
       await onChanged();
     } catch (caught) {
       setError(caught instanceof ApiError || caught instanceof Error ? caught.message : "Error.");
@@ -543,7 +549,10 @@ export default function SimulationsPanel({
                       <button
                         type="button"
                         aria-label={`Ver simulación ${simulation.name || simulation.id}`}
-                        onClick={() => setSelectedId(simulation.id)}
+                        onClick={() => {
+                          setSelectedId(simulation.id);
+                          focusDetail();
+                        }}
                       >
                         Ver
                       </button>
@@ -560,19 +569,26 @@ export default function SimulationsPanel({
           {detailError}
         </p>
       )}
-      {detailLoading && <LoadingState label="Cargando detalle de la simulación…" compact />}
-      {!detail && !detailLoading && !detailError && (
-        <EmptyState title="Selecciona una simulación del historial">
-          El detalle muestra estado, progreso, métricas, gráfica, artefactos y muestras.
-        </EmptyState>
-      )}
-      {detail && (
-        <div
-          className="result-box"
-          aria-live="polite"
-          role="region"
-          aria-labelledby="simulation-detail-title"
-        >
+      <div
+        className="simulation-result result-focus"
+        ref={detailFocusRef}
+        tabIndex={-1}
+        role="group"
+        aria-label="Detalle de la simulación"
+      >
+        {detailLoading && <LoadingState label="Cargando detalle de la simulación…" compact />}
+        {!detail && !detailLoading && !detailError && (
+          <EmptyState title="Selecciona una simulación del historial">
+            El detalle muestra estado, progreso, métricas, gráfica, artefactos y muestras.
+          </EmptyState>
+        )}
+        {detail && (
+          <div
+            className="result-box"
+            aria-live="polite"
+            role="region"
+            aria-labelledby="simulation-detail-title"
+          >
           <h3 id="simulation-detail-title">Detalle de la simulación</h3>
           <p>
             Estado:{" "}
@@ -708,8 +724,9 @@ export default function SimulationsPanel({
               <pre>{JSON.stringify(detail.resolved_snapshot, null, 2)}</pre>
             </details>
           )}
-        </div>
-      )}
+          </div>
+        )}
+      </div>
     </section>
   );
 }

@@ -6,6 +6,7 @@ import {
   type ComparisonResponse,
   type Simulation,
 } from "../api";
+import { useResultFocus } from "../hooks/useResultFocus";
 import { EmptyState, LoadingState } from "./Feedback";
 import SimplePlot, { type PlotSeries } from "./SimplePlot";
 
@@ -53,6 +54,7 @@ export default function ComparisonPanel({ projectId, simulations }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const { ref: resultFocusRef, focusResult } = useResultFocus<HTMLDivElement>();
 
   useEffect(() => {
     setSelectedIds((current) => {
@@ -87,6 +89,7 @@ export default function ComparisonPanel({ projectId, simulations }: Props) {
     setBusy(true);
     try {
       setResult(await api.compareSimulations(projectId, selectedIds));
+      focusResult();
     } catch (caught) {
       setError(
         caught instanceof ApiError || caught instanceof Error ? caught.message : "Error.",
@@ -227,7 +230,14 @@ export default function ComparisonPanel({ projectId, simulations }: Props) {
         </p>
       )}
       {result && (
-        <div className="result-box" aria-live="polite">
+        <div
+          className="result-box result-focus"
+          ref={resultFocusRef}
+          tabIndex={-1}
+          role="region"
+          aria-label="Resultado de la comparación"
+          aria-live="polite"
+        >
           <h3>Resultado de la comparación</h3>
           <label htmlFor="comparison-signal">Señal superpuesta</label>
           <select

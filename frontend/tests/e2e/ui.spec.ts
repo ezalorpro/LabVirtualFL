@@ -206,3 +206,69 @@ test("muestra curvas de membresía y diagramas de controlador y lazo", async ({
   await expect(page.getByText("Diagrama del lazo de control")).toBeVisible();
   await expect(page.getByRole("img", { name: /Diagrama del lazo de control/ })).toBeVisible();
 });
+
+test("muestra un resultado activo por vez y lo enfoca al calcular", async ({
+  page,
+  request,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const projectName = `Resultados E2E ${Date.now()}`;
+  const projectResponse = await request.post("/api/v1/projects", {
+    data: { name: projectName },
+  });
+  expect(projectResponse.ok()).toBeTruthy();
+  const projectId = ((await projectResponse.json()) as { id: string }).id;
+  const plantResponse = await request.post(`/api/v1/projects/${projectId}/plants`, {
+    data: {
+      name: "Planta de resultados",
+      time_domain: "continuous",
+      numerator: [1],
+      denominator: [1, 2],
+    },
+  });
+  expect(plantResponse.ok()).toBeTruthy();
+
+  await openProjectByName(page, projectName);
+  await page.getByRole("button", { name: "Herramientas clásicas", exact: true }).click();
+  await expect(page.locator("#classic-plant")).not.toHaveValue("");
+
+  await page.getByRole("button", { name: "Respuesta en frecuencia", exact: true }).click();
+  const frequencyResult = page.locator("#panel-clasicas .result-box.result-focus");
+  await expect(
+    page.getByRole("heading", { name: /Respuesta en frecuencia ·/ }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Mostrar Respuesta en frecuencia" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(frequencyResult).toBeFocused();
+  await expect
+    .poll(() =>
+      frequencyResult.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        return rect.top >= 0 && rect.top < window.innerHeight;
+      }),
+    )
+    .toBe(true);
+
+  await page.getByRole("button", { name: "Lugar de las raíces", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: /Lugar de las raíces/ }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: /Respuesta en frecuencia ·/ }),
+  ).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Mostrar Lugar de las raíces" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.locator("#panel-clasicas .result-box.result-focus")).toBeFocused();
+
+  await page.getByRole("button", { name: "Mostrar Respuesta en frecuencia" }).click();
+  await expect(
+    page.getByRole("heading", { name: /Respuesta en frecuencia ·/ }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: /Lugar de las raíces/ }),
+  ).toHaveCount(0);
+});

@@ -23,7 +23,7 @@ El objetivo no es portar el código ni la interfaz de Qt. Se está rediseñando 
 | Planes técnicos | Aprobados; preguntas restantes no bloqueantes |
 | Código de aplicación | Dominio difuso/control/simulación/análisis clásico, persistencia SQLite/Alembic, API REST `/api/v1`, trabajador con cola, artefactos, respaldo/restauración y UI React con herramientas clásicas, editor difuso multivariable, controladores híbridos y shell de navegación/UX de la Fase 4 |
 | Entorno y comandos de ejecución | Implementado y verificado con Docker 29.7.2 + Compose v5.5.0 y con Podman 5.7.0 sin root + podman-compose 1.5.0; versiones fijadas dentro de las imágenes |
-| Pruebas y compuertas | Suite de dominio, simulación, análisis clásico, persistencia, API, cola, respaldo, análisis persistidos, bloques híbridos, JSON heredado y estados/retardo/discretización; 279 pruebas de backend y 8 pruebas E2E de UI (Playwright + axe por secciones); pytest, Ruff, mypy y build del frontend activos |
+| Pruebas y compuertas | Suite de dominio, simulación, análisis clásico, persistencia, API, cola, respaldo, análisis persistidos, bloques híbridos, JSON heredado y estados/retardo/discretización; 279 pruebas de backend y 9 pruebas E2E de UI (Playwright + axe por secciones); pytest, Ruff, mypy y build del frontend activos |
 | Validación numérica del legado | No ejecutada; auditoría estática completada |
 | Licencia | Pendiente de definir |
 

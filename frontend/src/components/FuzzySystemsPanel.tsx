@@ -10,6 +10,7 @@ import {
   type SurfaceResponse,
   type VariableDefinition,
 } from "../api";
+import { useResultFocus } from "../hooks/useResultFocus";
 import HeatmapPlot from "./HeatmapPlot";
 import SimplePlot from "./SimplePlot";
 import { EmptyState, LoadingState } from "./Feedback";
@@ -426,6 +427,22 @@ export default function FuzzySystemsPanel({
   const [surfaceOutput, setSurfaceOutput] = useState("");
   const [surfaceError, setSurfaceError] = useState<string | null>(null);
   const [surfaceBusy, setSurfaceBusy] = useState(false);
+  const {
+    ref: exportFocusRef,
+    focusResult: focusExportResult,
+  } = useResultFocus<HTMLDivElement>();
+  const {
+    ref: importFocusRef,
+    focusResult: focusImportResult,
+  } = useResultFocus<HTMLDivElement>();
+  const {
+    ref: surfaceFocusRef,
+    focusResult: focusSurfaceResult,
+  } = useResultFocus<HTMLDivElement>();
+  const {
+    ref: evaluationFocusRef,
+    focusResult: focusEvaluationResult,
+  } = useResultFocus<HTMLDivElement>();
 
   useEffect(() => {
     if (!evaluateId && fuzzySystems.length > 0) {
@@ -780,6 +797,7 @@ export default function FuzzySystemsPanel({
       );
       const response = await api.evaluateFuzzySystem(evaluateId, inputs);
       setEvaluation(response);
+      focusEvaluationResult();
     } catch (caught) {
       setEvaluateError(
         caught instanceof ApiError || caught instanceof Error ? caught.message : "Error.",
@@ -829,6 +847,7 @@ export default function FuzzySystemsPanel({
         confirm: false,
       });
       setImportPreview(result);
+      focusImportResult();
     } catch (caught) {
       setImportError(
         caught instanceof ApiError || caught instanceof Error ? caught.message : "Error.",
@@ -872,6 +891,7 @@ export default function FuzzySystemsPanel({
     setExportBusy(true);
     try {
       setExportPreview(await api.previewFuzzyExport(systemId, format));
+      focusExportResult();
     } catch (caught) {
       setExportError(
         caught instanceof ApiError || caught instanceof Error ? caught.message : "Error.",
@@ -910,6 +930,7 @@ export default function FuzzySystemsPanel({
       }
       const result = await api.getFuzzySurface(surfaceSystemId, body);
       setSurfaceResult(result);
+      focusSurfaceResult();
       if (!result.outputs[surfaceOutput]) {
         setSurfaceOutput(Object.keys(result.outputs)[0] ?? "");
       }
@@ -1033,7 +1054,14 @@ export default function FuzzySystemsPanel({
           </p>
         )}
         {exportPreview && (
-          <div className="result-box" aria-live="polite">
+          <div
+            className="result-box result-focus"
+            ref={exportFocusRef}
+            tabIndex={-1}
+            role="region"
+            aria-label="Resultado: informe de exportación"
+            aria-live="polite"
+          >
             <p>
               Informe de exportación {exportPreview.format.toUpperCase()} ·{" "}
               {exportPreview.filename}
@@ -1106,7 +1134,14 @@ export default function FuzzySystemsPanel({
           </p>
         )}
         {importPreview && (
-          <div className="result-box" aria-live="polite">
+          <div
+            className="result-box result-focus"
+            ref={importFocusRef}
+            tabIndex={-1}
+            role="region"
+            aria-label="Resultado: vista previa de importación"
+            aria-live="polite"
+          >
             <p>
               Vista previa · {importPreview.name} ({importPreview.inference_type}) ·{" "}
               {importPreview.format.toUpperCase()}
@@ -1267,7 +1302,13 @@ export default function FuzzySystemsPanel({
           </p>
         )}
         {surfaceResult && surfaceSystem && (
-          <div className="result-box">
+          <div
+            className="result-box result-focus"
+            ref={surfaceFocusRef}
+            tabIndex={-1}
+            role="region"
+            aria-label="Resultado: superficie de respuesta"
+          >
             <h3>Superficie de respuesta · {surfaceResult.system_name}</h3>
           <p>
             {surfaceResult.dimension === 1
@@ -2073,7 +2114,14 @@ export default function FuzzySystemsPanel({
           </p>
         )}
         {evaluation && (
-          <div className="result-box" aria-live="polite">
+          <div
+            className="result-box result-focus"
+            ref={evaluationFocusRef}
+            tabIndex={-1}
+            role="region"
+            aria-label="Resultado: evaluación de inferencia"
+            aria-live="polite"
+          >
             <p>
               Motor {evaluation.inference_type} · versión {evaluation.engine_version}
             </p>
