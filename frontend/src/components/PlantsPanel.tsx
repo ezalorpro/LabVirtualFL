@@ -296,14 +296,15 @@ export default function PlantsPanel({ projectId, plants, onChanged }: Props) {
       const saved = editingPlantId
         ? await api.updatePlant(editingPlantId, body)
         : await api.createPlant(projectId, body);
-      setNotice(
-        editingPlantId
-          ? `Planta actualizada: ${saved.name}.`
-          : `Planta creada: ${saved.name}.`,
-      );
+      const wasEditing = editingPlantId !== null;
       await onChanged();
       setSelectedPlantId(saved.id);
       resetForm();
+      setNotice(
+        wasEditing
+          ? `Planta actualizada: ${saved.name}.`
+          : `Planta creada: ${saved.name}.`,
+      );
     } catch (caught) {
       setError(caught instanceof ApiError || caught instanceof Error ? caught.message : "Error.");
     } finally {
@@ -327,11 +328,11 @@ export default function PlantsPanel({ projectId, plants, onChanged }: Props) {
         sample_time: Number(discretizeSampleTime),
         method: discretizeMethod,
       });
+      await onChanged();
+      setSelectedPlantId(created.id);
       setDiscretizeNotice(
         `Planta discreta creada: ${created.name} con método ${discretizeMethod}.`,
       );
-      await onChanged();
-      setSelectedPlantId(created.id);
     } catch (caught) {
       setDiscretizeError(
         caught instanceof ApiError || caught instanceof Error ? caught.message : "Error.",

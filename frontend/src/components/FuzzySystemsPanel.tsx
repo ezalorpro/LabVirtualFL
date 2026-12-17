@@ -12,6 +12,7 @@ import {
 } from "../api";
 import { useResultFocus } from "../hooks/useResultFocus";
 import HeatmapPlot from "./HeatmapPlot";
+import SurfacePlot3D from "./SurfacePlot3D";
 import SimplePlot from "./SimplePlot";
 import { EmptyState, LoadingState } from "./Feedback";
 import MembershipPreview from "./MembershipPreview";
@@ -427,6 +428,7 @@ export default function FuzzySystemsPanel({
   const [surfaceOutput, setSurfaceOutput] = useState("");
   const [surfaceError, setSurfaceError] = useState<string | null>(null);
   const [surfaceBusy, setSurfaceBusy] = useState(false);
+  const [surfaceView, setSurfaceView] = useState<"3d" | "heatmap">("3d");
   const {
     ref: exportFocusRef,
     focusResult: focusExportResult,
@@ -750,12 +752,13 @@ export default function FuzzySystemsPanel({
       const payload = buildPayload(editor);
       if (editingId) {
         await api.updateFuzzySystem(editingId, payload);
+        await onChanged();
         setNotice(`Sistema actualizado: ${editor.name}.`);
       } else {
         await api.createFuzzySystem(projectId, payload);
+        await onChanged();
         setNotice(`Sistema creado: ${editor.name}.`);
       }
-      await onChanged();
     } catch (caught) {
       setError(caught instanceof ApiError || caught instanceof Error ? caught.message : "Error.");
     } finally {
@@ -872,10 +875,10 @@ export default function FuzzySystemsPanel({
       setImportContent("");
       setImportFileName("");
       setImportName("");
+      await onChanged();
       setImportNotice(
         `Sistema importado: ${result.fuzzy_system?.name ?? result.name}.`,
       );
-      await onChanged();
     } catch (caught) {
       setImportError(
         caught instanceof ApiError || caught instanceof Error ? caught.message : "Error.",
@@ -1359,15 +1362,48 @@ export default function FuzzySystemsPanel({
             />
           ) : (
             <>
-              <HeatmapPlot
-                title={`Mapa de calor de ${surfaceOutput}`}
-                description={`Color y tabla de valores de ${surfaceOutput} frente a ${surfaceResult.x_variable} y ${surfaceResult.y_variable ?? "Y"}.`}
-                xLabel={surfaceResult.x_variable}
-                yLabel={surfaceResult.y_variable ?? "Y"}
-                xValues={surfaceResult.x_values}
-                yValues={surfaceResult.y_values}
-                matrix={surfaceMatrix}
-              />
+              <div
+                className="button-row surface-view-switcher"
+                role="group"
+                aria-label="Vista de la superficie"
+              >
+                <button
+                  type="button"
+                  aria-pressed={surfaceView === "3d"}
+                  onClick={() => setSurfaceView("3d")}
+                >
+                  Superficie 3D
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={surfaceView === "heatmap"}
+                  onClick={() => setSurfaceView("heatmap")}
+                >
+                  Mapa de calor
+                </button>
+              </div>
+              {surfaceView === "3d" ? (
+                <SurfacePlot3D
+                  title={`Superficie 3D de ${surfaceOutput}`}
+                  description={`Superficie tridimensional de ${surfaceOutput} frente a ${surfaceResult.x_variable} y ${surfaceResult.y_variable ?? "Y"}.`}
+                  xLabel={surfaceResult.x_variable}
+                  yLabel={surfaceResult.y_variable ?? "Y"}
+                  zLabel={surfaceOutput}
+                  xValues={surfaceResult.x_values}
+                  yValues={surfaceResult.y_values}
+                  matrix={surfaceMatrix}
+                />
+              ) : (
+                <HeatmapPlot
+                  title={`Mapa de calor de ${surfaceOutput}`}
+                  description={`Color y tabla de valores de ${surfaceOutput} frente a ${surfaceResult.x_variable} y ${surfaceResult.y_variable ?? "Y"}.`}
+                  xLabel={surfaceResult.x_variable}
+                  yLabel={surfaceResult.y_variable ?? "Y"}
+                  xValues={surfaceResult.x_values}
+                  yValues={surfaceResult.y_values}
+                  matrix={surfaceMatrix}
+                />
+              )}
               <div
                 className="table-wrap"
                 role="region"

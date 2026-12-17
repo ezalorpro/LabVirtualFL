@@ -286,6 +286,8 @@ test("flujo de proyecto, planta, sistema difuso, análisis, importación y contr
   await page.selectOption("#simulation-controller", { label: "Híbrido E2E (hybrid)" });
   await page.fill("#simulation-horizon", "0.2");
   await page.fill("#simulation-step", "0.1");
+  await page.selectOption("#simulation-solver-method", "RK23");
+  await page.fill("#simulation-solver-rtol", "1e-5");
   await page.getByLabel("Activar bloque de actuador").check();
   await page.fill("#actuator-max", "0.5");
   await page.getByRole("button", { name: "Crear y encolar simulación" }).click();
@@ -297,6 +299,8 @@ test("flujo de proyecto, planta, sistema difuso, análisis, importación y contr
     page.getByRole("columnheader", { name: "Control aplicado" }),
   ).toBeVisible();
   await expect(page.getByText("Cargando detalle de la simulación…")).toHaveCount(0);
+  await page.getByText("Configuración usada").click();
+  await expect(page.locator("#panel-simulaciones pre")).toContainText('"method": "RK23"');
 });
 
 test("superficie de tres entradas con mapa de calor y comparación con exportación", async ({
@@ -369,6 +373,14 @@ test("superficie de tres entradas con mapa de calor y comparación con exportaci
   await expect(
     page.getByRole("heading", { name: /Superficie de respuesta ·/ }),
   ).toBeVisible();
+  await expect(page.getByRole("img", { name: /Superficie 3D de control/ })).toBeVisible();
+  await page.getByRole("button", { name: "Vista superior" }).click();
+  await expect(page.getByLabel("Inclinación")).toHaveValue("85");
+  const surfaceImage = page.getByRole("img", { name: /Superficie 3D de control/ });
+  await surfaceImage.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByLabel("Giro horizontal")).toHaveValue("5");
+  await page.getByRole("button", { name: "Mapa de calor" }).click();
   await expect(page.getByRole("img", { name: /Mapa de calor/ })).toBeVisible();
   await expect(page.getByText(/Entradas fijas: e3=0.5/)).toBeVisible();
   await expect(page.locator("table caption", { hasText: "Superficie de control" })).toBeVisible();

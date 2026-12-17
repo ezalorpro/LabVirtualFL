@@ -50,6 +50,7 @@ Ninguno de los tres bloqueos impide avanzar a la Fase 5.
 7. **Verificación:** `./scripts/quality.sh` correcto (Ruff, mypy, **277 pruebas de backend**, `pnpm build`); `./scripts/test-ui.sh` con **6 pruebas E2E superadas** (Playwright 1.49.0 + axe-core 4.10.0); revisión visual manual en escritorio y 390 px sin desbordamiento horizontal.
 8. **Ampliación posterior (mismo 2026-12-17, tras probar la UI):** edición de plantas con la API `PATCH` existente, descripción y cancelación; vista de planta con diagrama de bloques, ecuación legible, matrices desplegables y respuesta al escalón calculada en el servidor; diagramas reutilizables (`BlockFlow`) para planta, composición del controlador y lazo de simulación con sensor/actuador; y curvas de funciones de membresía en el editor difuso mediante el endpoint de solo lectura `POST /api/v1/fuzzy/membership-preview` (muestrea con `membership_array` del dominio, sin cálculo en el cliente). Se añadieron pruebas Playwright de edición/vista visual y de curvas/diagramas, se amplió axe a la vista de planta, y se reforzó el arranque en frío de Vite (`server.warmup`, `optimizeDeps.include`, helper `gotoApp`).
 9. **Resultados enfocados:** «Herramientas clásicas» muestra un solo resultado activo con selector de resultados disponibles (Bode, márgenes, polos/ceros, lugar de las raíces, escalón, impulso, sintonización, ajuste manual) y desplaza/enfoca automáticamente el resultado recién calculado; el comportamiento se reutiliza en superficie, evaluación, importación/exportación difusa, comparación y detalle de simulación con `useResultFocus` (respeta `prefers-reduced-motion`). Verificación final: **279 pruebas de backend** y **9 pruebas E2E superadas**.
+10. **Revisión funcional frente al legado y huecos cerrados:** nueva comparativa en [docs/revision-funcionalidades-legado.md](revision-funcionalidades-legado.md). Se añadió la **superficie 3D interactiva** de sistemas difusos (canvas propio sin dependencias, giro/inclinación con puntero/teclado/deslizadores, vistas Perspectiva/Superior/Frontal, leyenda y tabla; conmutador con mapa de calor) y la **selección de solucionador continuo** en simulaciones (RK45/RK23/DOP853/Radau/BDF/LSODA, `rtol`, `atol`, `max_step`). Se corrigió además la carrera en la que el mensaje de éxito aparecía antes de refrescar la lista (plantas, sistemas difusos, controladores y ejemplos). Verificación: **279 pruebas de backend** y **9 pruebas E2E superadas** (con 3D, teclado y RK23 cubiertos).
 
 **Pendiente declarado de la Fase 4:** validación con 3–5 personas usuarias y pruebas manuales con lector de pantalla real; no fue posible en esta sesión y queda documentada en [docs/fase4-mejora-ui-ux.md](fase4-mejora-ui-ux.md) para la Fase 5.
 
@@ -72,6 +73,7 @@ Ninguno de los tres bloqueos impide avanzar a la Fase 5.
 - [Fase 3 · Análisis persistidos](fase3-analisis-persistidos.md)
 - [Fase 3 · Pruebas de UI](fase3-pruebas-ui.md)
 - [Fase 4 · Mejora de UI/UX](fase4-mejora-ui-ux.md)
+- [Revisión funcional frente al legado](revision-funcionalidades-legado.md)
 - [Inventario de pendientes](inventario-pendientes.md)
 
 ## Decisiones de arquitectura

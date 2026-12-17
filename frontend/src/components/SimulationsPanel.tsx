@@ -79,6 +79,10 @@ export default function SimulationsPanel({
   const [actuatorTau, setActuatorTau] = useState("");
   const [actuatorMin, setActuatorMin] = useState("");
   const [actuatorMax, setActuatorMax] = useState("");
+  const [solverMethod, setSolverMethod] = useState("RK45");
+  const [solverRtol, setSolverRtol] = useState("1e-6");
+  const [solverAtol, setSolverAtol] = useState("1e-9");
+  const [solverMaxStep, setSolverMaxStep] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [selectedId, setSelectedId] = useState("");
@@ -186,7 +190,12 @@ export default function SimulationsPanel({
           step_time: Number(stepTime),
         },
         initial_state: parseState(initialState),
-        solver_options: {},
+        solver_options: {
+          method: solverMethod,
+          rtol: Number(solverRtol),
+          atol: Number(solverAtol),
+          max_step: solverMaxStep.trim() === "" ? null : Number(solverMaxStep),
+        },
         sensor: conditioner(
           sensorEnabled,
           sensorGain,
@@ -494,6 +503,55 @@ export default function SimulationsPanel({
               />
             </>
           )}
+        </fieldset>
+        <fieldset>
+          <legend>Solucionador continuo</legend>
+          <p className="hint">
+            Aplica a plantas continuas; las plantas discretas usan paso fijo.
+          </p>
+          <label htmlFor="simulation-solver-method">Método</label>
+          <select
+            id="simulation-solver-method"
+            value={solverMethod}
+            onChange={(event) => setSolverMethod(event.target.value)}
+          >
+            <option value="RK45">RK45 · Runge-Kutta explícito adaptativo</option>
+            <option value="RK23">RK23 · Runge-Kutta explícito de orden 3(2)</option>
+            <option value="DOP853">DOP853 · Runge-Kutta explícito de orden 8</option>
+            <option value="Radau">Radau · implícito</option>
+            <option value="BDF">BDF · implícito</option>
+            <option value="LSODA">LSODA · automático</option>
+          </select>
+          <label htmlFor="simulation-solver-rtol">Tolerancia relativa (rtol)</label>
+          <input
+            id="simulation-solver-rtol"
+            type="number"
+            step="any"
+            min="0.000000000001"
+            value={solverRtol}
+            onChange={(event) => setSolverRtol(event.target.value)}
+            required
+          />
+          <label htmlFor="simulation-solver-atol">Tolerancia absoluta (atol)</label>
+          <input
+            id="simulation-solver-atol"
+            type="number"
+            step="any"
+            min="0.000000000001"
+            value={solverAtol}
+            onChange={(event) => setSolverAtol(event.target.value)}
+            required
+          />
+          <label htmlFor="simulation-solver-max-step">Paso máximo (opcional)</label>
+          <input
+            id="simulation-solver-max-step"
+            type="number"
+            step="any"
+            min="0.000000000001"
+            value={solverMaxStep}
+            onChange={(event) => setSolverMaxStep(event.target.value)}
+            placeholder="Sin límite"
+          />
         </fieldset>
         <button type="submit" disabled={busy}>
           {busy ? "Encolando…" : "Crear y encolar simulación"}

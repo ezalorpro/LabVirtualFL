@@ -1384,6 +1384,54 @@ tbody tr:hover {
   background: linear-gradient(90deg, hsl(220 72% 82%), hsl(0 72% 44%));
 }
 
+.surface-view-switcher {
+  margin-top: 0.5rem;
+}
+
+.surface3d-canvas-wrap {
+  margin-top: 0.35rem;
+}
+
+.surface3d-canvas {
+  display: block;
+  inline-size: 100%;
+  border: 1px solid #e2e8f0;
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+  cursor: grab;
+  touch-action: none;
+}
+
+.surface3d-canvas:active {
+  cursor: grabbing;
+}
+
+.surface3d-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem 0.9rem;
+  margin-top: 0.5rem;
+}
+
+.surface3d-controls .field {
+  flex: 1 1 10rem;
+  min-inline-size: 9rem;
+}
+
+.surface3d-controls input[type="range"] {
+  min-block-size: 1.5rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  accent-color: var(--color-primary);
+}
+
+.surface3d-controls .button-row {
+  margin: 0;
+}
+
 .diagram-figure {
   margin: 0.55rem 0 0.8rem;
   padding: 0.8rem 0.9rem;

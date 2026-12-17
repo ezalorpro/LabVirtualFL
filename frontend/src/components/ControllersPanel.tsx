@@ -524,12 +524,13 @@ export default function ControllersPanel({
       };
       if (editingId) {
         await api.updateController(editingId, body);
+        await onChanged();
         setNotice(`Controlador actualizado: ${name}.`);
       } else {
         await api.createController(projectId, body);
+        await onChanged();
         setNotice(`Controlador creado: ${name}.`);
       }
-      await onChanged();
     } catch (caught) {
       setError(caught instanceof ApiError || caught instanceof Error ? caught.message : "Error.");
     } finally {

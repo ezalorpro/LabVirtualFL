@@ -40,8 +40,8 @@ export default function ExamplesPanel({ onCreated }: Props) {
     setNotice(null);
     try {
       const result = await api.instantiateExample(example.id);
-      setNotice(`Proyecto creado: ${result.project.name}.`);
       await onCreated(result.project.id);
+      setNotice(`Proyecto creado: ${result.project.name}.`);
     } catch (caught) {
       setError(
         caught instanceof ApiError || caught instanceof Error
