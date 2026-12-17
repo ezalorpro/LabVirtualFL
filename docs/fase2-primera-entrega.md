@@ -101,6 +101,6 @@ Se creó una simulación TSK mediante la API real, el trabajador la ejecutó, `G
 
 ## Siguientes pasos
 
-1. La cobertura funcional de la Fase 2/3 está cerrada; el siguiente paso es la **Fase 4 · Mejora final de UI/UX** conforme a la ADR 0008.
+1. La cobertura funcional de la Fase 2/3 y la **Fase 4 · Mejora final de UI/UX** están cerradas (esta última el 2026-12-17); el siguiente paso es el endurecimiento de la **Fase 5 · Versión 1.0** conforme al plan maestro.
 2. Revisar licencias y ejecutar la validación comparativa con el legado cuando exista autorización; los tres bloqueos están en [inventario de pendientes](inventario-pendientes.md).
 3. Mantener la UI sin cálculos: cualquier nueva fórmula o regla debe residir en el dominio y ejecutarse en el servidor.

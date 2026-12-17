@@ -60,3 +60,14 @@ Desde el host, con el stack levantado, el frontend queda en `http://127.0.0.1:15
 - **3 pruebas E2E superadas** en ~9 segundos sobre el stack de Compose con Podman sin root.
 - La auditoría axe de la pantalla principal no reportó violaciones moderadas, graves ni críticas.
 - Las pruebas no copian datos del legado: el JSON heredado se construye dentro de la prueba con estructura sintética mínima.
+
+## Actualización de la Fase 4 (2026-12-17)
+
+La Fase 4 amplió la suite sin cambiar su tecnología:
+
+- se adaptó `features.spec.ts` a la navegación por secciones y se añadió la comprobación de que el estado de carga del detalle desaparece;
+- se añadió `ui.spec.ts` para navegación, enlaces profundos, teclado, foco visible, enlace de salto, `prefers-reduced-motion` y estados de carga con rutas retardadas;
+- `accessibility.spec.ts` audita las ocho secciones y una vista con resultado de Bode, no solo la pantalla inicial;
+- `scripts/test-ui.sh` espera también a que Vite sirva `src/main.tsx` y `src/App.tsx` antes de lanzar Playwright.
+
+Resultado de la ejecución de cierre de Fase 4: **6 pruebas E2E superadas** en ~34 segundos sobre el stack Compose. El detalle está en [docs/fase4-mejora-ui-ux.md](fase4-mejora-ui-ux.md).

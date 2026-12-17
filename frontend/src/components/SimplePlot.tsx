@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from "react";
+import { useId, useMemo, type ReactNode } from "react";
 
 export type PlotSeries = {
   label: string;
@@ -112,7 +112,7 @@ export default function SimplePlot({
     };
   }, [logX, series, xValues]);
 
-  const titleId = `plot-title-${title.replace(/\W+/g, "-").toLowerCase()}`;
+  const titleId = useId();
   const yMid = (geometry.yMin + geometry.yMax) / 2;
 
   let content: ReactNode = null;
@@ -127,6 +127,16 @@ export default function SimplePlot({
         >
           <title id={titleId}>{title}</title>
           <desc>{description}</desc>
+          {[geometry.yMin, yMid, geometry.yMax].map((value, index) => (
+            <line
+              key={`grid-${index}`}
+              x1={PADDING.left}
+              y1={geometry.projectY(value)}
+              x2={WIDTH - PADDING.right}
+              y2={geometry.projectY(value)}
+              className="plot-grid"
+            />
+          ))}
           <line
             x1={PADDING.left}
             y1={HEIGHT - PADDING.bottom}
@@ -153,13 +163,28 @@ export default function SimplePlot({
           >
             {yLabel}
           </text>
-          <text x={PADDING.left} y={HEIGHT - PADDING.bottom + 18} textAnchor="middle">
+          <text
+            x={PADDING.left}
+            y={HEIGHT - PADDING.bottom + 18}
+            textAnchor="middle"
+            className="plot-tick"
+          >
             {formatTick(logX ? 10 ** geometry.xMin : geometry.xMin)}
           </text>
-          <text x={WIDTH - PADDING.right} y={HEIGHT - PADDING.bottom + 18} textAnchor="middle">
+          <text
+            x={WIDTH - PADDING.right}
+            y={HEIGHT - PADDING.bottom + 18}
+            textAnchor="middle"
+            className="plot-tick"
+          >
             {formatTick(logX ? 10 ** geometry.xMax : geometry.xMax)}
           </text>
-          <text x={PADDING.left} y={PADDING.top - 4} textAnchor="middle">
+          <text
+            x={PADDING.left}
+            y={PADDING.top - 4}
+            textAnchor="middle"
+            className="plot-tick"
+          >
             {formatTick(geometry.yMax)}
           </text>
           <text
@@ -167,6 +192,7 @@ export default function SimplePlot({
             y={HEIGHT - PADDING.bottom}
             textAnchor="end"
             dy="0.35em"
+            className="plot-tick"
           >
             {formatTick(geometry.yMin)}
           </text>
@@ -175,6 +201,7 @@ export default function SimplePlot({
             y={HEIGHT - PADDING.bottom}
             textAnchor="end"
             dy="-0.5em"
+            className="plot-tick"
           >
             {formatTick(yMid)}
           </text>

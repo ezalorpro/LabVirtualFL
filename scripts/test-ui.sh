@@ -29,7 +29,7 @@ wait_for() {
 wait_for "la API" ./scripts/compose.sh exec -T api python -c \
     "import urllib.request; urllib.request.urlopen('http://127.0.0.1:18080/health')"
 wait_for "el frontend" ./scripts/compose.sh exec -T frontend node -e \
-    "fetch('http://127.0.0.1:5173/').then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"
+    "Promise.all([fetch('http://127.0.0.1:5173/'), fetch('http://127.0.0.1:5173/src/main.tsx'), fetch('http://127.0.0.1:5173/src/App.tsx')]).then((responses) => process.exit(responses.every((response) => response.ok) ? 0 : 1)).catch(() => process.exit(1))"
 
 ./scripts/compose.sh --profile e2e build e2e
 ./scripts/compose.sh --profile e2e run --rm --no-deps e2e pnpm exec playwright test "$@"

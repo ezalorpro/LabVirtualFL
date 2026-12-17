@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useId, useMemo } from "react";
 import type { RootLocusResponse } from "../api";
 
 type Props = {
@@ -22,6 +22,7 @@ function formatComplex(pair: { real: number; imag: number }): string {
 }
 
 export default function RootLocusPlot({ result }: Props) {
+  const titleId = useId();
   const geometry = useMemo(() => {
     const allRoots = result.roots.flat();
     const realValues = allRoots.map((pair) => pair.real).concat(0);
@@ -68,10 +69,10 @@ export default function RootLocusPlot({ result }: Props) {
       <svg
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         role="img"
-        aria-labelledby="root-locus-title"
+        aria-labelledby={titleId}
         className="plot-svg"
       >
-        <title id="root-locus-title">Lugar de las raíces en el plano complejo</title>
+        <title id={titleId}>Lugar de las raíces en el plano complejo</title>
         <desc>
           Raíces en lazo cerrado para un barrido de ganancia proporcional. Los cuadros
           marcan los polos en lazo abierto y los círculos las raíces con ganancia mayor

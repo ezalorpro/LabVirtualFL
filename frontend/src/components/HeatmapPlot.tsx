@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useId, useMemo } from "react";
 
 type Props = {
   title: string;
@@ -50,7 +50,7 @@ export default function HeatmapPlot({
     const height = TOP + yValues.length * CELL + BOTTOM;
     return { min, max, span, width, height };
   }, [matrix, xValues.length, yValues.length]);
-  const titleId = `heatmap-title-${title.replace(/\W+/g, "-").toLowerCase()}`;
+  const titleId = useId();
 
   return (
     <figure className="plot">
@@ -139,7 +139,7 @@ export default function HeatmapPlot({
           </text>
         </svg>
       </div>
-      <div className="heatmap-legend" aria-label="Leyenda de color">
+      <div className="heatmap-legend" role="group" aria-label="Leyenda de color">
         <span>Mínimo {formatValue(geometry.min)}</span>
         <span className="heatmap-gradient" aria-hidden="true" />
         <span>Máximo {formatValue(geometry.max)}</span>

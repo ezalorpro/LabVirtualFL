@@ -6,6 +6,7 @@ import {
   type FuzzySystem,
   type FuzzySystemSummary,
 } from "../api";
+import { EmptyState } from "./Feedback";
 
 type Props = {
   projectId: string;
@@ -236,6 +237,7 @@ export default function ControllersPanel({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [editBusy, setEditBusy] = useState(false);
 
   useEffect(() => {
     if (!fuzzySystemId && fuzzySystems.length > 0) {
@@ -336,50 +338,59 @@ export default function ControllersPanel({
   async function editController(controller: Controller) {
     setError(null);
     setNotice(null);
-    setEditingId(controller.id);
-    setName(controller.name);
-    setKind(controller.kind);
-    const definition = controller.definition ?? {};
-    if (controller.kind === "pid") {
-      setKp(String(definition.kp ?? "0"));
-      setKi(String(definition.ki ?? "0"));
-      setKd(String(definition.kd ?? "0"));
-      setOutputMin(
-        definition.output_min === null || definition.output_min === undefined
-          ? ""
-          : String(definition.output_min),
-      );
-      setOutputMax(
-        definition.output_max === null || definition.output_max === undefined
-          ? ""
-          : String(definition.output_max),
-      );
-    } else if (controller.kind === "fuzzy") {
-      const systemId = controller.fuzzy_system_id ?? "";
-      setFuzzySystemId(systemId);
-      const rawMap =
-        definition.input_map && typeof definition.input_map === "object"
-          ? (definition.input_map as Record<string, unknown>)
-          : {};
-      setFuzzyInputMap(
-        Object.fromEntries(Object.entries(rawMap).map(([key, value]) => [key, String(value)])),
-      );
-      setOutputVariable(String(definition.output_variable ?? "control"));
-      await ensureFuzzyDetails(systemId);
-    } else {
-      const rawBlocks = Array.isArray(definition.blocks) ? definition.blocks : [];
-      const parsedBlocks = rawBlocks
-        .filter((item): item is Record<string, unknown> => typeof item === "object")
-        .map((item) => blockFromDefinition(item));
-      setBlocks(parsedBlocks);
-      setOutputBlock(String(definition.output ?? parsedBlocks[0]?.id ?? ""));
-      await Promise.all(
-        parsedBlocks
-          .filter((block) => block.type === "fuzzy")
-          .map((block) => ensureFuzzyDetails(block.fuzzySystemId)),
-      );
+    setEditBusy(true);
+    try {
+      setEditingId(controller.id);
+      setName(controller.name);
+      setKind(controller.kind);
+      const definition = controller.definition ?? {};
+      if (controller.kind === "pid") {
+        setKp(String(definition.kp ?? "0"));
+        setKi(String(definition.ki ?? "0"));
+        setKd(String(definition.kd ?? "0"));
+        setOutputMin(
+          definition.output_min === null || definition.output_min === undefined
+            ? ""
+            : String(definition.output_min),
+        );
+        setOutputMax(
+          definition.output_max === null || definition.output_max === undefined
+            ? ""
+            : String(definition.output_max),
+        );
+      } else if (controller.kind === "fuzzy") {
+        const systemId = controller.fuzzy_system_id ?? "";
+        setFuzzySystemId(systemId);
+        const rawMap =
+          definition.input_map && typeof definition.input_map === "object"
+            ? (definition.input_map as Record<string, unknown>)
+            : {};
+        setFuzzyInputMap(
+          Object.fromEntries(
+            Object.entries(rawMap).map(([key, value]) => [key, String(value)]),
+          ),
+        );
+        setOutputVariable(String(definition.output_variable ?? "control"));
+        await ensureFuzzyDetails(systemId);
+      } else {
+        const rawBlocks = Array.isArray(definition.blocks) ? definition.blocks : [];
+        const parsedBlocks = rawBlocks
+          .filter((item): item is Record<string, unknown> => typeof item === "object")
+          .map((item) => blockFromDefinition(item));
+        setBlocks(parsedBlocks);
+        setOutputBlock(String(definition.output ?? parsedBlocks[0]?.id ?? ""));
+        await Promise.all(
+          parsedBlocks
+            .filter((block) => block.type === "fuzzy")
+            .map((block) => ensureFuzzyDetails(block.fuzzySystemId)),
+        );
+      }
+      setNotice(`Editando ${controller.name}.`);
+    } catch (caught) {
+      setError(caught instanceof ApiError || caught instanceof Error ? caught.message : "Error.");
+    } finally {
+      setEditBusy(false);
     }
-    setNotice(`Editando ${controller.name}.`);
   }
 
   function updateBlock(key: string, patch: Partial<BlockForm>) {
@@ -530,20 +541,37 @@ export default function ControllersPanel({
 
   return (
     <section aria-labelledby="controllers-title" className="panel">
+      <p className="eyebrow">Ley de control</p>
       <h2 id="controllers-title">Controladores</h2>
-      <ul>
-        {controllers.map((controller) => (
-          <li key={controller.id}>
-            <strong>{controller.name}</strong> — {controller.kind}
-            {controller.fuzzy_system_id
-              ? ` (sistema difuso ${controller.fuzzy_system_id.slice(0, 8)}…)`
-              : ""}{" "}
-            <button type="button" onClick={() => void editController(controller)}>
-              Editar
-            </button>
-          </li>
-        ))}
-      </ul>
+      {controllers.length === 0 ? (
+        <EmptyState title="Aún no hay controladores">
+          Crea un bloque PID, un controlador difuso o una composición híbrida por bloques.
+        </EmptyState>
+      ) : (
+        <ul className="resource-list">
+          {controllers.map((controller) => (
+            <li key={controller.id}>
+              <div className="resource-main">
+                <strong>{controller.name}</strong>
+                <span className="resource-meta">
+                  <span className="badge">{controller.kind}</span>
+                  {controller.fuzzy_system_id
+                    ? ` (sistema difuso ${controller.fuzzy_system_id.slice(0, 8)}…)`
+                    : ""}
+                </span>
+              </div>
+              <button
+                type="button"
+                aria-label={`Editar ${controller.name}`}
+                disabled={editBusy}
+                onClick={() => void editController(controller)}
+              >
+                Editar
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       {notice && (
         <p role="status" className="hint">
           {notice}
@@ -553,7 +581,11 @@ export default function ControllersPanel({
         onSubmit={saveController}
         className="grid-form"
         aria-labelledby="controllers-title"
+        aria-busy={busy || editBusy}
       >
+        <p className="form-title">
+          {editingId ? `Editar controlador · ${name}` : "Nuevo controlador"}
+        </p>
         <label htmlFor="controller-name">Nombre</label>
         <input
           id="controller-name"

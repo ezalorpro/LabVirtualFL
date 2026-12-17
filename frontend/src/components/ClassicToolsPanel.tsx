@@ -13,6 +13,7 @@ import {
   type StepAnalysisResponse,
   type TuningResponse,
 } from "../api";
+import { EmptyState, LoadingState } from "./Feedback";
 import RootLocusPlot from "./RootLocusPlot";
 import SimplePlot, { type PlotSeries } from "./SimplePlot";
 
@@ -95,6 +96,7 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
   const [lastManualBody, setLastManualBody] = useState<Record<string, unknown> | null>(null);
   const [saveName, setSaveName] = useState("");
   const [savedAnalyses, setSavedAnalyses] = useState<SavedAnalysisSummary[]>([]);
+  const [savedLoading, setSavedLoading] = useState(false);
   const [savedError, setSavedError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -124,6 +126,7 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
       setSavedAnalyses([]);
       return;
     }
+    setSavedLoading(true);
     try {
       setSavedAnalyses(await api.listSavedAnalyses(projectId));
       setSavedError(null);
@@ -133,6 +136,8 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
           ? caught.message
           : "No se pudieron cargar los análisis guardados.",
       );
+    } finally {
+      setSavedLoading(false);
     }
   }, [projectId]);
 
@@ -565,56 +570,81 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
 
   return (
     <section aria-labelledby="classic-tools-title" className="panel">
+      <p className="eyebrow">Análisis clásico y sintonización</p>
       <h2 id="classic-tools-title">Herramientas clásicas</h2>
       <p>
         Análisis de la planta seleccionada en lazo abierto. Bode, Nyquist, Nichols,
         márgenes, polos/ceros, respuesta al escalón/impulso y lugar de las raíces se
         calculan en el servidor; la UI solo presenta los datos.
       </p>
-      <label htmlFor="classic-plant">Planta</label>
-      <select
-        id="classic-plant"
-        value={plantId}
-        onChange={(event) => setPlantId(event.target.value)}
-      >
-        <option value="">Selecciona una planta</option>
-        {plants.map((plant) => (
-          <option key={plant.id} value={plant.id}>
-            {plant.name} ({plant.time_domain})
-          </option>
-        ))}
-      </select>
-      <label htmlFor="classic-save-name">Nombre para guardar análisis (opcional)</label>
-      <input
-        id="classic-save-name"
-        value={saveName}
-        onChange={(event) => setSaveName(event.target.value)}
-        placeholder="Se usa el tipo de análisis si se deja vacío"
-      />
-      <div className="button-row">
-        <button type="button" onClick={() => void analyzeFrequency()} disabled={busy || !plantId}>
-          Respuesta en frecuencia
-        </button>
-        <button type="button" onClick={() => void analyzeMargins()} disabled={busy || !plantId}>
-          Márgenes de estabilidad
-        </button>
-        <button type="button" onClick={() => void analyzePolesZeros()} disabled={busy || !plantId}>
-          Polos y ceros
-        </button>
-        <button type="button" onClick={() => void analyzeRootLocus()} disabled={busy || !plantId}>
-          Lugar de las raíces
-        </button>
+      <div className="subpanel">
+        <p className="eyebrow">Configuración del análisis</p>
+        <div className="field">
+          <label htmlFor="classic-plant">Planta</label>
+          <select
+            id="classic-plant"
+            value={plantId}
+            onChange={(event) => setPlantId(event.target.value)}
+          >
+            <option value="">Selecciona una planta</option>
+            {plants.map((plant) => (
+              <option key={plant.id} value={plant.id}>
+                {plant.name} ({plant.time_domain})
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor="classic-save-name">Nombre para guardar análisis (opcional)</label>
+          <input
+            id="classic-save-name"
+            value={saveName}
+            onChange={(event) => setSaveName(event.target.value)}
+            placeholder="Se usa el tipo de análisis si se deja vacío"
+          />
+        </div>
+        <div className="button-row">
+          <button
+            type="button"
+            onClick={() => void analyzeFrequency()}
+            disabled={busy || !plantId}
+          >
+            Respuesta en frecuencia
+          </button>
+          <button
+            type="button"
+            onClick={() => void analyzeMargins()}
+            disabled={busy || !plantId}
+          >
+            Márgenes de estabilidad
+          </button>
+          <button
+            type="button"
+            onClick={() => void analyzePolesZeros()}
+            disabled={busy || !plantId}
+          >
+            Polos y ceros
+          </button>
+          <button
+            type="button"
+            onClick={() => void analyzeRootLocus()}
+            disabled={busy || !plantId}
+          >
+            Lugar de las raíces
+          </button>
+        </div>
+        {error && (
+          <p role="alert" className="error">
+            {error}
+          </p>
+        )}
+        {message && (
+          <p role="status" className="hint">
+            {message}
+          </p>
+        )}
+        {busy && <LoadingState label="Calculando en el servidor…" compact />}
       </div>
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
-      )}
-      {message && (
-        <p role="status" className="hint">
-          {message}
-        </p>
-      )}
 
       {frequency && (
         <div className="result-box">
@@ -861,8 +891,9 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
 
       <form
         onSubmit={analyzeStep}
-        className="grid-form"
+        className="grid-form subpanel"
         aria-labelledby="step-analysis-title"
+        aria-busy={busy}
       >
         <h3 id="step-analysis-title">Respuesta temporal en lazo abierto</h3>
         <label htmlFor="analysis-horizon">Horizonte</label>
@@ -1023,8 +1054,9 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
             void analyzeTuning();
           }
         }}
-        className="inline-form"
+        className="grid-form subpanel"
         aria-labelledby="tuning-analysis-title"
+        aria-busy={busy}
       >
         <h3 id="tuning-analysis-title">Sintonización PID</h3>
         <label htmlFor="tuning-method">Método</label>
@@ -1312,36 +1344,42 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
           />
         </div>
       )}
-      <h3>Análisis guardados</h3>
-      {savedError && (
-        <p role="alert" className="error">
-          {savedError}
-        </p>
-      )}
-      {savedAnalyses.length === 0 ? (
-        <p className="hint">
-          Aún no hay análisis guardados en este proyecto. Usa los botones «Guardar» de
-          cada resultado.
-        </p>
-      ) : (
-        <ul>
-          {savedAnalyses.map((analysis) => (
-            <li key={analysis.id}>
-              <strong>{analysis.name || analysis.kind}</strong> — {analysis.kind} · motor{" "}
-              {analysis.engine_version} ·{" "}
-              {new Date(analysis.created_at).toLocaleString("es-ES")}
-              {analysis.artifact && (
-                <>
-                  {" "}
+      <div className="subpanel">
+        <p className="eyebrow">Trazabilidad</p>
+        <h3>Análisis guardados</h3>
+        {savedError && (
+          <p role="alert" className="error">
+            {savedError}
+          </p>
+        )}
+        {savedLoading ? (
+          <LoadingState label="Cargando análisis guardados…" compact />
+        ) : savedAnalyses.length === 0 ? (
+          <EmptyState title="Aún no hay análisis guardados en este proyecto">
+            Usa los botones «Guardar» de cada resultado para conservarlo como artefacto
+            del proyecto.
+          </EmptyState>
+        ) : (
+          <ul className="resource-list">
+            {savedAnalyses.map((analysis) => (
+              <li key={analysis.id}>
+                <div className="resource-main">
+                  <strong>{analysis.name || analysis.kind}</strong>
+                  <span className="resource-meta">
+                    {analysis.kind} · motor {analysis.engine_version} ·{" "}
+                    {new Date(analysis.created_at).toLocaleString("es-ES")}
+                  </span>
+                </div>
+                {analysis.artifact && (
                   <a href={api.savedAnalysisArtifactUrl(analysis.id)} download>
                     Descargar JSON
                   </a>
-                </>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </section>
   );
 }

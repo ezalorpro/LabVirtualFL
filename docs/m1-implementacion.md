@@ -107,4 +107,4 @@ Resultado verificado en esta sesión:
 
 1. Cerrar los casos y tolerancias comparativos de la Fase 1 con un corpus mínimo curado del legado, tras revisar licencias. No se copió ningún dato del legado; al 2026-12-16 este punto sigue **bloqueado** por licencia (B-02 en el [inventario](inventario-pendientes.md)).
 2. El contrato y el núcleo de simulación/plantas ya se implementaron en la etapa siguiente de la Fase 1; ver [docs/fase1-simulacion.md](fase1-simulacion.md).
-3. Las fases posteriores (persistencia, API, trabajador, UI y cobertura funcional de la Fase 3) se implementaron y cerraron; el proyecto está listo para la Fase 4.
+3. Las fases posteriores (persistencia, API, trabajador, UI, cobertura funcional de la Fase 3 y mejora de UI/UX de la Fase 4) se implementaron y cerraron; el proyecto está listo para la Fase 5.

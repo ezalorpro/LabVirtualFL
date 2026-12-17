@@ -1,6 +1,6 @@
 # 05 · Diseño de UI/UX web
 
-- **Estado:** aprobado en Fase 0 (M0); flujo de la Fase 2, cobertura funcional de la Fase 3 con editor difuso multivariable, bloques híbridos, superficies, comparación y pruebas Playwright/axe implementados, y proyecto listo para la **Fase 4 · Mejora final de UI/UX** (ver [docs/fase2-primera-entrega.md](../fase2-primera-entrega.md), [docs/fase3-analisis-clasico.md](../fase3-analisis-clasico.md), [docs/fase3-pruebas-ui.md](../fase3-pruebas-ui.md) y [inventario de pendientes](../inventario-pendientes.md))
+- **Estado:** aprobado en Fase 0 (M0); flujo de la Fase 2, cobertura funcional de la Fase 3 con editor difuso multivariable, bloques híbridos, superficies, comparación y pruebas Playwright/axe implementados; **Fase 4 · Mejora final de UI/UX cerrada** (2026-12-17) con enfoque incremental y pendiente declarado de validación con usuarios/lector de pantalla (ver [docs/fase2-primera-entrega.md](../fase2-primera-entrega.md), [docs/fase3-analisis-clasico.md](../fase3-analisis-clasico.md), [docs/fase3-pruebas-ui.md](../fase3-pruebas-ui.md), [docs/fase4-mejora-ui-ux.md](../fase4-mejora-ui-ux.md) y [inventario de pendientes](../inventario-pendientes.md))
 - **Fecha:** 2026-12-15
 - **Documentos relacionados:** [00-plan-maestro](./00-plan-maestro.md), [03-arquitectura](./03-arquitectura-backend.md)
 
@@ -341,6 +341,7 @@ Antes de cerrar la versión 1.0 se propone:
 - **Momento:** después de cerrar la cobertura funcional de la Fase 3 y antes del endurecimiento de la versión 1.0.
 - **Alcance:** arquitectura de información, agrupación de áreas y navegación por tareas; sistema visual coherente (jerarquía, tipografía, espaciado, color, componentes); estados vacíos, de carga, de error y de trabajo; formularios, tablas y gráficas; ayuda y textos; accesibilidad WCAG 2.2 AA; pruebas de teclado, lector de pantalla, axe/Lighthouse y revisión heurística o sesiones moderadas con usuarios.
 - **No incluye:** capacidades funcionales nuevas, cambios de dominio, nuevos motores ni cálculo en cliente. La UI sigue consumiendo la API y no reimplementa fórmulas.
+- **Estado de implementación (2026-12-17):** cerrada con mejora incremental; el detalle de cambios, heurística, verificación y pendientes está en [docs/fase4-mejora-ui-ux.md](../fase4-mejora-ui-ux.md).
 - **Criterios de salida:**
   1. mapa de pantallas y agrupación revisado contra los flujos principales de usuario;
   2. todas las pantallas principales usan un sistema visual consistente y un lenguaje de estados común;

@@ -7,6 +7,8 @@ import {
   type Simulation,
   type SimulationResultResponse,
 } from "../api";
+import { EmptyState, LoadingState } from "./Feedback";
+import SimplePlot from "./SimplePlot";
 
 type Props = {
   projectId: string;
@@ -26,6 +28,25 @@ function parseState(value: string): number[] {
     throw new Error("El estado inicial debe contener números separados por comas.");
   }
   return numbers;
+}
+
+const STATUS_LABELS: Record<Simulation["status"], string> = {
+  queued: "En cola",
+  running: "Ejecutando",
+  succeeded: "Completada",
+  failed: "Fallida",
+  cancelled: "Cancelada",
+};
+
+function sampledIndices(length: number, count = 8): number[] {
+  if (length <= 0) {
+    return [];
+  }
+  const indices = new Set<number>();
+  for (let step = 0; step < count; step += 1) {
+    indices.add(Math.round((step * (length - 1)) / Math.max(count - 1, 1)));
+  }
+  return [...indices].sort((first, second) => first - second);
 }
 
 export default function SimulationsPanel({
@@ -62,6 +83,7 @@ export default function SimulationsPanel({
   const [detail, setDetail] = useState<Simulation | null>(null);
   const [result, setResult] = useState<SimulationResultResponse | null>(null);
   const [detailError, setDetailError] = useState<string | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
 
   useEffect(() => {
     if (!plantId && plants.length > 0) {
@@ -79,39 +101,46 @@ export default function SimulationsPanel({
     if (!selectedId) {
       setDetail(null);
       setResult(null);
+      setDetailLoading(false);
       return;
     }
     const listed = simulations.find((item) => item.id === selectedId);
     let active = true;
+    const initialLoad = detail?.id !== selectedId;
     setDetailError(null);
-    void api
-      .getSimulation(selectedId)
-      .then((fetched) => {
+    if (initialLoad) {
+      setDetailLoading(true);
+    }
+    async function loadDetail() {
+      try {
+        const fetched = await api.getSimulation(selectedId);
         if (active) {
           setDetail(fetched);
         }
-      })
-      .catch((caught) => {
+      } catch (caught) {
         if (active) {
           setDetailError(caught instanceof Error ? caught.message : "Error al consultar.");
         }
-      });
-    if (listed?.status === "succeeded") {
-      void api
-        .getSimulationResult(selectedId)
-        .then((fetched) => {
+      }
+      if (listed?.status === "succeeded") {
+        try {
+          const fetched = await api.getSimulationResult(selectedId);
           if (active) {
             setResult(fetched);
           }
-        })
-        .catch((caught) => {
+        } catch (caught) {
           if (active) {
             setDetailError(caught instanceof Error ? caught.message : "Error al consultar.");
           }
-        });
-    } else {
-      setResult(null);
+        }
+      } else if (active) {
+        setResult(null);
+      }
+      if (active && initialLoad) {
+        setDetailLoading(false);
+      }
     }
+    void loadDetail();
     return () => {
       active = false;
     };
@@ -193,12 +222,15 @@ export default function SimulationsPanel({
 
   return (
     <section aria-labelledby="simulations-title" className="panel">
+      <p className="eyebrow">Lazo cerrado</p>
       <h2 id="simulations-title">Simulaciones</h2>
       <form
         onSubmit={create}
         className="grid-form"
         aria-labelledby="simulations-title"
+        aria-busy={busy}
       >
+        <p className="form-title">Nueva simulación</p>
         <label htmlFor="simulation-name">Nombre</label>
         <input
           id="simulation-name"
@@ -405,54 +437,88 @@ export default function SimulationsPanel({
         </p>
       )}
 
-      <h3>Historial</h3>
-      <div
-        className="table-wrap"
-        role="region"
-        aria-labelledby="simulations-history-caption"
-        tabIndex={0}
-      >
-        <table>
-          <caption id="simulations-history-caption">Historial de simulaciones</caption>
-          <thead>
-            <tr>
-              <th scope="col">Nombre</th>
-              <th scope="col">Estado</th>
-              <th scope="col">Progreso</th>
-              <th scope="col">Acción</th>
-            </tr>
-          </thead>
-          <tbody>
-            {simulations.map((simulation) => (
-              <tr key={simulation.id}>
-                <td data-label="Nombre">{simulation.name || simulation.id.slice(0, 8)}</td>
-                <td data-label="Estado">{simulation.status}</td>
-                <td data-label="Progreso">{Math.round(simulation.progress * 100)}%</td>
-                <td data-label="Acción">
-                  <button
-                    type="button"
-                    aria-label={`Ver simulación ${simulation.name || simulation.id}`}
-                    onClick={() => setSelectedId(simulation.id)}
-                  >
-                    Ver
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="subpanel">
+        <p className="eyebrow">Ejecuciones</p>
+        <h3>Historial</h3>
+        {simulations.length === 0 ? (
+          <EmptyState title="Todavía no hay simulaciones">
+            Configura la planta, el controlador y la referencia; el trabajo se encola y
+            se ejecuta en el servidor.
+          </EmptyState>
+        ) : (
+          <div
+            className="table-wrap"
+            role="region"
+            aria-labelledby="simulations-history-caption"
+            tabIndex={0}
+          >
+            <table>
+              <caption id="simulations-history-caption">Historial de simulaciones</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Nombre</th>
+                  <th scope="col">Estado</th>
+                  <th scope="col">Progreso</th>
+                  <th scope="col">Acción</th>
+                </tr>
+              </thead>
+              <tbody>
+                {simulations.map((simulation) => (
+                  <tr key={simulation.id}>
+                    <td data-label="Nombre">
+                      {simulation.name || simulation.id.slice(0, 8)}
+                    </td>
+                    <td data-label="Estado">
+                      <span className={`status-badge status-${simulation.status}`}>
+                        {STATUS_LABELS[simulation.status]}{" "}
+                        <code className="status-code">{simulation.status}</code>
+                      </span>
+                    </td>
+                    <td data-label="Progreso">
+                      {Math.round(simulation.progress * 100)}%
+                    </td>
+                    <td data-label="Acción">
+                      <button
+                        type="button"
+                        aria-label={`Ver simulación ${simulation.name || simulation.id}`}
+                        onClick={() => setSelectedId(simulation.id)}
+                      >
+                        Ver
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
       {detailError && (
         <p role="alert" className="error">
           {detailError}
         </p>
       )}
+      {detailLoading && <LoadingState label="Cargando detalle de la simulación…" compact />}
+      {!detail && !detailLoading && !detailError && (
+        <EmptyState title="Selecciona una simulación del historial">
+          El detalle muestra estado, progreso, métricas, gráfica, artefactos y muestras.
+        </EmptyState>
+      )}
       {detail && (
-        <div className="result-box" aria-live="polite">
-          <h3>Detalle de la simulación</h3>
+        <div
+          className="result-box"
+          aria-live="polite"
+          role="region"
+          aria-labelledby="simulation-detail-title"
+        >
+          <h3 id="simulation-detail-title">Detalle de la simulación</h3>
           <p>
-            Estado: <strong>{detail.status}</strong> · Progreso{" "}
-            {Math.round(detail.progress * 100)}% · Motor {detail.engine_version}
+            Estado:{" "}
+            <strong className={`status-badge status-${detail.status}`}>
+              {STATUS_LABELS[detail.status]}{" "}
+              <code className="status-code">{detail.status}</code>
+            </strong>{" "}
+            · Progreso {Math.round(detail.progress * 100)}% · Motor {detail.engine_version}
           </p>
           <progress
             max={1}
@@ -474,18 +540,56 @@ export default function SimulationsPanel({
           {result && (
             <>
               <h4>Resultado</h4>
-              <table>
-                <tbody>
-                  {Object.entries(result.result.metrics).map(([key, value]) => (
-                    <tr key={key}>
-                      <th scope="row">{key}</th>
-                      <td>{value.toFixed(6)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <p>Artefactos exportables:</p>
-              <ul>
+              <SimplePlot
+                title="Respuesta temporal de la simulación"
+                description="Referencia, salida y control aplicado a lo largo del horizonte simulado."
+                xValues={result.result.time}
+                xLabel="Tiempo (s)"
+                yLabel="Amplitud"
+                series={[
+                  {
+                    label: "Referencia",
+                    values: result.result.reference,
+                    color: "#55606b",
+                    dashed: true,
+                  },
+                  {
+                    label: "Salida",
+                    values: result.result.output,
+                    color: "#1f5f99",
+                  },
+                  {
+                    label: "Control aplicado",
+                    values: result.result.applied_control,
+                    color: "#8a4b08",
+                  },
+                ]}
+                tableCaption="Muestras de la respuesta de la simulación"
+                tableHeaders={[
+                  "Tiempo (s)",
+                  "Referencia",
+                  "Salida",
+                  "Control",
+                  "Control aplicado",
+                ]}
+                tableRows={sampledIndices(result.result.time.length, 8).map((index) => [
+                  result.result.time[index].toFixed(4),
+                  result.result.reference[index].toFixed(4),
+                  result.result.output[index].toFixed(4),
+                  result.result.control[index].toFixed(4),
+                  result.result.applied_control[index].toFixed(4),
+                ])}
+              />
+              <dl className="metrics-list">
+                {Object.entries(result.result.metrics).map(([key, value]) => (
+                  <div key={key}>
+                    <dt>{key}</dt>
+                    <dd>{value.toFixed(6)}</dd>
+                  </div>
+                ))}
+              </dl>
+              <h4>Artefactos exportables</h4>
+              <ul className="resource-list">
                 {result.artifacts.map((artifact) => (
                   <li key={artifact.id}>
                     <a

@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { ApiError, api, type Plant } from "../api";
+import { EmptyState } from "./Feedback";
 
 type Props = {
   projectId: string;
@@ -138,18 +139,38 @@ export default function PlantsPanel({ projectId, plants, onChanged }: Props) {
 
   return (
     <section aria-labelledby="plants-title" className="panel">
+      <p className="eyebrow">Modelos de planta</p>
       <h2 id="plants-title">Plantas</h2>
-      <ul>
-        {plants.map((plant) => (
-          <li key={plant.id}>
-            <strong>{plant.name}</strong> — {plant.time_domain}, {describePlant(plant)}
-            {plant.sample_time ? `, T=${plant.sample_time}` : ""}
-            {plant.delay_samples ? `, retardo=${plant.delay_samples} muestras` : ""}
-            {plant.delay_seconds ? `, retardo=${plant.delay_seconds} s` : ""}
-          </li>
-        ))}
-      </ul>
-      <form onSubmit={create} className="grid-form" aria-labelledby="plants-title">
+      {plants.length === 0 ? (
+        <EmptyState title="Aún no hay plantas en este proyecto">
+          Crea una función de transferencia o un modelo en espacio de estados para
+          simular y analizar el lazo.
+        </EmptyState>
+      ) : (
+        <ul className="resource-list">
+          {plants.map((plant) => (
+            <li key={plant.id}>
+              <div className="resource-main">
+                <strong>{plant.name}</strong>
+                <span className="resource-meta">
+                  <span className="badge">{plant.time_domain}</span>{" "}
+                  {describePlant(plant)}
+                  {plant.sample_time ? `, T=${plant.sample_time}` : ""}
+                  {plant.delay_samples ? `, retardo=${plant.delay_samples} muestras` : ""}
+                  {plant.delay_seconds ? `, retardo=${plant.delay_seconds} s` : ""}
+                </span>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form
+        onSubmit={create}
+        className="grid-form"
+        aria-labelledby="plants-title"
+        aria-busy={busy}
+      >
+        <p className="form-title">Nueva planta</p>
         <label htmlFor="plant-name">Nombre</label>
         <input
           id="plant-name"
@@ -185,6 +206,7 @@ export default function PlantsPanel({ projectId, plants, onChanged }: Props) {
               value={numerator}
               onChange={(event) => setNumerator(event.target.value)}
               required
+              aria-describedby="plant-coeff-hint"
             />
             <label htmlFor="plant-denominator">Denominador (coeficientes)</label>
             <input
@@ -192,6 +214,7 @@ export default function PlantsPanel({ projectId, plants, onChanged }: Props) {
               value={denominator}
               onChange={(event) => setDenominator(event.target.value)}
               required
+              aria-describedby="plant-coeff-hint"
             />
           </>
         ) : (
@@ -226,6 +249,11 @@ export default function PlantsPanel({ projectId, plants, onChanged }: Props) {
             />
           </>
         )}
+        <p id="plant-coeff-hint" className="hint field-span">
+          {representation === "transfer_function"
+            ? "Coeficientes en orden descendente de potencias, separados por comas o espacios."
+            : "Matrices con filas separadas por punto y coma y entradas por comas o espacios."}
+        </p>
         {timeDomain === "discrete" ? (
           <>
             <label htmlFor="plant-sample-time">Tiempo de muestreo</label>
@@ -269,18 +297,22 @@ export default function PlantsPanel({ projectId, plants, onChanged }: Props) {
           {error}
         </p>
       )}
-      <h3>Discretizar planta continua</h3>
-      {continuousPlants.length === 0 ? (
-        <p className="hint">
-          Crea una planta continua para generar una equivalente discreta con los métodos del
-          legado.
-        </p>
-      ) : (
-        <form
-          onSubmit={discretize}
-          className="grid-form"
-          aria-labelledby="plants-title"
-        >
+      <div className="subpanel">
+        <p className="eyebrow">Conversión de dominio</p>
+        <h3>Discretizar planta continua</h3>
+        {continuousPlants.length === 0 ? (
+          <EmptyState title="No hay plantas continuas para discretizar">
+            Crea una planta continua para generar una equivalente discreta con los métodos
+            del legado.
+          </EmptyState>
+        ) : (
+          <form
+            onSubmit={discretize}
+            className="grid-form"
+            aria-labelledby="plants-title"
+            aria-busy={discretizeBusy}
+          >
+            <p className="form-title">Parámetros de discretización</p>
           <label htmlFor="discretize-plant">Planta continua</label>
           <select
             id="discretize-plant"
@@ -331,18 +363,19 @@ export default function PlantsPanel({ projectId, plants, onChanged }: Props) {
           <button type="submit" disabled={discretizeBusy}>
             {discretizeBusy ? "Discretizando…" : "Crear planta discreta"}
           </button>
-        </form>
-      )}
-      {discretizeError && (
-        <p role="alert" className="error">
-          {discretizeError}
-        </p>
-      )}
-      {discretizeNotice && (
-        <p role="status" className="hint">
-          {discretizeNotice}
-        </p>
-      )}
+          </form>
+        )}
+        {discretizeError && (
+          <p role="alert" className="error">
+            {discretizeError}
+          </p>
+        )}
+        {discretizeNotice && (
+          <p role="status" className="hint">
+            {discretizeNotice}
+          </p>
+        )}
+      </div>
     </section>
   );
 }

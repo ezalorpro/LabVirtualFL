@@ -1,16 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
-test("la aplicación principal no tiene violaciones graves de accesibilidad", async ({
-  page,
-}) => {
-  await page.goto("/");
-  const projectName = `Accesibilidad ${Date.now()}`;
-  await page.fill("#project-name", projectName);
-  await page.getByRole("button", { name: "Crear proyecto", exact: true }).click();
-  await expect(page.locator("#project-select")).not.toHaveValue("");
-  await page.getByRole("heading", { name: "Plantas" }).waitFor();
-
+async function expectNoSevereViolations(page: Page): Promise<void> {
   const results = await new AxeBuilder({ page }).analyze();
   const severe = results.violations.filter(
     (violation) =>
@@ -19,4 +10,44 @@ test("la aplicación principal no tiene violaciones graves de accesibilidad", as
       violation.impact === "moderate",
   );
   expect(severe).toEqual([]);
+}
+
+test("la aplicación principal no tiene violaciones graves de accesibilidad", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const projectName = `Accesibilidad ${Date.now()}`;
+  await page.fill("#project-name", projectName);
+  await page.getByRole("button", { name: "Crear proyecto", exact: true }).click();
+  await expect(page.locator("#project-select")).not.toHaveValue("");
+
+  const sections = [
+    "Resumen",
+    "Plantas",
+    "Sistemas difusos",
+    "Controladores",
+    "Simulaciones",
+    "Comparación",
+    "Herramientas clásicas",
+    "Ejemplos",
+  ];
+
+  for (const section of sections) {
+    const navButton = page.getByRole("button", { name: section, exact: true });
+    await navButton.click();
+    await expect(navButton).toHaveAttribute("aria-current", "page");
+    await expectNoSevereViolations(page);
+  }
+
+  await page.getByRole("button", { name: "Plantas", exact: true }).click();
+  await page.fill("#plant-name", `Planta Axe ${Date.now()}`);
+  await page.getByRole("button", { name: "Crear planta", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Crear planta", exact: true })).toBeEnabled();
+  await page.getByRole("button", { name: "Herramientas clásicas", exact: true }).click();
+  await page.getByRole("button", { name: "Respuesta en frecuencia" }).click();
+  await expect(
+    page.getByRole("heading", { name: /Respuesta en frecuencia/ }),
+  ).toBeVisible();
+  await expectNoSevereViolations(page);
 });

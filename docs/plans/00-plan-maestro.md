@@ -1,9 +1,9 @@
 # 00 · Plan maestro
 
-- **Estado:** aprobado en Fase 0 (M0 cerrado); Fase 1 cerrada con brecha declarada del corpus del legado; Fase 2 (primera entrega operativa) implementada; Fase 3 cerrada funcionalmente el 2026-12-16 salvo los bloqueos externos de licencia/decisión; proyecto listo para la Fase 4 · Mejora final de UI/UX (ver [docs/agent-handoff.md](../agent-handoff.md), [inventario de pendientes](../inventario-pendientes.md), [docs/m1-implementacion.md](../m1-implementacion.md), [docs/fase1-simulacion.md](../fase1-simulacion.md), [docs/fase2-primera-entrega.md](../fase2-primera-entrega.md) y [docs/fase3-analisis-clasico.md](../fase3-analisis-clasico.md))
+- **Estado:** aprobado en Fase 0 (M0 cerrado); Fase 1 cerrada con brecha declarada del corpus del legado; Fase 2 (primera entrega operativa) implementada; Fase 3 cerrada funcionalmente el 2026-12-16 salvo los bloqueos externos de licencia/decisión; Fase 4 · Mejora final de UI/UX cerrada el 2026-12-17 con enfoque incremental y validación con usuarios pendiente; proyecto listo para el endurecimiento de la versión 1.0 (Fase 5) (ver [docs/agent-handoff.md](../agent-handoff.md), [inventario de pendientes](../inventario-pendientes.md), [docs/m1-implementacion.md](../m1-implementacion.md), [docs/fase1-simulacion.md](../fase1-simulacion.md), [docs/fase2-primera-entrega.md](../fase2-primera-entrega.md), [docs/fase3-analisis-clasico.md](../fase3-analisis-clasico.md) y [docs/fase4-mejora-ui-ux.md](../fase4-mejora-ui-ux.md))
 - **Fecha de redacción:** 2026-12-15
 - **Fecha de aprobación:** 2026-12-15
-- **Actualización:** 2026-12-16, cierre de la Fase 3 y ADR 0009–0011; 2026-12-15, entorno contenedor aprobado en [ADR 0007](../adr/0007-entorno-contenedor-desde-el-inicio.md)
+- **Actualización:** 2026-12-17, cierre de la Fase 4 (mejora incremental de UI/UX); 2026-12-16, cierre de la Fase 3 y ADR 0009–0011; 2026-12-15, entorno contenedor aprobado en [ADR 0007](../adr/0007-entorno-contenedor-desde-el-inicio.md)
 - **Nombre de trabajo:** Laboratorio Virtual de Control con Lógica Difusa
 - **Alcance de este documento:** visión, límites, capacidades objetivo, decisiones aprobadas, estrategia de entrega y criterios de aceptación.
 - **Decisiones registradas:** [docs/adr/README.md](../adr/README.md)
@@ -148,7 +148,7 @@ Las fases ordenan el trabajo y permiten validar temprano, pero el alcance final 
 2. **M1 — Entorno y contrato de motores:** entorno contenedor reproducible, interfaces, semántica, tolerancias y casos de aceptación de Mamdani y TSK.
 3. **M2 — Primera entrega operativa:** recorrido completo con persistencia real; sirve para validar arquitectura y experiencia, no para recortar el alcance.
 4. **M3 — Cobertura funcional completa:** todas las capacidades del laboratorio y TSK integradas.
-5. **M4 — Mejora final de UI/UX:** revisión global de agrupación, navegación, presentación, accesibilidad y experiencia de uso; no añade funciones nuevas.
+5. **M4 — Mejora final de UI/UX (cumplido 2026-12-17, con validación con usuarios pendiente):** revisión global de agrupación, navegación, presentación, accesibilidad y experiencia de uso; no añade funciones nuevas.
 6. **M5 — Versión 1.0:** calidad, accesibilidad, seguridad, rendimiento, documentación y empaquetado; el producto se considera completo.
 
 ## Tareas inmediatas de la Fase 1

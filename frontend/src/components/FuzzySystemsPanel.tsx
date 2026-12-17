@@ -12,6 +12,7 @@ import {
 } from "../api";
 import HeatmapPlot from "./HeatmapPlot";
 import SimplePlot from "./SimplePlot";
+import { EmptyState, LoadingState } from "./Feedback";
 
 type Props = {
   projectId: string;
@@ -392,11 +393,13 @@ export default function FuzzySystemsPanel({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [editBusyId, setEditBusyId] = useState<string | null>(null);
   const [evaluateId, setEvaluateId] = useState("");
   const [evaluateSystem, setEvaluateSystem] = useState<FuzzySystem | null>(null);
   const [evaluateInputs, setEvaluateInputs] = useState<Record<string, string>>({});
   const [evaluation, setEvaluation] = useState<EvaluationResponse | null>(null);
   const [evaluateError, setEvaluateError] = useState<string | null>(null);
+  const [evaluateBusy, setEvaluateBusy] = useState(false);
   const [exportPreview, setExportPreview] = useState<FuzzyExportPreview | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
   const [exportBusy, setExportBusy] = useState(false);
@@ -745,6 +748,7 @@ export default function FuzzySystemsPanel({
   async function startEditing(systemId: string) {
     setError(null);
     setNotice(null);
+    setEditBusyId(systemId);
     try {
       const system = await api.getFuzzySystem(systemId);
       setEditor(editorFromSystem(system));
@@ -752,6 +756,8 @@ export default function FuzzySystemsPanel({
       setNotice(`Editando ${system.name}.`);
     } catch (caught) {
       setError(caught instanceof ApiError || caught instanceof Error ? caught.message : "Error.");
+    } finally {
+      setEditBusyId(null);
     }
   }
 
@@ -766,6 +772,7 @@ export default function FuzzySystemsPanel({
     event.preventDefault();
     setEvaluateError(null);
     setEvaluation(null);
+    setEvaluateBusy(true);
     try {
       const inputs = Object.fromEntries(
         Object.entries(evaluateInputs).map(([name, value]) => [name, Number(value)]),
@@ -776,6 +783,8 @@ export default function FuzzySystemsPanel({
       setEvaluateError(
         caught instanceof ApiError || caught instanceof Error ? caught.message : "Error.",
       );
+    } finally {
+      setEvaluateBusy(false);
     }
   }
 
@@ -932,92 +941,125 @@ export default function FuzzySystemsPanel({
 
   return (
     <section aria-labelledby="fuzzy-title" className="panel">
+      <p className="eyebrow">Inferencia difusa</p>
       <h2 id="fuzzy-title">Sistemas difusos</h2>
-      <ul>
-        {fuzzySystems.map((system) => (
-          <li key={system.id}>
-            <strong>{system.name}</strong> — {system.inference_type} (v
-            {system.definition_version}){" "}
-            <button type="button" onClick={() => void startEditing(system.id)}>
-              Editar
-            </button>
-          </li>
-        ))}
-      </ul>
+      {fuzzySystems.length === 0 ? (
+        <EmptyState title="Aún no hay sistemas difusos">
+          Crea un sistema Mamdani o TSK, importa un archivo FIS/JSON o usa una plantilla
+          del editor inferior.
+        </EmptyState>
+      ) : (
+        <ul className="resource-list">
+          {fuzzySystems.map((system) => (
+            <li key={system.id}>
+              <div className="resource-main">
+                <strong>{system.name}</strong>
+                <span className="resource-meta">
+                  <span className="badge">{system.inference_type}</span> (v
+                  {system.definition_version})
+                </span>
+              </div>
+              <button
+                type="button"
+                aria-label={`Editar ${system.name}`}
+                disabled={editBusyId !== null}
+                onClick={() => void startEditing(system.id)}
+              >
+                {editBusyId === system.id ? "Cargando…" : "Editar"}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       {notice && (
         <p role="status" className="hint">
           {notice}
         </p>
       )}
-      <h3>Intercambio FIS / JSON</h3>
-      <ul>
-        {fuzzySystems.map((system) => (
-          <li key={`exchange-${system.id}`}>
-            <strong>{system.name}</strong>{" "}
-            <div className="button-row">
-              <a
-                href={api.fuzzyExportUrl(system.id, "json")}
-                download
-                className="button-link"
-              >
-                Exportar JSON
-              </a>
-              <a
-                href={api.fuzzyExportUrl(system.id, "fis")}
-                download
-                className="button-link"
-              >
-                Exportar FIS
-              </a>
-              <button
-                type="button"
-                onClick={() => void previewExport(system.id, "fis")}
-                disabled={exportBusy}
-              >
-                Informe FIS
-              </button>
-              <button
-                type="button"
-                onClick={() => void previewExport(system.id, "json")}
-                disabled={exportBusy}
-              >
-                Informe JSON
-              </button>
-            </div>
-          </li>
-        ))}
-      </ul>
-      {exportError && (
-        <p role="alert" className="error">
-          {exportError}
-        </p>
-      )}
-      {exportPreview && (
-        <div className="result-box" aria-live="polite">
-          <p>
-            Informe de exportación {exportPreview.format.toUpperCase()} ·{" "}
-            {exportPreview.filename}
+      {editBusyId !== null && <LoadingState label="Cargando sistema difuso…" compact />}
+      <div className="subpanel">
+        <p className="eyebrow">Interoperabilidad</p>
+        <h3>Intercambio FIS / JSON</h3>
+        {fuzzySystems.length === 0 ? (
+          <p className="hint">
+            Cuando exista un sistema difuso podrás exportarlo o consultar el informe de
+            pérdidas de cada formato.
           </p>
-          {exportPreview.losses.length === 0 ? (
-            <p>Sin pérdidas declaradas para este formato.</p>
-          ) : (
-            <>
-              <p>Pérdidas declaradas:</p>
-              <ul>
-                {exportPreview.losses.map((loss, index) => (
-                  <li key={index}>{loss}</li>
-                ))}
-              </ul>
-            </>
-          )}
-        </div>
-      )}
-      <form
-        onSubmit={previewImport}
-        className="stack-form"
-        aria-labelledby="fuzzy-import-title"
-      >
-        <h3 id="fuzzy-import-title">Importar sistema difuso</h3>
+        ) : (
+          <ul className="resource-list">
+            {fuzzySystems.map((system) => (
+              <li key={`exchange-${system.id}`}>
+                <div className="resource-main">
+                  <strong>{system.name}</strong>
+                </div>
+                <div className="button-row">
+                  <a
+                    href={api.fuzzyExportUrl(system.id, "json")}
+                    download
+                    className="button-link"
+                  >
+                    Exportar JSON
+                  </a>
+                  <a
+                    href={api.fuzzyExportUrl(system.id, "fis")}
+                    download
+                    className="button-link"
+                  >
+                    Exportar FIS
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => void previewExport(system.id, "fis")}
+                    disabled={exportBusy}
+                  >
+                    Informe FIS
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void previewExport(system.id, "json")}
+                    disabled={exportBusy}
+                  >
+                    Informe JSON
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        {exportError && (
+          <p role="alert" className="error">
+            {exportError}
+          </p>
+        )}
+        {exportPreview && (
+          <div className="result-box" aria-live="polite">
+            <p>
+              Informe de exportación {exportPreview.format.toUpperCase()} ·{" "}
+              {exportPreview.filename}
+            </p>
+            {exportPreview.losses.length === 0 ? (
+              <p>Sin pérdidas declaradas para este formato.</p>
+            ) : (
+              <>
+                <p>Pérdidas declaradas:</p>
+                <ul>
+                  {exportPreview.losses.map((loss, index) => (
+                    <li key={index}>{loss}</li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+      <div className="subpanel">
+        <p className="eyebrow">Importación</p>
+        <form
+          onSubmit={previewImport}
+          className="stack-form"
+          aria-labelledby="fuzzy-import-title"
+        >
+          <h3 id="fuzzy-import-title">Importar sistema difuso</h3>
         <label htmlFor="fuzzy-import-file">Archivo .json o .fis</label>
         <input
           id="fuzzy-import-file"
@@ -1048,49 +1090,53 @@ export default function FuzzySystemsPanel({
           }}
           placeholder="Nombre del archivo si se deja vacío"
         />
-        <button type="submit" disabled={importBusy || !importContent}>
-          {importBusy ? "Validando…" : "Previsualizar importación"}
-        </button>
-      </form>
-      {importError && (
-        <p role="alert" className="error">
-          {importError}
-        </p>
-      )}
-      {importNotice && (
-        <p role="status" className="hint">
-          {importNotice}
-        </p>
-      )}
-      {importPreview && (
-        <div className="result-box" aria-live="polite">
-          <p>
-            Vista previa · {importPreview.name} ({importPreview.inference_type}) ·{" "}
-            {importPreview.format.toUpperCase()}
-          </p>
-          {importPreview.losses.length === 0 ? (
-            <p>Sin pérdidas declaradas durante la importación.</p>
-          ) : (
-            <>
-              <p>Pérdidas declaradas durante la importación:</p>
-              <ul>
-                {importPreview.losses.map((loss, index) => (
-                  <li key={index}>{loss}</li>
-                ))}
-              </ul>
-            </>
-          )}
-          <button type="button" onClick={() => void confirmImport()} disabled={importBusy}>
-            {importBusy ? "Importando…" : "Importar como sistema nuevo"}
+          <button type="submit" disabled={importBusy || !importContent}>
+            {importBusy ? "Validando…" : "Previsualizar importación"}
           </button>
-        </div>
-      )}
-      <form
-        onSubmit={calculateSurface}
-        className="grid-form"
-        aria-labelledby="fuzzy-surface-title"
-      >
-        <h3 id="fuzzy-surface-title">Superficie de respuesta</h3>
+        </form>
+        {importError && (
+          <p role="alert" className="error">
+            {importError}
+          </p>
+        )}
+        {importNotice && (
+          <p role="status" className="hint">
+            {importNotice}
+          </p>
+        )}
+        {importPreview && (
+          <div className="result-box" aria-live="polite">
+            <p>
+              Vista previa · {importPreview.name} ({importPreview.inference_type}) ·{" "}
+              {importPreview.format.toUpperCase()}
+            </p>
+            {importPreview.losses.length === 0 ? (
+              <p>Sin pérdidas declaradas durante la importación.</p>
+            ) : (
+              <>
+                <p>Pérdidas declaradas durante la importación:</p>
+                <ul>
+                  {importPreview.losses.map((loss, index) => (
+                    <li key={index}>{loss}</li>
+                  ))}
+                </ul>
+              </>
+            )}
+            <button type="button" onClick={() => void confirmImport()} disabled={importBusy}>
+              {importBusy ? "Importando…" : "Importar como sistema nuevo"}
+            </button>
+          </div>
+        )}
+      </div>
+      <div className="subpanel">
+        <p className="eyebrow">Exploración</p>
+        <form
+          onSubmit={calculateSurface}
+          className="grid-form"
+          aria-labelledby="fuzzy-surface-title"
+          aria-busy={surfaceBusy}
+        >
+          <h3 id="fuzzy-surface-title">Superficie de respuesta</h3>
         <label htmlFor="surface-system">Sistema</label>
         <select
           id="surface-system"
@@ -1213,15 +1259,15 @@ export default function FuzzySystemsPanel({
             </div>
           </>
         )}
-      </form>
-      {surfaceError && (
-        <p role="alert" className="error">
-          {surfaceError}
-        </p>
-      )}
-      {surfaceResult && surfaceSystem && (
-        <div className="result-box">
-          <h3>Superficie de respuesta · {surfaceResult.system_name}</h3>
+        </form>
+        {surfaceError && (
+          <p role="alert" className="error">
+            {surfaceError}
+          </p>
+        )}
+        {surfaceResult && surfaceSystem && (
+          <div className="result-box">
+            <h3>Superficie de respuesta · {surfaceResult.system_name}</h3>
           <p>
             {surfaceResult.dimension === 1
               ? `${surfaceResult.x_variable} · ${surfaceResult.x_values.length} puntos`
@@ -1317,10 +1363,13 @@ export default function FuzzySystemsPanel({
               </div>
             </>
           )}
-        </div>
-      )}
-      <h3>{editingId ? "Editar sistema difuso" : "Crear sistema difuso"}</h3>
-      <div className="button-row">
+          </div>
+        )}
+      </div>
+      <div className="subpanel">
+        <p className="eyebrow">Editor estructurado</p>
+        <h3>{editingId ? "Editar sistema difuso" : "Crear sistema difuso"}</h3>
+        <div className="button-row">
         <button type="button" onClick={() => startNew("mamdani")}>
           Ejemplo Mamdani
         </button>
@@ -1341,8 +1390,13 @@ export default function FuzzySystemsPanel({
             Cancelar edición
           </button>
         )}
-      </div>
-      <form onSubmit={saveSystem} className="stack-form" aria-labelledby="fuzzy-title">
+        </div>
+        <form
+          onSubmit={saveSystem}
+          className="stack-form"
+          aria-labelledby="fuzzy-title"
+          aria-busy={busy}
+        >
         <label htmlFor="fuzzy-name">Nombre</label>
         <input
           id="fuzzy-name"
@@ -1941,19 +1995,27 @@ export default function FuzzySystemsPanel({
               ? "Actualizar sistema difuso"
               : "Crear sistema difuso"}
         </button>
-      </form>
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
-      )}
-
-      <form
-        onSubmit={runEvaluate}
-        className="inline-form"
-        aria-labelledby="evaluate-title"
-      >
-        <h3 id="evaluate-title">Probar inferencia en el servidor</h3>
+        </form>
+        {error && (
+          <p role="alert" className="error">
+            {error}
+          </p>
+        )}
+      </div>
+      <div className="subpanel">
+        <p className="eyebrow">Inspección</p>
+        <form
+          onSubmit={runEvaluate}
+          className="inline-form"
+          aria-labelledby="evaluate-title"
+          aria-busy={evaluateBusy}
+        >
+          <h3 id="evaluate-title">Probar inferencia en el servidor</h3>
+          {fuzzySystems.length === 0 ? (
+            <p className="hint">
+              Crea o importa un sistema difuso para evaluar entradas en el servidor.
+            </p>
+          ) : null}
         <label htmlFor="evaluate-system">Sistema</label>
         <select
           id="evaluate-system"
@@ -1985,40 +2047,42 @@ export default function FuzzySystemsPanel({
               />
             </div>
           ))}
-        <button type="submit" disabled={!evaluateId}>
-          Evaluar
-        </button>
-      </form>
-      {evaluateError && (
-        <p role="alert" className="error">
-          {evaluateError}
-        </p>
-      )}
-      {evaluation && (
-        <div className="result-box" aria-live="polite">
-          <p>
-            Motor {evaluation.inference_type} · versión {evaluation.engine_version}
+          <button type="submit" disabled={!evaluateId || evaluateBusy}>
+            {evaluateBusy ? "Evaluando…" : "Evaluar"}
+          </button>
+        </form>
+        {evaluateBusy && <LoadingState label="Evaluando inferencia…" compact />}
+        {evaluateError && (
+          <p role="alert" className="error">
+            {evaluateError}
           </p>
-          <p>
-            Salidas:{" "}
-            {Object.entries(evaluation.outputs)
-              .map(([key, value]) => `${key} = ${value.toFixed(6)}`)
-              .join(", ")}
-          </p>
-          {evaluation.trace && (
-            <details>
-              <summary>
-                Traza de inferencia (
-                {Array.isArray(evaluation.trace.rules)
-                  ? evaluation.trace.rules.length
-                  : 0}{" "}
-                reglas)
-              </summary>
-              <pre>{JSON.stringify(evaluation.trace, null, 2)}</pre>
-            </details>
-          )}
-        </div>
-      )}
+        )}
+        {evaluation && (
+          <div className="result-box" aria-live="polite">
+            <p>
+              Motor {evaluation.inference_type} · versión {evaluation.engine_version}
+            </p>
+            <p>
+              Salidas:{" "}
+              {Object.entries(evaluation.outputs)
+                .map(([key, value]) => `${key} = ${value.toFixed(6)}`)
+                .join(", ")}
+            </p>
+            {evaluation.trace && (
+              <details>
+                <summary>
+                  Traza de inferencia (
+                  {Array.isArray(evaluation.trace.rules)
+                    ? evaluation.trace.rules.length
+                    : 0}{" "}
+                  reglas)
+                </summary>
+                <pre>{JSON.stringify(evaluation.trace, null, 2)}</pre>
+              </details>
+            )}
+          </div>
+        )}
+      </div>
     </section>
   );
 }

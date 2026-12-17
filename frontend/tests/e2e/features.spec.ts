@@ -18,7 +18,12 @@ async function openProject(page: Page, name: string): Promise<void> {
   await page.goto("/");
   await expect(page.locator("#project-select option", { hasText: name })).toHaveCount(1);
   await page.selectOption("#project-select", { label: name });
+  await openSection(page, "Plantas");
   await expect(page.getByRole("heading", { name: "Plantas" })).toBeVisible();
+}
+
+async function openSection(page: Page, name: string): Promise<void> {
+  await page.getByRole("button", { name, exact: true }).click();
 }
 
 async function createTskThreeInputs(
@@ -148,6 +153,7 @@ test("flujo de proyecto, planta, sistema difuso, análisis, importación y contr
   await page.fill("#project-name", projectName);
   await page.getByRole("button", { name: "Crear proyecto", exact: true }).click();
   await expect(page.locator("#project-select")).not.toHaveValue("");
+  await openSection(page, "Plantas");
 
   await page.fill("#plant-name", "TF E2E");
   await page.fill("#plant-delay-seconds", "0.2");
@@ -171,6 +177,7 @@ test("flujo de proyecto, planta, sistema difuso, análisis, importación y contr
   ).toBeVisible();
   await expect(page.locator("#plants-title + ul")).toContainText("TF E2E discreta");
 
+  await openSection(page, "Herramientas clásicas");
   await page.selectOption("#classic-plant", { label: "TF E2E (continuous)" });
   await page.getByRole("button", { name: "Respuesta en frecuencia" }).click();
   await expect(
@@ -188,6 +195,7 @@ test("flujo de proyecto, planta, sistema difuso, análisis, importación y contr
     }),
   ).toBeVisible();
 
+  await openSection(page, "Sistemas difusos");
   await page.getByRole("button", { name: "Crear sistema difuso" }).click();
   await expect(
     page.getByRole("status").filter({ hasText: "Sistema creado" }),
@@ -260,6 +268,7 @@ test("flujo de proyecto, planta, sistema difuso, análisis, importación y contr
   await page.getByRole("button", { name: "Evaluar" }).click();
   await expect(page.getByText("Salidas:")).toBeVisible();
 
+  await openSection(page, "Controladores");
   await page.selectOption("#controller-kind", "hybrid");
   await page.getByRole("button", { name: "Plantilla PID con saturación" }).click();
   await page.fill("#controller-name", "Híbrido E2E");
@@ -270,6 +279,7 @@ test("flujo de proyecto, planta, sistema difuso, análisis, importación y contr
   await expect(page.locator("#controllers-title + ul")).toContainText("Híbrido E2E");
   await expect(page.locator("#controllers-title + ul")).toContainText("hybrid");
 
+  await openSection(page, "Simulaciones");
   await page.fill("#simulation-name", "Simulación E2E");
   await page.selectOption("#simulation-plant", { label: "TF E2E" });
   await page.selectOption("#simulation-controller", { label: "Híbrido E2E (hybrid)" });
@@ -282,7 +292,10 @@ test("flujo de proyecto, planta, sistema difuso, análisis, importación y contr
     page.locator("table", { hasText: "Historial de simulaciones" }).locator("tbody tr").first(),
   ).toContainText("succeeded", { timeout: 30_000 });
   await page.getByRole("button", { name: /Ver simulación/ }).first().click();
-  await expect(page.getByText("Control aplicado")).toBeVisible();
+  await expect(
+    page.getByRole("columnheader", { name: "Control aplicado" }),
+  ).toBeVisible();
+  await expect(page.getByText("Cargando detalle de la simulación…")).toHaveCount(0);
 });
 
 test("superficie de tres entradas con mapa de calor y comparación con exportación", async ({
@@ -343,6 +356,7 @@ test("superficie de tres entradas con mapa de calor y comparación con exportaci
     .toEqual(["succeeded", "succeeded"]);
 
   await openProject(page, projectName);
+  await openSection(page, "Sistemas difusos");
   await page.selectOption("#surface-system", {
     label: "TSK tres entradas E2E (tsk)",
   });
@@ -358,6 +372,7 @@ test("superficie de tres entradas con mapa de calor y comparación con exportaci
   await expect(page.getByText(/Entradas fijas: e3=0.5/)).toBeVisible();
   await expect(page.locator("table caption", { hasText: "Superficie de control" })).toBeVisible();
 
+  await openSection(page, "Comparación");
   const compareButton = page.getByRole("button", { name: "Comparar seleccionadas" });
   await compareButton.scrollIntoViewIfNeeded();
   await compareButton.click();

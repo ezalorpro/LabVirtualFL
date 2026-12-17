@@ -1,7 +1,7 @@
 # Handoff para la próxima sesión
 
-- **Última actualización:** 2026-12-16
-- **Estado:** Fase 0 cerrada (M0); Fase 1 cerrada con brecha declarada de licencias; Fase 2 implementada; **Fase 3 cerrada funcionalmente salvo tres bloqueos externos**; proyecto **listo para la Fase 4 · Mejora final de UI/UX** (ADR 0008) antes de la versión 1.0.
+- **Última actualización:** 2026-12-17
+- **Estado:** Fase 0 cerrada (M0); Fase 1 cerrada con brecha declarada de licencias; Fase 2 implementada; **Fase 3 cerrada funcionalmente salvo tres bloqueos externos**; **Fase 4 · Mejora de UI/UX cerrada** (ADR 0008) con enfoque incremental; proyecto **listo para el endurecimiento de la versión 1.0 (Fase 5)**.
 - **Repositorio:** entorno contenedor; dominio difuso Mamdani/TSK, control, simulación y análisis clásico; persistencia SQLite/Alembic; API REST `/api/v1`; trabajador con cola; artefactos CSV/JSON; respaldo/restauración; UI React; pruebas de backend y E2E con Playwright.
 - **Último commit:** comprobar con `git log -1` (la tarea de cierre se confirma con un commit propio).
 - **Guía operativa obligatoria:** [AGENTS.md](../AGENTS.md)
@@ -9,7 +9,7 @@
 
 ## Resumen
 
-El producto es un laboratorio web completo de control con Mamdani y Takagi-Sugeno-Kang, persistencia SQLite, análisis clásico, sintonización, simulación y resultados trazables. El alcance final sigue aprobado en M0; la Fase 4 es una mejora transversal de UI/UX, no una nueva fase funcional.
+El producto es un laboratorio web completo de control con Mamdani y Takagi-Sugeno-Kang, persistencia SQLite, análisis clásico, sintonización, simulación y resultados trazables. El alcance final sigue aprobado en M0; la Fase 4 cerró una mejora transversal de UI/UX sin añadir capacidades funcionales, y la Fase 5 es el endurecimiento de la versión 1.0.
 
 La consola Jupyter y los prototipos de `Main Console` siguen excluidos completamente (ADR 0002).
 
@@ -37,7 +37,19 @@ No se copiaron datos del legado ni se inventó contenido. Detalle y criterios de
 - **B-02 · Corpus comparativo del legado y validación de paridad:** requiere licencia del corpus y autorización/ejecución del software antiguo. La validación actual usa casos analíticos, propiedades, convergencia y referencias independientes.
 - **B-03 · Licencia del proyecto e inventario formal de licencias:** requiere decisión de los responsables y publicación de `LICENSE`/avisos de terceros.
 
-Ninguno de los tres bloqueos impide iniciar la Fase 4.
+Ninguno de los tres bloqueos impide avanzar a la Fase 5.
+
+### Cerrado en el esfuerzo del 2026-12-17 (Fase 4 · Mejora de UI/UX)
+
+1. **Decisión de enfoque:** mejora incremental sobre la SPA React/TypeScript/Vite existente, manteniendo componentes, lógica, contratos de API, cálculos y persistencia; sin dependencias nuevas. Documento de cierre en [docs/fase4-mejora-ui-ux.md](fase4-mejora-ui-ux.md).
+2. **Navegación y agrupación:** cabecera con identidad, enlace de salto al contenido, barra de proyecto, navegación lateral por secciones (Resumen, Plantas, Sistemas difusos, Controladores, Simulaciones, Comparación, Herramientas clásicas y Ejemplos), enlaces profundos por hash, contadores por sección, resumen con estado/siguiente paso y accesos directos a flujos. Los paneles se conservan montados con `hidden` para no perder estado local.
+3. **Sistema visual:** tokens de color, tipografía, espaciado, radios, sombras y foco; paleta azul/tinta/ámbar orientada a ingeniería; jerarquía tipográfica; tablas densas con cabecera fija; tarjetas de resultados, métricas, gráficas y subpaneles; estados vacíos y de carga consistentes; insignias de estado con texto y código; reglas y variables del editor difuso a ancho completo.
+4. **Interacción y accesibilidad:** estados hover/foco/activo consistentes, foco visible con anillo y compensación de contraste, controles táctiles, animaciones sutiles con `prefers-reduced-motion`, errores con `role="alert"`, reintento de carga global, ayuda contextual en formularios y nombres accesibles más precisos.
+5. **Resultados y gráficas:** gráfica temporal en el detalle de simulación con leyenda y tabla alternativa; `SimplePlot` con rejilla, ticks legibles y títulos SVG con `useId`; leyenda del mapa de calor agrupada semánticamente.
+6. **Pruebas:** `features.spec.ts` adaptado a la navegación; nuevo `ui.spec.ts` (navegación, hash, enlace profundo, teclado, foco visible, enlace de salto, movimiento reducido y estados de carga con rutas retardadas); `accessibility.spec.ts` ampliado a las ocho secciones y a una vista con resultado de Bode; `scripts/test-ui.sh` espera también a que Vite sirva `src/main.tsx` y `src/App.tsx`.
+7. **Verificación:** `./scripts/quality.sh` correcto (Ruff, mypy, **277 pruebas de backend**, `pnpm build`); `./scripts/test-ui.sh` con **6 pruebas E2E superadas** (Playwright 1.49.0 + axe-core 4.10.0); revisión visual manual en escritorio y 390 px sin desbordamiento horizontal.
+
+**Pendiente declarado de la Fase 4:** validación con 3–5 personas usuarias y pruebas manuales con lector de pantalla real; no fue posible en esta sesión y queda documentada en [docs/fase4-mejora-ui-ux.md](fase4-mejora-ui-ux.md) para la Fase 5.
 
 ## Documentación de las etapas
 
@@ -57,6 +69,7 @@ Ninguno de los tres bloqueos impide iniciar la Fase 4.
 - [Fase 3 · Bloques híbridos](fase3-bloques-hibridos.md)
 - [Fase 3 · Análisis persistidos](fase3-analisis-persistidos.md)
 - [Fase 3 · Pruebas de UI](fase3-pruebas-ui.md)
+- [Fase 4 · Mejora de UI/UX](fase4-mejora-ui-ux.md)
 - [Inventario de pendientes](inventario-pendientes.md)
 
 ## Decisiones de arquitectura
@@ -101,12 +114,13 @@ Resultados de la última verificación del cierre:
 - **Backend:** `277 passed` en `backend/tests`.
 - **Frontend:** `pnpm build` correcto (TypeScript estricto + Vite).
 - **Compuertas:** Ruff check/formato y mypy estricto sin errores; `scripts/quality.sh` ejecuta lo mismo dentro de contenedores.
-- **UI E2E:** `3 passed` con Playwright y axe en el stack Compose con Podman sin root; verificado también el arranque manual y la conectividad `frontend:5173`/`api:18080`.
+- **UI E2E (cierre de Fase 4):** `6 passed` con Playwright y axe en el stack Compose con Podman sin root; verificado también el arranque manual, la revisión visual en escritorio/móvil y la conectividad `frontend:5173`/`api:18080`.
 - **Migraciones:** la migración nueva `f3a9c2b7d1e4` se aplica al arrancar y está cubierta por `test_migrations.py`.
 
 Notas operativas:
 
 - Con Podman sin root, `scripts/compose.sh` usa `--in-pod false` y `compose.podman.yaml`; `scripts/test-ui.sh` pasa `--profile e2e` a los comandos de build/run de E2E porque `podman-compose` oculta los servicios de perfil si no se activa.
+- `scripts/test-ui.sh` espera a que el frontend responda `/`, `src/main.tsx` y `src/App.tsx` antes de lanzar Playwright, para evitar que la primera prueba empiece mientras Vite todavía compila el módulo de entrada.
 - El servicio `e2e` no se inicia con `up`: solo con el perfil `e2e` o con `scripts/test-ui.sh`.
 - `frontend/vite.config.ts` permite los hosts `frontend`, `localhost` y `127.0.0.1`; sin `allowedHosts`, Vite devuelve 403 al contenedor E2E.
 - El volumen persistente contiene proyectos de pruebas manuales; las pruebas E2E crean nombres únicos con marca temporal y no dependen de datos previos.
@@ -120,12 +134,13 @@ Notas operativas:
 - **Comparación:** selección de 2–4 simulaciones, superposición gráfica, tabla y descarga JSON/CSV.
 - **Accesibilidad:** axe-core sin violaciones moderadas, graves o críticas en la pantalla principal; gráficas con título, descripción, leyenda y tablas equivalentes.
 
-## Siguiente sesión · Fase 4
+## Siguiente sesión · Fase 5 (endurecimiento de la versión 1.0)
 
-1. Leer la [ADR 0008](adr/0008-etapa-final-mejora-ui-ux.md), el [plan de UI/UX](plans/05-ui-ux-web.md) y el [inventario de pendientes](inventario-pendientes.md).
-2. Abordar la Fase 4 · Mejora final de UI/UX sin reabrir las capacidades cerradas salvo defectos nuevos verificados: agrupación de la experiencia para usuarios, sistema visual, accesibilidad WCAG 2.2 AA en flujos principales, revisión con teclado/zoom/contraste y pruebas manuales con tecnología de asistencia.
-3. Mantener el flujo de verificación: `./scripts/quality.sh`, `./scripts/test.sh -q` y `./scripts/test-ui.sh`; ampliar Playwright/axe según los cambios de UI.
-4. No incorporar el corpus ni ejemplos del legado sin resolver primero B-01/B-02; no prometer una licencia hasta B-03.
+1. Leer la [ADR 0006](adr/0006-alcance-completo-por-fases.md), el [plan maestro](plans/00-plan-maestro.md), el [plan de infraestructura](plans/07-infraestructura-despliegue-evolucion.md), el cierre de [Fase 4](fase4-mejora-ui-ux.md) y el [inventario de pendientes](inventario-pendientes.md).
+2. Abordar el endurecimiento de la versión 1.0: seguridad, rendimiento, respaldo/restauración, empaquetado y documentación de usuario, sin reabrir capacidades cerradas salvo defectos nuevos verificados.
+3. Completar la validación pendiente de la Fase 4: sesiones moderadas con usuarios si es posible, pruebas manuales con lector de pantalla y comprobación de zoom al 200 % en los flujos principales.
+4. Mantener el flujo de verificación: `./scripts/quality.sh`, `./scripts/test.sh -q` y `./scripts/test-ui.sh`; ampliar Playwright/axe según los cambios.
+5. No incorporar el corpus ni ejemplos del legado sin resolver primero B-01/B-02; no prometer una licencia hasta B-03.
 
 ## Al cerrar la próxima sesión
 

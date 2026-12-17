@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ApiError, api, type ExampleSummary } from "../api";
+import { EmptyState, ErrorBanner, LoadingState } from "./Feedback";
 
 type Props = {
   onCreated: (projectId: string) => void | Promise<void>;
@@ -7,32 +8,31 @@ type Props = {
 
 export default function ExamplesPanel({ onCreated }: Props) {
   const [examples, setExamples] = useState<ExampleSummary[]>([]);
+  const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    void api
-      .listExamples()
-      .then((loaded) => {
-        if (active) {
-          setExamples(loaded);
-        }
-      })
-      .catch((caught) => {
-        if (active) {
-          setError(
-            caught instanceof ApiError || caught instanceof Error
-              ? caught.message
-              : "No se pudo cargar el catálogo de ejemplos.",
-          );
-        }
-      });
-    return () => {
-      active = false;
-    };
+  const loadExamples = useCallback(async () => {
+    setLoading(true);
+    try {
+      const loaded = await api.listExamples();
+      setExamples(loaded);
+      setError(null);
+    } catch (caught) {
+      setError(
+        caught instanceof ApiError || caught instanceof Error
+          ? caught.message
+          : "No se pudo cargar el catálogo de ejemplos.",
+      );
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    void loadExamples();
+  }, [loadExamples]);
 
   async function createFromExample(example: ExampleSummary) {
     setBusyId(example.id);
@@ -55,41 +55,63 @@ export default function ExamplesPanel({ onCreated }: Props) {
 
   return (
     <section aria-labelledby="examples-title" className="panel">
-      <h2 id="examples-title">Catálogo de ejemplos</h2>
-      <p>
-        Ejemplos propios listos para crear un proyecto nuevo con planta, sistema difuso
-        y controlador. Están pensados para explorar el flujo sin partir de una hoja vacía.
+      <div className="panel-head">
+        <div>
+          <p className="eyebrow">Apoyo</p>
+          <h2 id="examples-title">Catálogo de ejemplos</h2>
+        </div>
+        {!loading ? (
+          <p className="panel-meta">{examples.length} ejemplo(s)</p>
+        ) : null}
+      </div>
+      <p className="panel-lead">
+        Ejemplos propios listos para crear un proyecto nuevo con planta, sistema difuso y
+        controlador. Están pensados para explorar el flujo sin partir de una hoja vacía.
       </p>
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
-      )}
+      {error && <ErrorBanner message={error} onRetry={() => void loadExamples()} />}
       {notice && (
         <p role="status" className="hint">
           {notice}
         </p>
       )}
-      <ul>
-        {examples.map((example) => (
-          <li key={example.id}>
-            <strong>{example.name}</strong>
-            <p>{example.description}</p>
-            <p className="hint">
-              {example.tags.join(" · ")} · {example.resource_counts.plants} planta(s) ·{" "}
-              {example.resource_counts.fuzzy_systems} sistema(s) difuso(s) ·{" "}
-              {example.resource_counts.controllers} controlador(es)
-            </p>
-            <button
-              type="button"
-              onClick={() => void createFromExample(example)}
-              disabled={busyId !== null}
-            >
-              {busyId === example.id ? "Creando proyecto…" : "Crear proyecto de ejemplo"}
-            </button>
-          </li>
-        ))}
-      </ul>
+      {loading ? (
+        <LoadingState label="Cargando catálogo de ejemplos…" />
+      ) : examples.length === 0 ? (
+        <EmptyState title="El catálogo de ejemplos está vacío">
+          Todavía no hay ejemplos disponibles en esta instalación.
+        </EmptyState>
+      ) : (
+        <ul className="example-grid" aria-label="Ejemplos disponibles">
+          {examples.map((example) => (
+            <li key={example.id} className="example-card">
+              <div>
+                <strong>{example.name}</strong>
+                <p>{example.description}</p>
+              </div>
+              <p className="tag-row">
+                {example.tags.map((tag) => (
+                  <span key={tag} className="tag">
+                    {tag}
+                  </span>
+                ))}
+              </p>
+              <p className="hint">
+                {example.resource_counts.plants} planta(s) ·{" "}
+                {example.resource_counts.fuzzy_systems} sistema(s) difuso(s) ·{" "}
+                {example.resource_counts.controllers} controlador(es)
+              </p>
+              <button
+                type="button"
+                className="button-primary"
+                onClick={() => void createFromExample(example)}
+                disabled={busyId !== null}
+              >
+                {busyId === example.id ? "Creando proyecto…" : "Crear proyecto de ejemplo"}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

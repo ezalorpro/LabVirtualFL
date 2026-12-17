@@ -6,6 +6,7 @@ import {
   type ComparisonResponse,
   type Simulation,
 } from "../api";
+import { EmptyState, LoadingState } from "./Feedback";
 import SimplePlot, { type PlotSeries } from "./SimplePlot";
 
 type Props = {
@@ -163,6 +164,7 @@ export default function ComparisonPanel({ projectId, simulations }: Props) {
 
   return (
     <section aria-labelledby="comparison-title" className="panel">
+      <p className="eyebrow">Análisis comparativo</p>
       <h2 id="comparison-title">Comparación de ejecuciones</h2>
       <p>
         Compara métricas, configuración, series y número de muestras de dos a cuatro
@@ -170,9 +172,10 @@ export default function ComparisonPanel({ projectId, simulations }: Props) {
         conjunta.
       </p>
       {finished.length < 2 ? (
-        <p className="hint">
-          Se necesitan al menos dos simulaciones terminadas para comparar.
-        </p>
+        <EmptyState title="Se necesitan al menos dos simulaciones terminadas">
+          Ejecuta dos o más simulaciones en la sección «Simulaciones» y vuelve aquí para
+          superponer sus señales y comparar sus métricas.
+        </EmptyState>
       ) : (
         <form
           onSubmit={(event) => {
@@ -181,6 +184,7 @@ export default function ComparisonPanel({ projectId, simulations }: Props) {
           }}
           className="stack-form"
           aria-labelledby="comparison-title"
+          aria-busy={busy}
         >
           <fieldset>
             <legend>Simulaciones a comparar (2 a 4)</legend>
@@ -211,6 +215,7 @@ export default function ComparisonPanel({ projectId, simulations }: Props) {
           </div>
         </form>
       )}
+      {busy && <LoadingState label="Comparando ejecuciones…" compact />}
       {error && (
         <p role="alert" className="error">
           {error}
