@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { gotoApp } from "./helpers";
 
 function uniqueName(prefix: string): string {
   return `${prefix} ${Date.now()}-${Math.floor(Math.random() * 10000)}`;
@@ -15,7 +16,7 @@ async function createProjectViaApi(
 }
 
 async function openProject(page: Page, name: string): Promise<void> {
-  await page.goto("/");
+  await gotoApp(page);
   await expect(page.locator("#project-select option", { hasText: name })).toHaveCount(1);
   await page.selectOption("#project-select", { label: name });
   await openSection(page, "Plantas");
@@ -149,7 +150,7 @@ test("flujo de proyecto, planta, sistema difuso, análisis, importación y contr
   request,
 }) => {
   const projectName = uniqueName("Proyecto E2E");
-  await page.goto("/");
+  await gotoApp(page);
   await page.fill("#project-name", projectName);
   await page.getByRole("button", { name: "Crear proyecto", exact: true }).click();
   await expect(page.locator("#project-select")).not.toHaveValue("");

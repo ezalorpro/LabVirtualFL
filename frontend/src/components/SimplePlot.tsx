@@ -16,6 +16,8 @@ type Props = {
   yLabel: string;
   series: PlotSeries[];
   logX?: boolean;
+  yMin?: number;
+  yMax?: number;
   tableCaption: string;
   tableHeaders: string[];
   tableRows: (string | number)[][];
@@ -40,6 +42,8 @@ export default function SimplePlot({
   yLabel,
   series,
   logX = false,
+  yMin: fixedYMin,
+  yMax: fixedYMax,
   tableCaption,
   tableHeaders,
   tableRows,
@@ -59,8 +63,18 @@ export default function SimplePlot({
     const finiteY = series.flatMap((item) =>
       item.values.filter((value): value is number => value !== null && Number.isFinite(value)),
     );
-    let yMin = finiteY.length > 0 ? Math.min(...finiteY) : 0;
-    let yMax = finiteY.length > 0 ? Math.max(...finiteY) : 1;
+    let yMin =
+      fixedYMin !== undefined && Number.isFinite(fixedYMin)
+        ? fixedYMin
+        : finiteY.length > 0
+          ? Math.min(...finiteY)
+          : 0;
+    let yMax =
+      fixedYMax !== undefined && Number.isFinite(fixedYMax)
+        ? fixedYMax
+        : finiteY.length > 0
+          ? Math.max(...finiteY)
+          : 1;
     if (yMin === yMax) {
       const padding = Math.abs(yMin) > 0 ? Math.abs(yMin) * 0.1 : 1;
       yMin -= padding;
@@ -110,7 +124,7 @@ export default function SimplePlot({
       usableWidth,
       usableHeight,
     };
-  }, [logX, series, xValues]);
+  }, [fixedYMax, fixedYMin, logX, series, xValues]);
 
   const titleId = useId();
   const yMid = (geometry.yMin + geometry.yMax) / 2;
@@ -207,7 +221,7 @@ export default function SimplePlot({
           </text>
           {series.map((item, index) => (
             <path
-              key={item.label}
+              key={`${item.label}-${index}`}
               d={geometry.paths[index] ?? ""}
               fill="none"
               stroke={item.color}
@@ -217,8 +231,8 @@ export default function SimplePlot({
           ))}
         </svg>
         <ul className="legend" aria-label="Leyenda de la gráfica">
-          {series.map((item) => (
-            <li key={item.label}>
+          {series.map((item, index) => (
+            <li key={`${item.label}-${index}`}>
               <span
                 className="legend-swatch"
                 style={{

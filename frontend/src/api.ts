@@ -172,6 +172,18 @@ export type EvaluationResponse = {
   trace: Record<string, unknown> | null;
 };
 
+export type MembershipPreviewTerm = {
+  label: string;
+  kind: string;
+  values: number[];
+};
+
+export type MembershipPreviewResponse = {
+  x_values: number[];
+  points: number;
+  terms: MembershipPreviewTerm[];
+};
+
 export type FrequencyAnalysisResponse = {
   plant_id: string;
   time_domain: string;
@@ -494,6 +506,16 @@ export const api = {
     request<EvaluationResponse>(`/api/v1/fuzzy-systems/${fuzzySystemId}/evaluate`, {
       method: "POST",
       body: JSON.stringify({ inputs, include_trace: true }),
+    }),
+  previewMembership: (body: {
+    universe_min: number;
+    universe_max: number;
+    points?: number;
+    terms: { label: string; kind: string; parameters: number[] }[];
+  }) =>
+    request<MembershipPreviewResponse>("/api/v1/fuzzy/membership-preview", {
+      method: "POST",
+      body: JSON.stringify(body),
     }),
   listControllers: (projectId: string) =>
     request<Controller[]>(`/api/v1/projects/${projectId}/controllers`),

@@ -55,6 +55,18 @@ body {
   display: none !important;
 }
 
+.sr-only {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 h1,
 h2,
 h3,
@@ -483,6 +495,10 @@ button[type="submit"]:active:not(:disabled),
   grid-column: 1 / -1;
 }
 
+.form-span {
+  grid-column: 1 / -1;
+}
+
 .form-title {
   margin: 0 0 0.15rem;
   padding-block-end: 0.35rem;
@@ -901,6 +917,12 @@ p.hint[role="status"] {
 
 .resource-list .button-row {
   margin: 0;
+}
+
+button[aria-pressed="true"] {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-darker);
 }
 
 .badge {
@@ -1343,6 +1365,217 @@ tbody tr:hover {
   border: 1px solid #9fb3c8;
   border-radius: 3px;
   background: linear-gradient(90deg, hsl(220 72% 82%), hsl(0 72% 44%));
+}
+
+.diagram-figure {
+  margin: 0.55rem 0 0.8rem;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.diagram-figure figcaption {
+  margin-block-end: 0.5rem;
+  color: var(--color-ink);
+  font-weight: 700;
+}
+
+.diagram-flow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.5rem;
+}
+
+.diagram-terminal {
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: #eef2f7;
+  color: var(--color-ink);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+
+.diagram-node {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-inline-size: 6.5rem;
+  max-inline-size: 18rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #9ab7d3;
+  border-radius: var(--radius-sm);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-darker);
+}
+
+.diagram-node-title {
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.diagram-node-detail {
+  color: var(--color-ink-soft);
+  font-size: 0.76rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.diagram-node-plant {
+  border-color: var(--color-primary);
+  background: #ffffff;
+  color: var(--color-ink);
+}
+
+.diagram-node-fuzzy {
+  border-color: #9a7bc4;
+  background: #f4f0fb;
+  color: #3f2a66;
+}
+
+.diagram-node-controller {
+  border-color: #7fb09a;
+  background: #eef8f3;
+  color: #124d36;
+}
+
+.diagram-node-delay {
+  border-color: #d99a4e;
+  background: #fff7ed;
+  color: #7c3f0a;
+}
+
+.diagram-arrow {
+  color: var(--color-primary);
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.diagram-feedback {
+  margin: 0.45rem 0 0;
+  color: var(--color-muted);
+  font-size: 0.84rem;
+}
+
+.plant-visual {
+  margin-top: 0.5rem;
+}
+
+.plant-equation {
+  margin-top: 0.25rem;
+}
+
+.tf-view {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--color-ink);
+  font-family: var(--font-mono);
+  font-size: 1rem;
+}
+
+.tf-fraction {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.tf-num {
+  padding: 0 0.35rem;
+}
+
+.tf-den {
+  padding: 0 0.35rem;
+  border-top: 1.5px solid currentColor;
+}
+
+.state-space-view {
+  display: grid;
+  gap: 0.2rem;
+  color: var(--color-ink);
+  font-family: var(--font-mono);
+  font-size: 0.88rem;
+}
+
+.state-space-view p {
+  margin: 0;
+}
+
+.plant-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0.55rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plant-facts li {
+  padding: 0.12rem 0.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: #f7fafc;
+  color: var(--color-ink-soft);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.matrix-details {
+  margin-top: 0.5rem;
+}
+
+.matrix-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.matrix-card {
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+
+.matrix-card strong {
+  display: block;
+  margin-block-end: 0.2rem;
+  color: var(--color-ink-soft);
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+}
+
+.matrix-row {
+  display: block;
+  white-space: nowrap;
+}
+
+.preview-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem 0.75rem;
+  margin: 0.5rem 0;
+}
+
+.preview-controls .field {
+  min-inline-size: 8.5rem;
+}
+
+.membership-preview {
+  margin-top: 0.5rem;
+}
+
+.membership-preview .plot {
+  margin-top: 0.4rem;
 }
 
 progress {

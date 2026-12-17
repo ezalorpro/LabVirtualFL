@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { gotoApp } from "./helpers";
 
 async function expectNoSevereViolations(page: Page): Promise<void> {
   const results = await new AxeBuilder({ page }).analyze();
@@ -16,7 +17,7 @@ test("la aplicación principal no tiene violaciones graves de accesibilidad", as
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
+  await gotoApp(page);
   const projectName = `Accesibilidad ${Date.now()}`;
   await page.fill("#project-name", projectName);
   await page.getByRole("button", { name: "Crear proyecto", exact: true }).click();
@@ -44,6 +45,10 @@ test("la aplicación principal no tiene violaciones graves de accesibilidad", as
   await page.fill("#plant-name", `Planta Axe ${Date.now()}`);
   await page.getByRole("button", { name: "Crear planta", exact: true }).click();
   await expect(page.getByRole("button", { name: "Crear planta", exact: true })).toBeEnabled();
+  await expect(
+    page.getByRole("img", { name: /Respuesta al escalón ·/ }),
+  ).toBeVisible({ timeout: 15_000 });
+  await expectNoSevereViolations(page);
   await page.getByRole("button", { name: "Herramientas clásicas", exact: true }).click();
   await page.getByRole("button", { name: "Respuesta en frecuencia" }).click();
   await expect(

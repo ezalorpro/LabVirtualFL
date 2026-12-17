@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import math
 from typing import Any
 
 from fastapi import APIRouter, Query, Request, Response
@@ -21,6 +22,7 @@ from labvirtual.api.schemas import (
     FuzzySystemCreate,
     FuzzySystemUpdate,
     ManualTuningRequest,
+    MembershipPreviewRequest,
     PlantCreate,
     PlantUpdate,
     ProjectCreate,
@@ -64,7 +66,13 @@ from labvirtual.application.fuzzy_codec import system_to_dict
 from labvirtual.application.ports import Repository
 from labvirtual.application.simulations import PlantRealizer
 from labvirtual.domain.analysis import FopdtModel
-from labvirtual.domain.fuzzy import MamdaniSystem, build_engine
+from labvirtual.domain.fuzzy import (
+    MamdaniSystem,
+    MembershipKind,
+    ValidationError,
+    build_engine,
+    membership_array,
+)
 
 router = APIRouter(prefix="/api/v1")
 
@@ -814,6 +822,53 @@ def fuzzy_system_surface(
         resolution=payload.resolution,
     )
     return surface_dict(result)
+
+
+@router.post("/fuzzy/membership-preview")
+def fuzzy_membership_preview(payload: MembershipPreviewRequest) -> dict[str, Any]:
+    """Muestrea funciones de membresía para visualizarlas sin calcular en el cliente."""
+
+    if (
+        not math.isfinite(payload.universe_min)
+        or not math.isfinite(payload.universe_max)
+        or payload.universe_min >= payload.universe_max
+    ):
+        raise ValidationError(
+            "El universo debe ser finito y tener mínimo menor que máximo.",
+            code="universo_invalido",
+            context={
+                "universe_min": payload.universe_min,
+                "universe_max": payload.universe_max,
+            },
+        )
+    span = payload.universe_max - payload.universe_min
+    grid = [
+        payload.universe_min + span * index / (payload.points - 1)
+        for index in range(payload.points)
+    ]
+    preview_terms: list[dict[str, Any]] = []
+    for term in payload.terms:
+        try:
+            kind = MembershipKind(term.kind)
+        except ValueError as exc:
+            raise ValidationError(
+                f"Función de membresía desconocida: {term.kind!r}.",
+                code="funcion_membresia_desconocida",
+                context={"kind": term.kind},
+            ) from exc
+        values = membership_array(kind, term.parameters, grid)
+        preview_terms.append(
+            {
+                "label": term.label,
+                "kind": term.kind,
+                "values": [float(value) for value in values],
+            }
+        )
+    return {
+        "x_values": [float(value) for value in grid],
+        "points": payload.points,
+        "terms": preview_terms,
+    }
 
 
 # Controladores -----------------------------------------------------------------

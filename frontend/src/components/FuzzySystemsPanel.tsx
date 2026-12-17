@@ -13,6 +13,7 @@ import {
 import HeatmapPlot from "./HeatmapPlot";
 import SimplePlot from "./SimplePlot";
 import { EmptyState, LoadingState } from "./Feedback";
+import MembershipPreview from "./MembershipPreview";
 
 type Props = {
   projectId: string;
@@ -1561,6 +1562,13 @@ export default function FuzzySystemsPanel({
                 onAdd={() => addTerm("inputs", index)}
                 onRemove={(termIndex) => removeTerm("inputs", index, termIndex)}
               />
+              <MembershipPreview
+                variableName={variable.name}
+                unit={variable.unit}
+                universeMin={variable.universeMin}
+                universeMax={variable.universeMax}
+                terms={variable.terms}
+              />
               <button type="button" onClick={() => removeVariable("inputs", index)}>
                 Quitar entrada
               </button>
@@ -1651,6 +1659,13 @@ export default function FuzzySystemsPanel({
                     }
                     onAdd={() => addTerm("outputs", index)}
                     onRemove={(termIndex) => removeTerm("outputs", index, termIndex)}
+                  />
+                  <MembershipPreview
+                    variableName={variable.name}
+                    unit={variable.unit}
+                    universeMin={variable.universeMin}
+                    universeMax={variable.universeMax}
+                    terms={variable.terms}
                   />
                 </>
               ) : (

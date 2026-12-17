@@ -116,6 +116,19 @@ class FuzzyEvaluateRequest(RequestModel):
     include_trace: bool = False
 
 
+class MembershipTermIn(RequestModel):
+    label: str = Field(min_length=1)
+    kind: str
+    parameters: list[float]
+
+
+class MembershipPreviewRequest(RequestModel):
+    universe_min: float
+    universe_max: float
+    points: int = Field(default=101, ge=2, le=1001)
+    terms: list[MembershipTermIn] = Field(default_factory=list)
+
+
 class FuzzyImportRequest(RequestModel):
     format: Literal["json", "fis"]
     content: str = Field(min_length=1)

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   ApiError,
   api,
@@ -6,6 +6,7 @@ import {
   type FuzzySystem,
   type FuzzySystemSummary,
 } from "../api";
+import BlockFlow, { type FlowBlock } from "./BlockFlow";
 import { EmptyState } from "./Feedback";
 
 type Props = {
@@ -538,6 +539,74 @@ export default function ControllersPanel({
 
   const fuzzySystem = fuzzyDetails[fuzzySystemId];
   const blockIds = useMemo(() => blocks.map((block) => block.id), [blocks]);
+  const diagramBlocks: FlowBlock[] = [];
+  if (kind === "pid") {
+    diagramBlocks.push({
+      id: "pid",
+      title: "PID clásico",
+      detail: `Kp ${kp || "0"} · Ki ${ki || "0"} · Kd ${kd || "0"}`,
+      tone: "controller",
+    });
+  } else if (kind === "fuzzy") {
+    diagramBlocks.push({
+      id: "fuzzy",
+      title: "Bloque difuso",
+      detail: fuzzySystem ? fuzzySystem.name : "Selecciona un sistema difuso",
+      tone: "fuzzy",
+    });
+  } else {
+    blocks.forEach((block, index) => {
+      let detail: string = block.type;
+      if (block.type === "pid") {
+        detail = `PID · Kp ${block.kp || "0"} · Ki ${block.ki || "0"} · Kd ${block.kd || "0"}`;
+      } else if (block.type === "fuzzy") {
+        detail = fuzzyDetails[block.fuzzySystemId]?.name ?? "Sin sistema difuso";
+      } else if (block.type === "gain") {
+        detail = `Ganancia ${block.gain || "1"} · sesgo ${block.bias || "0"}`;
+      } else if (block.type === "saturation") {
+        detail = `[${block.minimum || "−5"}, ${block.maximum || "5"}]`;
+      } else if (block.type === "filter") {
+        detail = `τ = ${block.timeConstant || "0"}`;
+      } else if (block.type === "integrator") {
+        detail = `Ganancia ${block.gain || "1"}`;
+      } else if (block.type === "derivative") {
+        detail = `Ganancia ${block.gain || "1"}${
+          block.filterTimeConstant ? ` · filtro τ = ${block.filterTimeConstant}` : ""
+        }`;
+      } else if (block.type === "sum") {
+        detail = `${block.sumInputs.length} entrada(s) ponderada(s)`;
+      } else if (block.type === "multiply") {
+        detail = `${block.left || "—"} × ${block.right || "—"}`;
+      }
+      diagramBlocks.push({
+        id: block.key,
+        title: block.id || `Bloque ${index + 1}`,
+        detail,
+        tone: block.type === "fuzzy" ? "fuzzy" : "default",
+      });
+    });
+    if (diagramBlocks.length === 0) {
+      diagramBlocks.push({
+        id: "empty",
+        title: "Sin bloques",
+        detail: "Añade bloques a la composición",
+      });
+    }
+  }
+  const diagramOutput =
+    kind === "hybrid"
+      ? `Salida${outputBlock ? ` (${outputBlock})` : ""}`
+      : kind === "fuzzy"
+        ? `Salida (${outputVariable})`
+        : "Salida";
+  const diagramDescription =
+    kind === "hybrid"
+      ? `Diagrama de bloques del controlador híbrido: ${diagramBlocks
+          .map((block) => `${block.title}${block.detail ? ` (${block.detail})` : ""}`)
+          .join(" → ")}.`
+      : `Diagrama del controlador: error o referencia → ${diagramBlocks
+          .map((block) => `${block.title}${block.detail ? ` (${block.detail})` : ""}`)
+          .join(" → ")} → ${diagramOutput}.`;
 
   return (
     <section aria-labelledby="controllers-title" className="panel">
@@ -586,6 +655,15 @@ export default function ControllersPanel({
         <p className="form-title">
           {editingId ? `Editar controlador · ${name}` : "Nuevo controlador"}
         </p>
+        <div className="form-span">
+          <BlockFlow
+            caption={`Composición actual · ${name || "controlador"}`}
+            description={diagramDescription}
+            inputLabel="Error / referencia"
+            outputLabel={diagramOutput}
+            blocks={diagramBlocks}
+          />
+        </div>
         <label htmlFor="controller-name">Nombre</label>
         <input
           id="controller-name"
@@ -666,7 +744,7 @@ export default function ControllersPanel({
             {fuzzySystem && (
               <>
                 {fuzzySystem.inputs.map((variable) => (
-                  <div key={variable.name}>
+                  <Fragment key={variable.name}>
                     <label htmlFor={`controller-map-${variable.name}`}>
                       Señal para la entrada difusa «{variable.name}»
                     </label>
@@ -686,7 +764,7 @@ export default function ControllersPanel({
                         </option>
                       ))}
                     </select>
-                  </div>
+                  </Fragment>
                 ))}
                 <label htmlFor="controller-output-var">Variable de salida</label>
                 <select

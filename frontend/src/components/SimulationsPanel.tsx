@@ -7,6 +7,7 @@ import {
   type Simulation,
   type SimulationResultResponse,
 } from "../api";
+import BlockFlow, { type FlowBlock } from "./BlockFlow";
 import { EmptyState, LoadingState } from "./Feedback";
 import SimplePlot from "./SimplePlot";
 
@@ -220,6 +221,57 @@ export default function SimulationsPanel({
     }
   }
 
+  const selectedPlant = plants.find((plant) => plant.id === plantId);
+  const selectedController = controllers.find((controller) => controller.id === controllerId);
+  const controllerKindLabel =
+    selectedController?.kind === "pid"
+      ? "PID"
+      : selectedController?.kind === "fuzzy"
+        ? "difuso"
+        : selectedController?.kind === "hybrid"
+          ? "híbrido"
+          : selectedController?.kind;
+  const loopBlocks: FlowBlock[] = [
+    {
+      id: "controller",
+      title: "Controlador",
+      detail: selectedController
+        ? `${selectedController.name} · ${controllerKindLabel}`
+        : "Selecciona un controlador",
+      tone: "controller",
+    },
+  ];
+  if (actuatorEnabled) {
+    loopBlocks.push({
+      id: "actuator",
+      title: "Actuador",
+      detail: `K=${actuatorGain || "1"} · sesgo=${actuatorBias || "0"}${
+        actuatorMax.trim() ? ` · máx=${actuatorMax}` : ""
+      }`,
+      tone: "delay",
+    });
+  }
+  loopBlocks.push({
+    id: "plant",
+    title: "Planta",
+    detail: selectedPlant
+      ? `${selectedPlant.name} · ${
+          selectedPlant.time_domain === "discrete" ? "discreto" : "continuo"
+        }`
+      : "Selecciona una planta",
+    tone: "plant",
+  });
+  const loopFeedback = sensorEnabled
+    ? `Realimentación con bloque de sensor: K=${sensorGain || "1"}, sesgo=${
+        sensorBias || "0"
+      }${sensorTau.trim() ? `, filtro τ=${sensorTau}` : ""}${
+        sensorMax.trim() ? `, saturación máx=${sensorMax}` : ""
+      }.`
+    : "Realimentación directa de la salida.";
+  const loopDescription = `Diagrama del lazo de control: referencia → ${loopBlocks
+    .map((block) => `${block.title}${block.detail ? ` (${block.detail})` : ""}`)
+    .join(" → ")} → salida. ${loopFeedback}`;
+
   return (
     <section aria-labelledby="simulations-title" className="panel">
       <p className="eyebrow">Lazo cerrado</p>
@@ -231,6 +283,16 @@ export default function SimulationsPanel({
         aria-busy={busy}
       >
         <p className="form-title">Nueva simulación</p>
+        <div className="form-span">
+          <BlockFlow
+            caption="Diagrama del lazo de control"
+            description={loopDescription}
+            inputLabel="Referencia r(t)"
+            outputLabel="Salida y(t)"
+            blocks={loopBlocks}
+            feedback={loopFeedback}
+          />
+        </div>
         <label htmlFor="simulation-name">Nombre</label>
         <input
           id="simulation-name"

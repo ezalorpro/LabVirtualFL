@@ -1,7 +1,14 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+import { gotoApp } from "./helpers";
 
 function delay(milliseconds: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
+
+async function openProjectByName(page: Page, name: string) {
+  await gotoApp(page);
+  await expect(page.locator("#project-select option", { hasText: name })).toHaveCount(1);
+  await page.selectOption("#project-select", { label: name });
 }
 
 test("navegación por secciones, resumen, enlaces profundos y teclado", async ({
@@ -12,7 +19,7 @@ test("navegación por secciones, resumen, enlaces profundos y teclado", async ({
   const response = await request.post("/api/v1/projects", { data: { name: projectName } });
   expect(response.ok()).toBeTruthy();
 
-  await page.goto("/");
+  await gotoApp(page);
   await expect(page.locator("#project-select option", { hasText: projectName })).toHaveCount(1);
   await page.selectOption("#project-select", { label: projectName });
 
@@ -49,7 +56,7 @@ test("navegación por secciones, resumen, enlaces profundos y teclado", async ({
     page.getByRole("heading", { name: "Comparación de ejecuciones" }),
   ).toBeVisible();
 
-  await page.goto("/#sistemas");
+  await gotoApp(page, "/#sistemas");
   await expect(page.locator("#project-select option", { hasText: projectName })).toHaveCount(1);
   await page.selectOption("#project-select", { label: projectName });
   await expect(
@@ -57,7 +64,7 @@ test("navegación por secciones, resumen, enlaces profundos y teclado", async ({
   ).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("heading", { name: "Sistemas difusos" })).toBeVisible();
 
-  await page.goto("/");
+  await gotoApp(page);
   await page.keyboard.press("Tab");
   const skipLink = page.getByRole("link", { name: "Saltar al contenido principal" });
   await expect(skipLink).toBeFocused();
@@ -67,7 +74,7 @@ test("navegación por secciones, resumen, enlaces profundos y teclado", async ({
 
 test("respeta prefers-reduced-motion", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
+  await gotoApp(page);
   const navButton = page.getByRole("button", { name: "Resumen", exact: true });
   const styles = await navButton.evaluate((element) => {
     const computed = getComputedStyle(element);
@@ -95,7 +102,7 @@ test("muestra estados de carga de proyectos y de datos del proyecto", async ({ p
     await route.continue();
   });
 
-  await page.goto("/");
+  await gotoApp(page);
   const projectsLoading = page
     .getByRole("status")
     .filter({ hasText: "Cargando proyectos…" });
@@ -115,4 +122,87 @@ test("muestra estados de carga de proyectos y de datos del proyecto", async ({ p
     page.locator("#panel-plantas").getByText("Aún no hay plantas en este proyecto"),
   ).toBeVisible();
   await expect(dataLoading).toHaveCount(0, { timeout: 10_000 });
+});
+
+test("permite editar una planta y muestra su vista visual", async ({ page, request }) => {
+  const projectName = `Plantas visuales E2E ${Date.now()}`;
+  const projectResponse = await request.post("/api/v1/projects", {
+    data: { name: projectName },
+  });
+  expect(projectResponse.ok()).toBeTruthy();
+  const projectId = ((await projectResponse.json()) as { id: string }).id;
+  const plantResponse = await request.post(`/api/v1/projects/${projectId}/plants`, {
+    data: {
+      name: "Planta original",
+      time_domain: "continuous",
+      numerator: [1],
+      denominator: [1, 2],
+    },
+  });
+  expect(plantResponse.ok()).toBeTruthy();
+
+  await openProjectByName(page, projectName);
+  await page.getByRole("button", { name: "Plantas", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Plantas" })).toBeVisible();
+  await expect(page.locator("#plants-title + ul")).toContainText("G(s) = 1 / (s + 2)");
+  await expect(page.getByText("Diagrama de bloques · Planta original")).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: /Respuesta al escalón · Planta original/ }),
+  ).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator(".tf-view")).toContainText("s + 2");
+
+  await page.getByRole("button", { name: "Editar Planta original" }).click();
+  await expect(page.locator("#plant-form-title")).toContainText(
+    "Editar planta · Planta original",
+  );
+  await page.fill("#plant-name", "Planta editada");
+  await page.fill("#plant-description", "Planta ajustada en la UI");
+  await page.fill("#plant-denominator", "1, 4");
+  const previewResponse = page.waitForResponse(
+    (response) =>
+      response.url().includes("/analysis/step") &&
+      response.request().method() === "POST" &&
+      response.ok(),
+  );
+  await page.getByRole("button", { name: "Actualizar planta" }).click();
+  await previewResponse;
+  await expect(
+    page.getByRole("status").filter({ hasText: "Planta actualizada: Planta editada." }),
+  ).toBeVisible();
+  await expect(page.locator("#plants-title + ul")).toContainText("Planta editada");
+  await expect(page.locator("#plants-title + ul")).toContainText("s + 4");
+  await expect(page.locator(".tf-view")).toContainText("s + 4");
+  await expect(page.getByRole("button", { name: "Crear planta", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: /Respuesta al escalón · Planta editada/ }),
+  ).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("Diagrama de bloques · Planta editada")).toBeVisible();
+});
+
+test("muestra curvas de membresía y diagramas de controlador y lazo", async ({
+  page,
+  request,
+}) => {
+  const projectName = `Visual E2E ${Date.now()}`;
+  const projectResponse = await request.post("/api/v1/projects", {
+    data: { name: projectName },
+  });
+  expect(projectResponse.ok()).toBeTruthy();
+
+  await openProjectByName(page, projectName);
+  await page.getByRole("button", { name: "Sistemas difusos", exact: true }).click();
+  await expect(
+    page.getByRole("img", { name: /Funciones de membresía · error/ }).first(),
+  ).toBeVisible({ timeout: 15_000 });
+  await expect(
+    page.getByRole("img", { name: /Funciones de membresía · control/ }).first(),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "Controladores", exact: true }).click();
+  await expect(page.getByText("Composición actual · Controlador")).toBeVisible();
+  await expect(page.getByRole("img", { name: /Diagrama del controlador/ })).toBeVisible();
+
+  await page.getByRole("button", { name: "Simulaciones", exact: true }).click();
+  await expect(page.getByText("Diagrama del lazo de control")).toBeVisible();
+  await expect(page.getByRole("img", { name: /Diagrama del lazo de control/ })).toBeVisible();
 });

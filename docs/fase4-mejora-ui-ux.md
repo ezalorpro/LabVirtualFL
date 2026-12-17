@@ -74,19 +74,32 @@ Supuestos de partida:
 - `frontend/tests/e2e/accessibility.spec.ts`: la auditoría axe se ejecuta en las ocho secciones y en una vista con resultado de Bode (gráficas, tablas y acciones), manteniendo el filtro de violaciones moderadas, graves y críticas.
 - `scripts/test-ui.sh`: la espera del frontend comprueba también que Vite sirva `src/main.tsx` y `src/App.tsx`, reduciendo la carrera de arranque que podía dejar la primera prueba esperando el montaje de React.
 
+### Ampliación posterior (2026-12-17): edición de plantas y visualización
+
+Tras probar la Fase 4 se detectó que la API ya permitía actualizar plantas (`PATCH /api/v1/plants/{id}`) pero la UI no exponía la edición, y que la interfaz seguía siendo demasiado numérica. Se añadió:
+
+- **Edición de plantas:** botones «Ver» y «Editar» por planta; el formulario se carga con la definición existente (incluida la descripción), actualiza con la API existente, permite cancelar y muestra el estado de guardado. La lista presenta las funciones de transferencia de forma legible (`G(s) = 1 / (s + 1)`).
+- **Vista de la planta:** diagrama de bloques con entrada/salida y retardo, ecuación de transferencia como fracción tipográfica o ecuaciones de espacio de estados con matrices desplegables, características resumidas y **respuesta al escalón** calculada por el servidor mediante el análisis clásico existente, con horizonte y paso ajustables y tabla alternativa.
+- **Diagramas de control:** `BlockFlow` reutilizable para el diagrama de bloques de plantas, la composición actual del controlador (PID, difuso o híbrido) y el lazo de control de la simulación (referencia → controlador → actuador opcional → planta → salida, con realimentación y sensor opcional).
+- **Curvas de funciones de membresía:** nuevo endpoint de solo lectura `POST /api/v1/fuzzy/membership-preview` que muestrea términos con las funciones de membresía del dominio (`membership_array`) para que el cliente no reimplemente fórmulas. El editor difuso muestra curvas 0–1 por variable, con leyenda, tabla equivalente y validación mientras se edita; el muestreo se hace con un pequeño retardo para no lanzar una petición por pulsación.
+- **Estabilidad de pruebas:** `frontend/vite.config.ts` precalienta los módulos de entrada y optimiza dependencias; `frontend/tests/e2e/helpers.ts` abre la aplicación y reintenta una recarga si el primer montaje en frío tarda. `accessibility.spec.ts` audita también la vista de planta con diagrama y respuesta al escalón.
+- **Verificación de la ampliación:** `./scripts/quality.sh` con **279 pruebas de backend** (incluye `test_api_membership_preview.py`) y `pnpm build`; `./scripts/test-ui.sh` con **8 pruebas E2E superadas** (se añadieron edición/vista visual de planta y curvas/diagramas).
+
 ## Archivos principales
 
-- `frontend/src/App.tsx`, `frontend/src/navigation.ts`
+- `frontend/src/App.tsx`, `frontend/src/navigation.ts`, `frontend/vite.config.ts`
 - `frontend/src/styles.css`
 - `frontend/src/components/Feedback.tsx`, `ProjectOverview.tsx`
 - `frontend/src/components/ProjectBar.tsx`, `ExamplesPanel.tsx`, `PlantsPanel.tsx`, `FuzzySystemsPanel.tsx`, `ControllersPanel.tsx`, `SimulationsPanel.tsx`, `ComparisonPanel.tsx`, `ClassicToolsPanel.tsx`
+- `frontend/src/components/BlockFlow.tsx`, `PlantVisual.tsx`, `MembershipPreview.tsx`
+- `backend/src/labvirtual/api/routes.py`, `backend/src/labvirtual/api/schemas.py`, `backend/tests/test_api_membership_preview.py`
 - `frontend/src/components/SimplePlot.tsx`, `HeatmapPlot.tsx`, `RootLocusPlot.tsx`
-- `frontend/tests/e2e/*.spec.ts`, `scripts/test-ui.sh`
+- `frontend/tests/e2e/*.spec.ts`, `frontend/tests/e2e/helpers.ts`, `scripts/test-ui.sh`
 
 ## Verificación ejecutada
 
-- `./scripts/quality.sh`: Ruff check y formato sin errores, mypy estricto sin errores, **277 pruebas de backend superadas** y `pnpm build` (TypeScript estricto + Vite) correcto.
-- `./scripts/test-ui.sh`: **6 pruebas E2E superadas** con Playwright 1.49.0 y axe-core 4.10.0 en el stack Compose.
+- `./scripts/quality.sh`: Ruff check y formato sin errores, mypy estricto sin errores, **279 pruebas de backend superadas** y `pnpm build` (TypeScript estricto + Vite) correcto.
+- `./scripts/test-ui.sh`: **8 pruebas E2E superadas** con Playwright 1.49.0 y axe-core 4.10.0 en el stack Compose.
 - Revisión visual manual con el stack levantado: cabecera, resumen, plantas, herramientas clásicas con resultado de Bode, simulaciones con detalle y gráfica, sistemas difusos y vista móvil de 390 px sin desbordamiento horizontal.
 - Revisión de teclado y foco en la barra de navegación, acceso rápido y enlace de salto mediante prueba automatizada.
 

@@ -70,4 +70,4 @@ La Fase 4 amplió la suite sin cambiar su tecnología:
 - `accessibility.spec.ts` audita las ocho secciones y una vista con resultado de Bode, no solo la pantalla inicial;
 - `scripts/test-ui.sh` espera también a que Vite sirva `src/main.tsx` y `src/App.tsx` antes de lanzar Playwright.
 
-Resultado de la ejecución de cierre de Fase 4: **6 pruebas E2E superadas** en ~34 segundos sobre el stack Compose. El detalle está en [docs/fase4-mejora-ui-ux.md](fase4-mejora-ui-ux.md).
+Resultado de la ejecución de cierre de Fase 4: **6 pruebas E2E superadas**; tras la ampliación visual posterior (edición/vista de plantas, diagramas y curvas de membresía) la suite queda en **8 pruebas E2E superadas** en ~40 segundos sobre el stack Compose. Se añadió `helpers.ts` para abrir la aplicación y reintentar una recarga ante el arranque en frío de Vite. El detalle está en [docs/fase4-mejora-ui-ux.md](fase4-mejora-ui-ux.md).
