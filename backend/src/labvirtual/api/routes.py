@@ -178,6 +178,7 @@ def instantiate_example(
     result = examples_service.instantiate_example(
         _repository(request),
         example_id,
+        plant_realizer=_plant_realizer(request),
         name=payload.name,
     )
     return {
@@ -185,6 +186,7 @@ def instantiate_example(
         "plants": [plant_dict(plant) for plant in result.plants],
         "fuzzy_systems": [fuzzy_system_summary(system) for system in result.fuzzy_systems],
         "controllers": [controller_dict(controller) for controller in result.controllers],
+        "simulations": [simulation_dict(simulation) for simulation in result.simulations],
     }
 
 

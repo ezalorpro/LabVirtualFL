@@ -39,7 +39,8 @@ Enfoque incremental sobre la SPA React/TypeScript/Vite existente, sin dependenci
 | F4-05 | Pruebas de UI | Suite ampliada a 6 pruebas E2E: flujo funcional adaptado a navegación, navegación/hash/teclado/foco/movimiento reducido, estados de carga con rutas retardadas y axe en las ocho secciones más una vista con resultado de Bode; espera de Vite reforzada en `test-ui.sh` (luego 8 con F4-06) | `frontend/tests/e2e/features.spec.ts`, `ui.spec.ts`, `accessibility.spec.ts`, `scripts/test-ui.sh`; `6 passed` iniciales |
 | F4-06 | Edición de plantas y visualización | Edición de plantas con la API existente; diagrama de bloques, ecuación legible, matrices y respuesta al escalón en la vista de planta; diagramas de composición del controlador y del lazo; curvas de funciones de membresía mediante endpoint de solo lectura `POST /api/v1/fuzzy/membership-preview` que reutiliza el dominio; refuerzo del arranque de pruebas (Vite warmup y helper `gotoApp`) | `PlantsPanel.tsx`, `PlantVisual.tsx`, `BlockFlow.tsx`, `MembershipPreview.tsx`, `ControllersPanel.tsx`, `SimulationsPanel.tsx`, `FuzzySystemsPanel.tsx`, `backend/src/labvirtual/api/routes.py`, `schemas.py`, `test_api_membership_preview.py`; `9 passed` |
 | F4-07 | Resultados enfocados sin apilamiento | Un solo resultado activo por vez en «Herramientas clásicas» con selector de resultados; desplazamiento y foco automáticos del resultado recién calculado; mismo comportamiento en superficie, evaluación, importación/exportación difusa, comparación y detalle de simulación; respeto de `prefers-reduced-motion` | `ClassicToolsPanel.tsx`, `FuzzySystemsPanel.tsx`, `ComparisonPanel.tsx`, `SimulationsPanel.tsx`, `hooks/useResultFocus.ts`, `ui.spec.ts`; `9 passed` |
-| F4-08 | Revisión funcional, superficie 3D y solucionador | Comparativa funcional frente al legado en `docs/revision-funcionalidades-legado.md`; superficie 3D interactiva de sistemas difusos con giro/inclinación, teclado, vistas predefinidas y leyenda; selección de solucionador continuo y tolerancias en simulaciones usando `solver_options` existente; avisos de éxito tras refrescar la lista | `SurfacePlot3D.tsx`, `FuzzySystemsPanel.tsx`, `SimulationsPanel.tsx`, `docs/revision-funcionalidades-legado.md`, `features.spec.ts`; `9 passed` |
+| F4-08 | Revisión funcional, superficie 3D y solucionador | Comparativa funcional frente al legado en `docs/revision-funcionalidades-legado.md`; superficie 3D interactiva de sistemas difusos con giro/inclinación, teclado, vistas predefinidas y leyenda; selección de solucionador continuo y tolerancias en simulaciones usando `solver_options` existente; avisos de éxito tras refrescar la lista | `SurfacePlot3D.tsx`, `FuzzySystemsPanel.tsx`, `SimulationsPanel.tsx`, `docs/revision-funcionalidades-legado.md`, `features.spec.ts`; `10 passed` |
+| F4-09 | Ejemplo avanzado listo para ejecutar | Ejemplo de catálogo `mamdani-pd-advanced` con 2 plantas (nominal y con retardo), Mamdani de 2 entradas y 25 reglas, controlador híbrido PID difuso (derivada, integrador, suma y saturación), PID de referencia y 4 simulaciones encoladas al crear el proyecto; la UI muestra el conteo de simulaciones | `examples_service.py`, `routes.py`, `test_api_examples.py`, `ExamplesPanel.tsx`, `api.ts`, `ui.spec.ts`, `docs/fase3-ejemplos.md`; `10 passed` |
 
 ## Pendientes heredados ya cerrados antes de este esfuerzo
 
@@ -52,7 +53,7 @@ Se revisaron para comprobar que no quedaba ninguno abierto fuera del `README.md`
 | Exportación JSON de análisis y sintonización | Cerrado en commit anterior; ahora ampliado con guardado persistente | `docs/fase3-exportacion-analisis.md`, `backend/tests/test_api_analysis_export.py` |
 | Intercambio FIS/JSON con vista previa y pérdidas | Cerrado en commit anterior; ahora ampliado con JSON heredado | `docs/fase3-intercambio-fis-json.md`, `backend/tests/test_fuzzy_exchange.py`, `backend/tests/test_api_fuzzy_exchange.py` |
 | Superficies de dos entradas | Cerrado en commit anterior; ahora ampliado a una y más de dos entradas y mapa de calor | `docs/fase3-superficies.md`, `backend/tests/test_api_surface.py` |
-| Catálogo de ejemplos propios | Cerrado en commit anterior; el catálogo del legado queda bloqueado | `docs/fase3-ejemplos.md`, `backend/tests/test_api_examples.py` |
+| Catálogo de ejemplos propios | 4 ejemplos propios, incluido `mamdani-pd-advanced` con 4 simulaciones y superficie 3D; el catálogo del legado queda bloqueado | `docs/fase3-ejemplos.md`, `backend/tests/test_api_examples.py`, `frontend/tests/e2e/ui.spec.ts` |
 | Comparación de ejecuciones (tabla de métricas y configuración) | Cerrado en commit anterior; ahora ampliado con superposición y exportación conjunta | `docs/fase3-comparacion.md`, `backend/tests/test_api_comparison.py` |
 
 ## Bloqueos externos
@@ -88,12 +89,12 @@ Se revisaron para comprobar que no quedaba ninguno abierto fuera del `README.md`
 | Comparación 2–4 con superposición y exportación | Sí | — | Sí (`download=true`, `format=json|csv`) | Sí (gráfica + descargas) | Backend + E2E |
 | Controladores híbridos | Sí (bloques + motor difuso) | Sí (definición + enlaces) | Sí | Sí (editor de bloques/plantillas) | Backend + E2E |
 | Bloques de sensor/actuador | Sí (ganancia, sesgo, filtro, saturación) | Sí (instantánea del escenario) | Sí | Sí | Backend + E2E parcial (actuador) |
-| Pruebas UI automatizadas | — | — | — | — | Playwright + axe (9 pruebas E2E) |
+| Pruebas UI automatizadas | — | — | — | — | Playwright + axe (10 pruebas E2E) |
 
 ## Estado final
 
 - **Fase 3:** cobertura funcional cerrada y verificada; los únicos elementos abiertos son los bloqueos externos B-01, B-02 y B-03.
 - **Fase 4:** cerrada el 2026-12-17 conforme a la ADR 0008 con enfoque incremental; queda como limitación declarada la validación con personas usuarias y lector de pantalla real, a completar en la Fase 5.
-- **Pruebas:** 279 pruebas de backend en `backend/tests` y 9 pruebas de UI en `frontend/tests/e2e`; la suite completa de backend, las compuertas de calidad y la suite E2E están documentadas en `docs/agent-handoff.md`, `docs/fase3-pruebas-ui.md` y `docs/fase4-mejora-ui-ux.md`.
+- **Pruebas:** 279 pruebas de backend en `backend/tests` y 10 pruebas de UI en `frontend/tests/e2e`; la suite completa de backend, las compuertas de calidad y la suite E2E están documentadas en `docs/agent-handoff.md`, `docs/fase3-pruebas-ui.md` y `docs/fase4-mejora-ui-ux.md`.
 - **Consola Jupyter de `Main Console`:** sigue completamente excluida (ADR 0002); no se reevaluó como pendiente.
 - **Plantas no lineales:** no forman parte del alcance de la versión 1.0 descrita en el plan maestro; no se registran como pendiente abierto.

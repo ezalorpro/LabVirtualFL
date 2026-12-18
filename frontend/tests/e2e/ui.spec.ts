@@ -207,6 +207,42 @@ test("muestra curvas de membresía y diagramas de controlador y lazo", async ({
   await expect(page.getByRole("img", { name: /Diagrama del lazo de control/ })).toBeVisible();
 });
 
+test("crea un ejemplo avanzado con simulaciones y superficie 3D listas", async ({
+  page,
+}) => {
+  await gotoApp(page);
+  await page.getByRole("button", { name: "Ejemplos", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Catálogo de ejemplos" })).toBeVisible();
+  const exampleCard = page
+    .locator(".example-card")
+    .filter({ hasText: "Mamdani PD avanzado con superficie 3D" });
+  await expect(exampleCard).toContainText("4 simulación(es) lista(s)");
+  await exampleCard.getByRole("button", { name: "Crear proyecto de ejemplo" }).click();
+  await expect(
+    page.getByRole("heading", {
+      name: "Mamdani PD avanzado con superficie 3D",
+      exact: true,
+    }),
+  ).toBeVisible({ timeout: 15_000 });
+
+  await page.getByRole("button", { name: "Simulaciones", exact: true }).click();
+  const historyRows = page
+    .locator("table", { hasText: "Historial de simulaciones" })
+    .locator("tbody tr");
+  await expect(historyRows).toHaveCount(4);
+  await expect(historyRows.filter({ hasText: "succeeded" })).toHaveCount(4, {
+    timeout: 60_000,
+  });
+
+  await page.getByRole("button", { name: "Sistemas difusos", exact: true }).click();
+  await page.selectOption("#surface-system", { label: "Mamdani PD error-derivada (mamdani)" });
+  await page.getByRole("button", { name: "Calcular superficie" }).click();
+  await expect(
+    page.getByRole("img", { name: /Superficie 3D de control/ }),
+  ).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(/error × d_error/)).toBeVisible();
+});
+
 test("muestra un resultado activo por vez y lo enfoca al calcular", async ({
   page,
   request,

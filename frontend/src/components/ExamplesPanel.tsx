@@ -41,7 +41,14 @@ export default function ExamplesPanel({ onCreated }: Props) {
     try {
       const result = await api.instantiateExample(example.id);
       await onCreated(result.project.id);
-      setNotice(`Proyecto creado: ${result.project.name}.`);
+      const simulationCount = result.simulations?.length ?? 0;
+      setNotice(
+        `Proyecto creado: ${result.project.name}${
+          simulationCount > 0
+            ? ` · ${simulationCount} simulación(es) en cola de ejecución`
+            : ""
+        }.`,
+      );
     } catch (caught) {
       setError(
         caught instanceof ApiError || caught instanceof Error
@@ -99,7 +106,16 @@ export default function ExamplesPanel({ onCreated }: Props) {
                 {example.resource_counts.plants} planta(s) ·{" "}
                 {example.resource_counts.fuzzy_systems} sistema(s) difuso(s) ·{" "}
                 {example.resource_counts.controllers} controlador(es)
+                {example.resource_counts.simulations > 0
+                  ? ` · ${example.resource_counts.simulations} simulación(es) lista(s)`
+                  : ""}
               </p>
+              {example.resource_counts.simulations > 0 && (
+                <p className="hint">
+                  Al crear el proyecto, las simulaciones se encolan y ejecutan
+                  automáticamente en el servidor.
+                </p>
+              )}
               <button
                 type="button"
                 className="button-primary"

@@ -346,6 +346,7 @@ export type ExampleSummary = {
     plants: number;
     fuzzy_systems: number;
     controllers: number;
+    simulations: number;
   };
 };
 
@@ -354,6 +355,7 @@ export type ExampleInstantiationResponse = {
   plants: Plant[];
   fuzzy_systems: FuzzySystemSummary[];
   controllers: Controller[];
+  simulations: Simulation[];
 };
 
 export type SavedAnalysis = {
