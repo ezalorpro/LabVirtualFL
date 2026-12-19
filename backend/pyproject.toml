@@ -3,6 +3,7 @@ name = "labvirtual"
 version = "0.1.0"
 description = "Laboratorio Virtual de Control con Lógica Difusa"
 readme = "README.md"
+license = "Apache-2.0"
 requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.13",

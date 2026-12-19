@@ -45,7 +45,7 @@ En esta revisión se cerraron dos huecos concretos:
 
 ## Pendientes y recomendaciones
 
-- **Bloqueos externos:** B-01 (catálogo curado del legado), B-02 (corpus comparativo/paridad) y B-03 (licencia del proyecto) siguen abiertos.
+- **Bloqueos externos:** B-01 (catálogo curado del legado) y B-02 (corpus comparativo/paridad) siguen abiertos; B-03 cerrado con licencia Apache-2.0 en `LICENSE`.
 - **Validación con usuarios:** faltan sesiones moderadas, lector de pantalla real y comprobación manual de zoom al 200 %, ya declaradas en la Fase 4.
 - **Mejoras opcionales no bloqueantes:** plantillas adicionales para esquemas frecuentes del legado; bloque dedicado de programador de ganancias por tabla si se requiere paridad explícita; exponer también método/tolerancias del solucionador en los formularios de escalón/impulso de «Herramientas clásicas».
 - **Pruebas:** 301 pruebas de backend y 15 pruebas E2E (incluye 3D, controles de vista, teclado, solucionador RK23, ejemplo avanzado con simulaciones, Corte 4, regresiones de revisión y auditoría axe en temas oscuro y claro).

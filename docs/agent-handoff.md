@@ -1,7 +1,7 @@
 # Handoff para la próxima sesión
 
 - **Última actualización:** 2026-12-19
-- **Estado:** Fase 0 cerrada (M0); Fase 1 cerrada con brecha declarada de licencias; Fase 2 implementada; **Fase 3 cerrada funcionalmente salvo tres bloqueos externos**; **Fase 4 · Mejora de UI/UX cerrada** (ADR 0008); **Cortes 1–4 del rediseño Workbench IDE y ampliación de ingeniería (ADR 0012) confirmados (`b33a482`–`1072e94`); correcciones de la revisión externa (RB-01..RB-05 y RM-01..RM-08) aplicadas y verificadas (sin commit sobre `1072e94`)**.
+- **Estado:** Fase 0 cerrada (M0); Fase 1 cerrada con brecha declarada de licencias; Fase 2 implementada; **Fase 3 cerrada funcionalmente salvo dos bloqueos externos (B-01 y B-02)**; **Fase 4 · Mejora de UI/UX cerrada** (ADR 0008); **Cortes 1–4 del rediseño Workbench IDE y ampliación de ingeniería (ADR 0012) confirmados en `main` (`0784cf1`)**; licencia **Apache-2.0** añadida en `LICENSE` (B-03 cerrado).
 - **Repositorio:** entorno contenedor; dominio difuso Mamdani/TSK, control, simulación y análisis clásico; persistencia SQLite/Alembic; API REST `/api/v1`; trabajador con cola; artefactos CSV/JSON; respaldo/restauración; UI React; pruebas de backend y E2E con Playwright.
 - **Último commit:** comprobar con `git log -1` (la tarea de cierre se confirma con un commit propio).
 - **Guía operativa obligatoria:** [AGENTS.md](../AGENTS.md)
@@ -35,9 +35,9 @@ No se copiaron datos del legado ni se inventó contenido. Detalle y criterios de
 
 - **B-01 · Catálogo curado del legado:** requiere licencia/autorización de los 22 JSON y 8 FIS y su clasificación funcional.
 - **B-02 · Corpus comparativo del legado y validación de paridad:** requiere licencia del corpus y autorización/ejecución del software antiguo. La validación actual usa casos analíticos, propiedades, convergencia y referencias independientes.
-- **B-03 · Licencia del proyecto e inventario formal de licencias:** requiere decisión de los responsables y publicación de `LICENSE`/avisos de terceros.
+- **B-03 · Licencia del proyecto:** **cerrado el 2026-12-19** con **Apache License 2.0** ([LICENSE](../LICENSE), `backend/pyproject.toml` y `frontend/package.json`).
 
-Ninguno de los tres bloqueos impide avanzar a la Fase 5.
+Ninguno de los bloqueos restantes impide avanzar a la Fase 5.
 
 ### Cerrado en el esfuerzo del 2026-12-17 (Fase 4 · Mejora de UI/UX)
 

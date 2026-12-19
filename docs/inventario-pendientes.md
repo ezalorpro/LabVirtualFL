@@ -70,10 +70,10 @@ Se revisaron para comprobar que no quedaba ninguno abierto fuera del `README.md`
 - **Qué se requeriría para desbloquear:** licencia/autorización del corpus, selección mínima de casos con condiciones reproducibles y ejecución controlada del software antiguo o de los casos de referencia. La validación actual del núcleo se apoya en casos analíticos, propiedades, convergencia y referencias independientes (`scikit-fuzzy` y recurrencias propias), que no se sustituyen por el legado.
 - **Impacto:** no bloquea la Fase 4 ni las capacidades funcionales de la versión 1.0; queda declarado como brecha de validación comparativa.
 
-### B-03 · Licencia del proyecto e inventario formal de licencias (P-14)
+### B-03 · Licencia del proyecto (P-14) — **Cerrado (2026-12-19)**
 
-- **Motivo:** la licencia del proyecto está pendiente de definición y el inventario formal de licencias de dependencias y datos no se ha decidido. Es una decisión de producto/legal, no una capacidad de código.
-- **Qué se requeriría para desbloquear:** decisión de los responsables del proyecto sobre la licencia, revisión de dependencias (incluidas las de desarrollo usadas como oráculo) y publicación de `LICENSE`/avisos de terceros. Mientras tanto se mantiene la restricción de no incorporar datos del legado.
+- **Decisión:** el proyecto adopta **Apache License 2.0** (`Apache-2.0`), publicada en [LICENSE](../LICENSE) y declarada en `backend/pyproject.toml` y `frontend/package.json`.
+- **Dependencias:** las dependencias de ejecución revisadas usan licencias permisivas (`MIT` y `BSD-3-Clause`; en desarrollo aparecen `Apache-2.0` y `MPL-2.0`). Sigue vigente la restricción de no incorporar datos ni código del legado sin revisar antes sus licencias.
 
 ## Matriz de cobertura final
 
@@ -93,7 +93,7 @@ Se revisaron para comprobar que no quedaba ninguno abierto fuera del `README.md`
 
 ## Estado final
 
-- **Fase 3:** cobertura funcional cerrada y verificada; los únicos elementos abiertos son los bloqueos externos B-01, B-02 y B-03.
+- **Fase 3:** cobertura funcional cerrada y verificada; los únicos elementos externos abiertos son B-01 y B-02 (B-03 cerrado con Apache-2.0 el 2026-12-19).
 - **Fase 4:** cerrada el 2026-12-17 conforme a la ADR 0008 con enfoque incremental; queda como limitación declarada la validación con personas usuarias y lector de pantalla real, a completar en la Fase 5.
 - **Pruebas:** 301 pruebas de backend en `backend/tests` y 15 pruebas de UI en `frontend/tests/e2e`; la suite completa de backend, las compuertas de calidad y la suite E2E están documentadas en `docs/agent-handoff.md`, `docs/fase3-pruebas-ui.md` y `docs/fase4-mejora-ui-ux.md`.
 - **Consola Jupyter de `Main Console`:** sigue completamente excluida (ADR 0002); no se reevaluó como pendiente.
