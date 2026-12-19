@@ -272,3 +272,42 @@ class ComparisonRequest(RequestModel):
 
 class ExampleInstantiateRequest(RequestModel):
     name: str | None = Field(default=None, min_length=1, max_length=200)
+
+
+class PartitionGenerateRequest(RequestModel):
+    universe_min: float
+    universe_max: float
+    count: int = Field(default=5, ge=2, le=9)
+    kind: Literal["trimf", "trapmf", "gaussmf"] = "trimf"
+
+
+class MembershipConvertRequest(RequestModel):
+    source_kind: str
+    source_parameters: list[float] = Field(default_factory=list)
+    target_kind: str
+    universe_min: float
+    universe_max: float
+
+
+class CoverageAuditRequest(RequestModel):
+    samples_per_input: int = Field(default=11, ge=2, le=51)
+
+
+class ClosedLoopAnalysisRequest(RequestModel):
+    kp: float
+    ki: float = 0.0
+    kd: float = 0.0
+    min_frequency: float | None = None
+    max_frequency: float | None = None
+    points: int = Field(default=200, ge=2, le=2000)
+
+
+class ParametricSweepRequest(RequestModel):
+    parameter: Literal["kp", "ki", "kd"] = "kp"
+    values: list[float] = Field(min_length=2, max_length=6)
+    kp: float = 1.0
+    ki: float = 0.0
+    kd: float = 0.0
+    horizon: float = 5.0
+    step: float = 0.05
+    solver_options: SolverOptionsIn = Field(default_factory=SolverOptionsIn)

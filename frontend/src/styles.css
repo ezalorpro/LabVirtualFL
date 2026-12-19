@@ -1332,6 +1332,28 @@ button[type="submit"]:active:not(:disabled),
   color: #ffffff;
 }
 
+.button-danger {
+  border-color: var(--color-danger-border);
+  background: var(--color-danger-bg);
+  color: var(--color-danger-ink);
+}
+
+.inline-confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.metric-best {
+  background: var(--color-status-ok-bg);
+  color: var(--color-status-ok-ink);
+  font-weight: 700;
+}
+
+.coverage-summary {
+  margin-top: 0.65rem;
+}
+
 .button-link {
   border-color: var(--color-border-strong);
   color: var(--color-link);

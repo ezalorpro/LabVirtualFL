@@ -116,8 +116,9 @@ class PidController:
         unsaturated = proportional + integral_term + derivative
         saturated_high = self.output_max is not None and unsaturated > self.output_max
         saturated_low = self.output_min is not None and unsaturated < self.output_min
-        pushes_high = saturated_high and error > 0.0
-        pushes_low = saturated_low and error < 0.0
+        integral_push = self.ki * error
+        pushes_high = saturated_high and integral_push > 0.0
+        pushes_low = saturated_low and integral_push < 0.0
 
         if pushes_high or pushes_low:
             integral_term = self.ki * self._integral

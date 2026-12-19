@@ -31,6 +31,7 @@ class RootLocusResult:
     roots: tuple[tuple[ComplexPair, ...], ...]
     branches: tuple[tuple[ComplexPair, ...], ...] = ()
     branch_points: tuple[RootLocusBranchPoint, ...] = ()
+    zeros: tuple[ComplexPair, ...] = ()
 
 
 def _pair(root: complex) -> ComplexPair:
@@ -159,7 +160,12 @@ def root_locus(
             context={"points": points},
         )
     denominator = np.asarray(rational_plant.denominator, dtype=np.float64)
-    numerator = np.asarray(rational_plant.numerator, dtype=np.float64)
+    raw_numerator = np.asarray(rational_plant.numerator, dtype=np.float64)
+    nonzero_num = np.trim_zeros(raw_numerator, "f")
+    open_loop_zeros: tuple[ComplexPair, ...] = (
+        _pairs(np.roots(nonzero_num)) if nonzero_num.size > 1 else ()
+    )
+    numerator = raw_numerator
     if numerator.size < denominator.size:
         numerator = np.concatenate([np.zeros(denominator.size - numerator.size), numerator])
     elif numerator.size > denominator.size:
@@ -186,4 +192,5 @@ def root_locus(
             numerator,
             max_gain=maximum,
         ),
+        zeros=open_loop_zeros,
     )

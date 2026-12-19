@@ -25,6 +25,32 @@ const SIGNALS = [
 
 type SignalKey = (typeof SIGNALS)[number]["value"];
 
+const METRIC_LABELS: Record<string, string> = {
+  iae: "IAE (Error absoluto integral)",
+  ise: "ISE (Error cuadrático integral)",
+  itae: "ITAE (Error absoluto × tiempo)",
+  max_abs_error: "Error absoluto máximo",
+  final_output: "Salida final",
+  steady_state_error: "Error en estado estacionario",
+  control_tv: "Variación total del control (TV)",
+  overshoot_percent: "Sobreimpulso (%)",
+  peak_time: "Tiempo de pico (s)",
+  rise_time: "Tiempo de subida 10–90 % (s)",
+  settling_time_2pct: "Tiempo de establecimiento 2 % (s)",
+};
+
+const LOWER_IS_BETTER_METRICS = new Set([
+  "iae",
+  "ise",
+  "itae",
+  "max_abs_error",
+  "steady_state_error",
+  "control_tv",
+  "overshoot_percent",
+  "rise_time",
+  "settling_time_2pct",
+]);
+
 function formatValue(value: number | undefined): string {
   if (value === undefined || !Number.isFinite(value)) {
     return "—";
@@ -55,6 +81,12 @@ export default function ComparisonPanel({ projectId, simulations }: Props) {
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const { ref: resultFocusRef, focusResult } = useResultFocus<HTMLDivElement>();
+
+  useEffect(() => {
+    setResult(null);
+    setError(null);
+    setMessage(null);
+  }, [projectId]);
 
   useEffect(() => {
     setSelectedIds((current) => {
@@ -306,16 +338,47 @@ export default function ComparisonPanel({ projectId, simulations }: Props) {
                     <td key={simulation.id}>{simulation.sample_count}</td>
                   ))}
                 </tr>
-                {result.metrics.map((metric) => (
-                  <tr key={metric}>
-                    <th scope="row">{metric}</th>
-                    {result.simulations.map((simulation) => (
-                      <td key={simulation.id}>
-                        {formatValue(simulation.metrics[metric])}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
+                {result.metrics.map((metric) => {
+                  let bestValue: number | null = null;
+                  if (LOWER_IS_BETTER_METRICS.has(metric)) {
+                    for (const sim of result.simulations) {
+                      const raw = sim.metrics[metric];
+                      if (typeof raw === "number" && Number.isFinite(raw)) {
+                        const score = metric === "steady_state_error" ? Math.abs(raw) : raw;
+                        if (bestValue === null || score < bestValue) {
+                          bestValue = score;
+                        }
+                      }
+                    }
+                  }
+                  return (
+                    <tr key={metric}>
+                      <th scope="row">{METRIC_LABELS[metric] ?? metric}</th>
+                      {result.simulations.map((simulation) => {
+                        const raw = simulation.metrics[metric];
+                        const score =
+                          typeof raw === "number" && Number.isFinite(raw)
+                            ? metric === "steady_state_error"
+                              ? Math.abs(raw)
+                              : raw
+                            : null;
+                        const isBest =
+                          bestValue !== null &&
+                          score !== null &&
+                          Math.abs(score - bestValue) <= 1e-12;
+                        return (
+                          <td
+                            key={simulation.id}
+                            className={isBest ? "metric-best mono-cell" : "mono-cell"}
+                            title={isBest ? "Mejor valor en esta métrica" : undefined}
+                          >
+                            {formatValue(raw)}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

@@ -4,6 +4,7 @@ Expone el modelo, la validación, los operadores, la defuzzificación y los dos
 motores detrás de un contrato común de evaluación.
 """
 
+from .coverage import CoverageAuditResult, audit_rule_coverage
 from .defuzzification import DefuzzMethod, defuzzify
 from .engine import FuzzyEngine
 from .errors import (
@@ -16,6 +17,7 @@ from .errors import (
     UndefinedTskOutputError,
     ValidationError,
 )
+from .helpers import convert_membership_parameters, generate_uniform_partition
 from .mamdani import MamdaniEngine
 from .membership import (
     MembershipKind,
@@ -88,6 +90,7 @@ __all__ = [
     "AntecedentTrace",
     "ConsequentTrace",
     "Connector",
+    "CoverageAuditResult",
     "DefuzzificationError",
     "DefuzzMethod",
     "DomainError",
@@ -129,8 +132,11 @@ __all__ = [
     "ValidationError",
     "aggregate",
     "and_grade",
+    "audit_rule_coverage",
     "build_engine",
+    "convert_membership_parameters",
     "defuzzify",
+    "generate_uniform_partition",
     "implicate",
     "membership",
     "membership_array",

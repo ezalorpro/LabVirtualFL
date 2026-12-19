@@ -1,5 +1,12 @@
 """Análisis clásico de plantas lineales y sintonización PID básica."""
 
+from .closed_loop import (
+    ClosedLoopSensitivityResult,
+    ParametricSweepResult,
+    ParametricSweepRun,
+    closed_loop_sensitivities,
+    parametric_pid_sweep,
+)
 from .errors import AnalysisError, AnalysisValidationError
 from .frequency import (
     ComplexPair,
@@ -31,21 +38,26 @@ __all__ = [
     "AnalysisError",
     "AnalysisValidationError",
     "ANALYSIS_SEMANTICS_VERSION",
+    "ClosedLoopSensitivityResult",
     "ComplexPair",
     "FrequencyResponse",
     "FopdtFit",
     "FopdtModel",
+    "ParametricSweepResult",
+    "ParametricSweepRun",
     "PidGains",
     "PolesZeros",
     "RootLocusBranchPoint",
     "RootLocusResult",
     "StabilityMargins",
     "TuningResult",
+    "closed_loop_sensitivities",
     "cohen_coon",
     "fit_fopdt_step",
     "frequency_response",
     "impulse_response",
     "log_frequency_grid",
+    "parametric_pid_sweep",
     "poles_zeros",
     "root_locus",
     "pade_delay_polynomials",

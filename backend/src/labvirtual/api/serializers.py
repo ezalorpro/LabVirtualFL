@@ -21,14 +21,16 @@ from labvirtual.application.models import (
 )
 from labvirtual.application.surface_service import SurfaceResult
 from labvirtual.domain.analysis import (
+    ClosedLoopSensitivityResult,
     ComplexPair,
     FrequencyResponse,
+    ParametricSweepResult,
     PolesZeros,
     RootLocusResult,
     StabilityMargins,
     TuningResult,
 )
-from labvirtual.domain.fuzzy import EvaluationResult
+from labvirtual.domain.fuzzy import CoverageAuditResult, EvaluationResult
 from labvirtual.domain.simulation import SimulationResult as DomainSimulationResult
 
 
@@ -383,6 +385,55 @@ def root_locus_dict(plant_id: str, result: RootLocusResult) -> dict[str, Any]:
             }
             for point in result.branch_points
         ],
+        "zeros": [{"real": pair.real, "imag": pair.imag} for pair in result.zeros],
+    }
+
+
+def closed_loop_dict(plant_id: str, result: ClosedLoopSensitivityResult) -> dict[str, Any]:
+    return {
+        "plant_id": plant_id,
+        "time_domain": result.time_domain.value,
+        "frequencies": list(result.frequencies),
+        "sensitivity_db": list(result.sensitivity_db),
+        "complementary_db": list(result.complementary_db),
+        "control_sensitivity_db": list(result.control_sensitivity_db),
+        "load_sensitivity_db": list(result.load_sensitivity_db),
+        "ms_peak": result.ms_peak,
+        "mt_peak": result.mt_peak,
+        "kp": result.kp,
+        "ki": result.ki,
+        "kd": result.kd,
+    }
+
+
+def parametric_sweep_dict(plant_id: str, result: ParametricSweepResult) -> dict[str, Any]:
+    return {
+        "plant_id": plant_id,
+        "parameter": result.parameter,
+        "values": list(result.values),
+        "runs": [
+            {
+                "value": run.value,
+                "time": list(run.time),
+                "output": list(run.output),
+                "applied_control": list(run.applied_control),
+                "metrics": dict(run.metrics),
+            }
+            for run in result.runs
+        ],
+    }
+
+
+def coverage_audit_dict(system_id: str, result: CoverageAuditResult) -> dict[str, Any]:
+    return {
+        "system_id": system_id,
+        "total_points": result.total_points,
+        "covered_points": result.covered_points,
+        "uncovered_points": result.uncovered_points,
+        "coverage_percent": result.coverage_percent,
+        "requested_samples_per_input": result.requested_samples_per_input,
+        "effective_samples_per_input": result.effective_samples_per_input,
+        "uncovered_samples": [dict(sample) for sample in result.uncovered_samples],
     }
 
 

@@ -7,6 +7,7 @@ import {
   type FuzzySystemSummary,
 } from "../api";
 import BlockFlow, { type FlowBlock } from "./BlockFlow";
+import ConfirmArchiveButton from "./ConfirmArchiveButton";
 import { EmptyState } from "./Feedback";
 
 type Props = {
@@ -241,7 +242,32 @@ export default function ControllersPanel({
   const [editBusy, setEditBusy] = useState(false);
 
   useEffect(() => {
-    if (!fuzzySystemId && fuzzySystems.length > 0) {
+    setEditingId(null);
+    setName("Controlador");
+    setKind("fuzzy");
+    setKp("1");
+    setKi("0");
+    setKd("0");
+    setOutputMin("");
+    setOutputMax("");
+    setFuzzySystemId("");
+    setFuzzyInputMap({});
+    setOutputVariable("control");
+    setBlocks([]);
+    setOutputBlock("");
+    setFuzzyDetails({});
+    setError(null);
+    setNotice(null);
+  }, [projectId]);
+
+  useEffect(() => {
+    if (fuzzySystems.length === 0) {
+      if (fuzzySystemId) {
+        setFuzzySystemId("");
+      }
+      return;
+    }
+    if (!fuzzySystems.some((system) => system.id === fuzzySystemId)) {
       setFuzzySystemId(fuzzySystems[0].id);
     }
   }, [fuzzySystemId, fuzzySystems]);
@@ -630,14 +656,34 @@ export default function ControllersPanel({
                     : ""}
                 </span>
               </div>
-              <button
-                type="button"
-                aria-label={`Editar ${controller.name}`}
-                disabled={editBusy}
-                onClick={() => void editController(controller)}
-              >
-                Editar
-              </button>
+              <div className="button-row">
+                <button
+                  type="button"
+                  aria-label={`Editar ${controller.name}`}
+                  disabled={editBusy}
+                  onClick={() => void editController(controller)}
+                >
+                  Editar
+                </button>
+                <ConfirmArchiveButton
+                  label="Archivar"
+                  ariaLabel={`Archivar ${controller.name}`}
+                  disabled={busy || editBusy}
+                  onConfirm={async () => {
+                    setError(null);
+                    try {
+                      await api.archiveController(controller.id);
+                      await onChanged();
+                    } catch (caught) {
+                      setError(
+                        caught instanceof ApiError || caught instanceof Error
+                          ? caught.message
+                          : "No se pudo archivar el controlador.",
+                      );
+                    }
+                  }}
+                />
+              </div>
             </li>
           ))}
         </ul>

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "
 import {
   ApiError,
   api,
+  type CoverageAuditResponse,
   type EvaluationResponse,
   type FuzzyExportPreview,
   type FuzzyImportResult,
@@ -15,6 +16,7 @@ import HeatmapPlot from "./HeatmapPlot";
 import SurfacePlot3D from "./SurfacePlot3D";
 import SimplePlot from "./SimplePlot";
 import { EmptyState, LoadingState } from "./Feedback";
+import ConfirmArchiveButton from "./ConfirmArchiveButton";
 import FamMatrixEditor from "./FamMatrixEditor";
 import MembershipPreview from "./MembershipPreview";
 import RuleViewer from "./RuleViewer";
@@ -432,6 +434,11 @@ export default function FuzzySystemsPanel({
   const [surfaceBusy, setSurfaceBusy] = useState(false);
   const [surfaceView, setSurfaceView] = useState<"3d" | "heatmap">("3d");
   const [rulesView, setRulesView] = useState<"list" | "fam">("list");
+  const [coverageAudit, setCoverageAudit] = useState<CoverageAuditResponse | null>(null);
+  const [coverageBusy, setCoverageBusy] = useState(false);
+  const [coverageError, setCoverageError] = useState<string | null>(null);
+  const [mfHint, setMfHint] = useState<string | null>(null);
+  const [systemRevision, setSystemRevision] = useState(0);
   const {
     ref: exportFocusRef,
     focusResult: focusExportResult,
@@ -450,13 +457,48 @@ export default function FuzzySystemsPanel({
   } = useResultFocus<HTMLDivElement>();
 
   useEffect(() => {
-    if (!evaluateId && fuzzySystems.length > 0) {
+    setEditingId(null);
+    setEvaluateId("");
+    setEvaluateSystem(null);
+    setEvaluateInputs({});
+    setEvaluation(null);
+    setEvaluateError(null);
+    setCoverageAudit(null);
+    setCoverageError(null);
+    setSurfaceSystemId("");
+    setSurfaceSystem(null);
+    setSurfaceResult(null);
+    setSurfaceError(null);
+    setExportPreview(null);
+    setExportError(null);
+    setImportPreview(null);
+    setImportError(null);
+    setImportNotice(null);
+    setError(null);
+    setNotice(null);
+    setMfHint(null);
+  }, [projectId]);
+
+  useEffect(() => {
+    if (fuzzySystems.length === 0) {
+      if (evaluateId) {
+        setEvaluateId("");
+      }
+      return;
+    }
+    if (!fuzzySystems.some((system) => system.id === evaluateId)) {
       setEvaluateId(fuzzySystems[0].id);
     }
   }, [evaluateId, fuzzySystems]);
 
   useEffect(() => {
-    if (!surfaceSystemId && fuzzySystems.length > 0) {
+    if (fuzzySystems.length === 0) {
+      if (surfaceSystemId) {
+        setSurfaceSystemId("");
+      }
+      return;
+    }
+    if (!fuzzySystems.some((system) => system.id === surfaceSystemId)) {
       setSurfaceSystemId(fuzzySystems[0].id);
     }
   }, [surfaceSystemId, fuzzySystems]);
@@ -495,7 +537,7 @@ export default function FuzzySystemsPanel({
     return () => {
       active = false;
     };
-  }, [evaluateId]);
+  }, [evaluateId, systemRevision]);
 
   useEffect(() => {
     if (!surfaceSystemId) {
@@ -545,7 +587,7 @@ export default function FuzzySystemsPanel({
     return () => {
       active = false;
     };
-  }, [surfaceSystemId]);
+  }, [surfaceSystemId, systemRevision]);
 
   useEffect(() => {
     if (!surfaceSystem || surfaceSystem.inputs.length < 2) {
@@ -579,6 +621,118 @@ export default function FuzzySystemsPanel({
 
   function updateEditor(patch: Partial<EditorState>) {
     setEditor((current) => ({ ...current, ...patch }));
+  }
+
+  async function applyUniformPartition(
+    role: "inputs" | "outputs",
+    variableIndex: number,
+    count: 3 | 5 | 7,
+  ) {
+    const variable = editor[role][variableIndex];
+    if (!variable) {
+      return;
+    }
+    setError(null);
+    setMfHint(null);
+    try {
+      const generated = await api.generatePartition({
+        universe_min: Number(variable.universeMin),
+        universe_max: Number(variable.universeMax),
+        count,
+        kind: "trimf",
+      });
+      replaceVariable(role, variableIndex, {
+        ...variable,
+        terms: generated.terms.map((term) => ({
+          label: term.label,
+          kind: term.kind,
+          parameters: term.parameters.join(", "),
+        })),
+      });
+      setMfHint(
+        `Partición uniforme de ${count} términos generada para «${variable.name}».`,
+      );
+    } catch (caught) {
+      setError(
+        caught instanceof ApiError || caught instanceof Error
+          ? caught.message
+          : "No se pudo generar la partición.",
+      );
+    }
+  }
+
+  async function handleTermKindChange(
+    role: "inputs" | "outputs",
+    variableIndex: number,
+    termIndex: number,
+    nextKind: string,
+  ) {
+    const variable = editor[role][variableIndex];
+    const term = variable?.terms[termIndex];
+    if (!variable || !term) {
+      return;
+    }
+    let parsedParams: number[] = [];
+    try {
+      parsedParams = parseNumbers(term.parameters, "Parámetros");
+    } catch {
+      parsedParams = [];
+    }
+    try {
+      const converted = await api.convertMembership({
+        source_kind: term.kind,
+        source_parameters: parsedParams,
+        target_kind: nextKind,
+        universe_min: Number(variable.universeMin),
+        universe_max: Number(variable.universeMax),
+      });
+      setEditor((current) => ({
+        ...current,
+        [role]: current[role].map((item, position) =>
+          position === variableIndex
+            ? {
+                ...item,
+                terms: item.terms.map((entry, entryPosition) =>
+                  entryPosition === termIndex
+                    ? {
+                        ...entry,
+                        kind: converted.target_kind,
+                        parameters: converted.parameters.join(", "),
+                      }
+                    : entry,
+                ),
+              }
+            : item,
+        ),
+      }));
+      setMfHint(converted.note);
+    } catch (caught) {
+      updateTerm(role, variableIndex, termIndex, "kind", nextKind);
+      setMfHint(
+        caught instanceof ApiError || caught instanceof Error
+          ? caught.message
+          : "No se pudieron convertir los parámetros automáticamente.",
+      );
+    }
+  }
+
+  async function runCoverageAudit() {
+    if (!evaluateId) {
+      return;
+    }
+    setCoverageBusy(true);
+    setCoverageError(null);
+    try {
+      setCoverageAudit(await api.auditRuleCoverage(evaluateId, 11));
+    } catch (caught) {
+      setCoverageError(
+        caught instanceof ApiError || caught instanceof Error
+          ? caught.message
+          : "No se pudo auditar la cobertura.",
+      );
+    } finally {
+      setCoverageBusy(false);
+    }
   }
 
   function replaceVariable(role: "inputs" | "outputs", index: number, next: VariableForm) {
@@ -767,6 +921,7 @@ export default function FuzzySystemsPanel({
       if (editingId) {
         await api.updateFuzzySystem(editingId, payload);
         await onChanged();
+        setSystemRevision((current) => current + 1);
         setNotice(`Sistema actualizado: ${editor.name}.`);
       } else {
         await api.createFuzzySystem(projectId, payload);
@@ -998,14 +1153,34 @@ export default function FuzzySystemsPanel({
                   {system.definition_version})
                 </span>
               </div>
-              <button
-                type="button"
-                aria-label={`Editar ${system.name}`}
-                disabled={editBusyId !== null}
-                onClick={() => void startEditing(system.id)}
-              >
-                {editBusyId === system.id ? "Cargando…" : "Editar"}
-              </button>
+              <div className="button-row">
+                <button
+                  type="button"
+                  aria-label={`Editar ${system.name}`}
+                  disabled={editBusyId !== null}
+                  onClick={() => void startEditing(system.id)}
+                >
+                  {editBusyId === system.id ? "Cargando…" : "Editar"}
+                </button>
+                <ConfirmArchiveButton
+                  label="Archivar"
+                  ariaLabel={`Archivar ${system.name}`}
+                  disabled={editBusyId !== null}
+                  onConfirm={async () => {
+                    setError(null);
+                    try {
+                      await api.archiveFuzzySystem(system.id);
+                      await onChanged();
+                    } catch (caught) {
+                      setError(
+                        caught instanceof ApiError || caught instanceof Error
+                          ? caught.message
+                          : "No se pudo archivar el sistema difuso.",
+                      );
+                    }
+                  }}
+                />
+              </div>
             </li>
           ))}
         </ul>
@@ -1643,13 +1818,40 @@ export default function FuzzySystemsPanel({
                   })
                 }
               />
+              <div className="button-row" role="group" aria-label={`Partición uniforme para ${variable.name}`}>
+                <button
+                  type="button"
+                  className="button-xs"
+                  onClick={() => void applyUniformPartition("inputs", index, 3)}
+                >
+                  Partición 3
+                </button>
+                <button
+                  type="button"
+                  className="button-xs"
+                  onClick={() => void applyUniformPartition("inputs", index, 5)}
+                >
+                  Partición 5
+                </button>
+                <button
+                  type="button"
+                  className="button-xs"
+                  onClick={() => void applyUniformPartition("inputs", index, 7)}
+                >
+                  Partición 7
+                </button>
+              </div>
               <TermRows
                 prefix={`input-${index}`}
                 title="Términos de entrada"
                 terms={variable.terms}
-                onField={(termIndex, field, value) =>
-                  updateTerm("inputs", index, termIndex, field, value)
-                }
+                onField={(termIndex, field, value) => {
+                  if (field === "kind") {
+                    void handleTermKindChange("inputs", index, termIndex, value);
+                  } else {
+                    updateTerm("inputs", index, termIndex, field, value);
+                  }
+                }}
                 onAdd={() => addTerm("inputs", index)}
                 onRemove={(termIndex) => removeTerm("inputs", index, termIndex)}
               />
@@ -1741,13 +1943,40 @@ export default function FuzzySystemsPanel({
                     <option value="som">som</option>
                     <option value="lom">lom</option>
                   </select>
+                  <div className="button-row" role="group" aria-label={`Partición uniforme para ${variable.name}`}>
+                    <button
+                      type="button"
+                      className="button-xs"
+                      onClick={() => void applyUniformPartition("outputs", index, 3)}
+                    >
+                      Partición 3
+                    </button>
+                    <button
+                      type="button"
+                      className="button-xs"
+                      onClick={() => void applyUniformPartition("outputs", index, 5)}
+                    >
+                      Partición 5
+                    </button>
+                    <button
+                      type="button"
+                      className="button-xs"
+                      onClick={() => void applyUniformPartition("outputs", index, 7)}
+                    >
+                      Partición 7
+                    </button>
+                  </div>
                   <TermRows
                     prefix={`output-${index}`}
                     title="Términos de salida"
                     terms={variable.terms}
-                    onField={(termIndex, field, value) =>
-                      updateTerm("outputs", index, termIndex, field, value)
-                    }
+                    onField={(termIndex, field, value) => {
+                      if (field === "kind") {
+                        void handleTermKindChange("outputs", index, termIndex, value);
+                      } else {
+                        updateTerm("outputs", index, termIndex, field, value);
+                      }
+                    }}
                     onAdd={() => addTerm("outputs", index)}
                     onRemove={(termIndex) => removeTerm("outputs", index, termIndex)}
                   />
@@ -2137,6 +2366,11 @@ export default function FuzzySystemsPanel({
               : "Crear sistema difuso"}
         </button>
         </form>
+        {mfHint && (
+          <p role="status" className="hint">
+            {mfHint}
+          </p>
+        )}
         {error && (
           <p role="alert" className="error">
             {error}
@@ -2191,7 +2425,58 @@ export default function FuzzySystemsPanel({
           <button type="submit" disabled={!evaluateId || evaluateBusy}>
             {evaluateBusy ? "Evaluando…" : "Evaluar"}
           </button>
+          <button
+            type="button"
+            disabled={!evaluateId || coverageBusy}
+            onClick={() => void runCoverageAudit()}
+          >
+            {coverageBusy ? "Auditando…" : "Auditar cobertura de reglas"}
+          </button>
         </form>
+        {coverageError && (
+          <p role="alert" className="error">
+            {coverageError}
+          </p>
+        )}
+        {coverageAudit && (
+          <div className="coverage-summary result-box" role="region" aria-label="Auditoría de cobertura">
+            <h4>
+              Cobertura de reglas: {coverageAudit.coverage_percent.toFixed(1)} %
+            </h4>
+            <p className="hint">
+              {coverageAudit.covered_points} de {coverageAudit.total_points} puntos
+              cubiertos ({coverageAudit.uncovered_points} sin regla activa;{" "}
+              {coverageAudit.effective_samples_per_input} muestras por entrada).
+            </p>
+            {coverageAudit.uncovered_samples.length > 0 ? (
+              <div className="table-wrap">
+                <table>
+                  <caption>Ejemplos de entradas sin cobertura</caption>
+                  <thead>
+                    <tr>
+                      {Object.keys(coverageAudit.uncovered_samples[0]).map((key) => (
+                        <th key={key} scope="col">
+                          {key}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {coverageAudit.uncovered_samples.map((sample, rowIndex) => (
+                      <tr key={rowIndex}>
+                        {Object.values(sample).map((val, cellIndex) => (
+                          <td key={cellIndex} className="mono-cell">
+                            {val.toFixed(3)}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : null}
+          </div>
+        )}
         {evaluateBusy && <LoadingState label="Evaluando inferencia…" compact />}
         {evaluateError && (
           <p role="alert" className="error">

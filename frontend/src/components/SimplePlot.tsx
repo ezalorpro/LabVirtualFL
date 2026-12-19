@@ -267,7 +267,13 @@ export default function SimplePlot({
       return;
     }
     const serializer = new XMLSerializer();
-    const raw = serializer.serializeToString(node);
+    const computed = window.getComputedStyle(node);
+    const raw = serializer
+      .serializeToString(node)
+      .replace(/var\((--[a-zA-Z0-9-]+)\)/g, (match, varName: string) => {
+        const resolved = computed.getPropertyValue(varName).trim();
+        return resolved || match;
+      });
     const blob = new Blob([raw], { type: "image/svg+xml;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");

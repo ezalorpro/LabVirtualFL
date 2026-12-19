@@ -548,6 +548,11 @@ export default function App() {
                         controllers={controllers}
                         simulations={simulations}
                         onNavigate={navigate}
+                        onProjectChanged={loadProjects}
+                        onProjectArchived={async () => {
+                          setSelectedProjectId("");
+                          await loadProjects();
+                        }}
                       />
                     ) : (
                       <section className="panel overview" aria-labelledby="welcome-title">
@@ -672,7 +677,11 @@ export default function App() {
                         className="workspace-panel"
                         hidden={activeSection !== "clasicas"}
                       >
-                        <ClassicToolsPanel projectId={selectedProjectId} plants={plants} />
+                        <ClassicToolsPanel
+                          projectId={selectedProjectId}
+                          plants={plants}
+                          onControllerCreated={loadProjectData}
+                        />
                       </div>
                     </>
                   ) : activeSection !== "resumen" && activeSection !== "ejemplos" ? (

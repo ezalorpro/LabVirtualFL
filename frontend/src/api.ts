@@ -313,6 +313,58 @@ export type RootLocusResponse = {
   roots: ComplexPair[][];
   branches?: ComplexPair[][];
   branch_points?: { gain: number; root: ComplexPair }[];
+  zeros?: ComplexPair[];
+};
+
+export type PartitionGenerateResponse = {
+  terms: Term[];
+};
+
+export type MembershipConvertResponse = {
+  target_kind: string;
+  parameters: number[];
+  note: string;
+};
+
+export type CoverageAuditResponse = {
+  system_id: string;
+  total_points: number;
+  covered_points: number;
+  uncovered_points: number;
+  coverage_percent: number;
+  requested_samples_per_input: number;
+  effective_samples_per_input: number;
+  uncovered_samples: Record<string, number>[];
+};
+
+export type ClosedLoopResponse = {
+  plant_id: string;
+  time_domain: string;
+  frequencies: number[];
+  sensitivity_db: (number | null)[];
+  complementary_db: (number | null)[];
+  control_sensitivity_db: (number | null)[];
+  load_sensitivity_db: (number | null)[];
+  ms_peak: number | null;
+  mt_peak: number | null;
+  kp: number;
+  ki: number;
+  kd: number;
+};
+
+export type ParametricSweepRun = {
+  value: number;
+  time: number[];
+  output: number[];
+  applied_control: number[];
+  metrics: Record<string, number>;
+};
+
+export type ParametricSweepResponse = {
+  plant_id: string;
+  parameter: "kp" | "ki" | "kd";
+  values: number[];
+  runs: ParametricSweepRun[];
 };
 
 export type FuzzyExportPreview = {
@@ -666,7 +718,7 @@ export const api = {
     ),
   getPlantRootLocus: (
     plantId: string,
-    params: { max_gain?: number; points?: number } = {},
+    params: { max_gain?: number; points?: number; pade_order?: number } = {},
     saveName?: string | null,
   ) => {
     const query = new URLSearchParams();
@@ -675,6 +727,9 @@ export const api = {
     }
     if (params.points !== undefined) {
       query.set("points", String(params.points));
+    }
+    if (params.pade_order !== undefined) {
+      query.set("pade_order", String(params.pade_order));
     }
     if (saveName !== undefined) {
       query.set("save", "true");
@@ -686,6 +741,64 @@ export const api = {
     return request<RootLocusResponse>(
       `/api/v1/plants/${plantId}/analysis/root-locus${suffix}`,
     );
+  },
+  getPlantClosedLoop: (plantId: string, body: Record<string, unknown>) =>
+    request<ClosedLoopResponse>(`/api/v1/plants/${plantId}/analysis/closed-loop`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  runPlantSweep: (plantId: string, body: Record<string, unknown>) =>
+    request<ParametricSweepResponse>(`/api/v1/plants/${plantId}/analysis/sweep`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  generatePartition: (body: {
+    universe_min: number;
+    universe_max: number;
+    count: number;
+    kind: "trimf" | "trapmf" | "gaussmf";
+  }) =>
+    request<PartitionGenerateResponse>("/api/v1/fuzzy/generate-partition", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  convertMembership: (body: {
+    source_kind: string;
+    source_parameters: number[];
+    target_kind: string;
+    universe_min: number;
+    universe_max: number;
+  }) =>
+    request<MembershipConvertResponse>("/api/v1/fuzzy/convert-membership", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  auditRuleCoverage: (fuzzySystemId: string, samplesPerInput = 11) =>
+    request<CoverageAuditResponse>(
+      `/api/v1/fuzzy-systems/${fuzzySystemId}/coverage-audit`,
+      {
+        method: "POST",
+        body: JSON.stringify({ samples_per_input: samplesPerInput }),
+      },
+    ),
+  downloadProjectReport: async (projectId: string): Promise<string> => {
+    const response = await fetch(`/api/v1/projects/${projectId}/report`);
+    if (!response.ok) {
+      throw new ApiError("No se pudo generar el informe.", response.status, "error");
+    }
+    const disposition = response.headers.get("content-disposition") ?? "";
+    const match = /filename="([^"]+)"/.exec(disposition);
+    const filename = match?.[1] ?? `informe-${projectId.slice(0, 8)}.md`;
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+    return filename;
   },
   tunePid: (plantId: string, body: Record<string, unknown>, saveName?: string | null) =>
     request<TuningResponse>(

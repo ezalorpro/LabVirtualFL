@@ -3,9 +3,11 @@ import {
   ApiError,
   api,
   downloadJson,
+  type ClosedLoopResponse,
   type FrequencyAnalysisResponse,
   type MarginsAnalysisResponse,
   type ManualTuningResponse,
+  type ParametricSweepResponse,
   type Plant,
   type PolesZerosResponse,
   type RootLocusResponse,
@@ -21,6 +23,7 @@ import SimplePlot, { type PlotSeries } from "./SimplePlot";
 type Props = {
   projectId: string;
   plants: Plant[];
+  onControllerCreated?: () => Promise<void>;
 };
 
 type ResultKind =
@@ -31,7 +34,9 @@ type ResultKind =
   | "step"
   | "impulse"
   | "tuning"
-  | "manual";
+  | "manual"
+  | "closed_loop"
+  | "sweep";
 
 function formatNumber(value: number | null | undefined, digits = 4): string {
   if (value === null || value === undefined || !Number.isFinite(value)) {
@@ -71,7 +76,11 @@ function sampledIndices(length: number, count = 6): number[] {
   return [...indices].sort((first, second) => first - second);
 }
 
-export default function ClassicToolsPanel({ projectId, plants }: Props) {
+export default function ClassicToolsPanel({
+  projectId,
+  plants,
+  onControllerCreated,
+}: Props) {
   const [plantId, setPlantId] = useState("");
   const [frequency, setFrequency] = useState<FrequencyAnalysisResponse | null>(null);
   const [margins, setMargins] = useState<MarginsAnalysisResponse | null>(null);
@@ -105,6 +114,20 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
   const [manualHorizon, setManualHorizon] = useState("2");
   const [manualStep, setManualStep] = useState("0.05");
   const [manualResult, setManualResult] = useState<ManualTuningResponse | null>(null);
+  const [closedLoop, setClosedLoop] = useState<ClosedLoopResponse | null>(null);
+  const [sweepResult, setSweepResult] = useState<ParametricSweepResponse | null>(null);
+  const [advMinFreq, setAdvMinFreq] = useState("");
+  const [advMaxFreq, setAdvMaxFreq] = useState("");
+  const [advPoints, setAdvPoints] = useState("200");
+  const [advMaxGain, setAdvMaxGain] = useState("100");
+  const [advPadeOrder, setAdvPadeOrder] = useState("4");
+  const [clKp, setClKp] = useState("2");
+  const [clKi, setClKi] = useState("0.5");
+  const [clKd, setClKd] = useState("0.1");
+  const [sweepParam, setSweepParam] = useState<"kp" | "ki" | "kd">("kp");
+  const [sweepValues, setSweepValues] = useState("0.5, 1.5, 3");
+  const [sweepHorizon, setSweepHorizon] = useState("4");
+  const [sweepStep, setSweepStep] = useState("0.05");
   const [lastStepBody, setLastStepBody] = useState<Record<string, unknown> | null>(null);
   const [lastImpulseBody, setLastImpulseBody] = useState<Record<string, unknown> | null>(null);
   const [lastTuningBody, setLastTuningBody] = useState<Record<string, unknown> | null>(null);
@@ -134,6 +157,8 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
     setImpulseResult(null);
     setTuning(null);
     setManualResult(null);
+    setClosedLoop(null);
+    setSweepResult(null);
     setError(null);
     setMessage(null);
     setActiveResult(null);
@@ -247,9 +272,27 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
     );
   }
 
+  function frequencyParams(): {
+    min_frequency?: number;
+    max_frequency?: number;
+    points?: number;
+  } {
+    const params: { min_frequency?: number; max_frequency?: number; points?: number } = {};
+    if (advMinFreq.trim() !== "") {
+      params.min_frequency = Number(advMinFreq);
+    }
+    if (advMaxFreq.trim() !== "") {
+      params.max_frequency = Number(advMaxFreq);
+    }
+    if (advPoints.trim() !== "") {
+      params.points = Math.round(Number(advPoints));
+    }
+    return params;
+  }
+
   async function analyzeFrequency() {
     await run(
-      () => api.getPlantFrequency(plantId),
+      () => api.getPlantFrequency(plantId, frequencyParams()),
       setFrequency,
       "Respuesta en frecuencia",
       "frequency",
@@ -275,12 +318,101 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
   }
 
   async function analyzeRootLocus() {
+    const maxGain = advMaxGain.trim() === "" ? 100 : Number(advMaxGain);
+    const points = advPoints.trim() === "" ? 200 : Math.round(Number(advPoints));
+    const padeOrder = advPadeOrder.trim() === "" ? 4 : Math.round(Number(advPadeOrder));
     await run(
-      () => api.getPlantRootLocus(plantId, { max_gain: 100, points: 200 }),
+      () =>
+        api.getPlantRootLocus(plantId, {
+          max_gain: maxGain,
+          points,
+          pade_order: padeOrder,
+        }),
       setRootLocus,
       "Lugar de las raíces",
       "root_locus",
     );
+  }
+
+  async function analyzeClosedLoop(event: FormEvent) {
+    event.preventDefault();
+    await run(
+      () =>
+        api.getPlantClosedLoop(plantId, {
+          kp: Number(clKp),
+          ki: Number(clKi),
+          kd: Number(clKd),
+          ...frequencyParams(),
+        }),
+      setClosedLoop,
+      "Sensibilidades en lazo cerrado",
+      "closed_loop",
+    );
+  }
+
+  async function analyzeSweep(event: FormEvent) {
+    event.preventDefault();
+    const parts = sweepValues
+      .split(/[,\s]+/)
+      .map((item) => item.trim())
+      .filter(Boolean);
+    const parsed = parts.map(Number);
+    if (parsed.length < 2 || parsed.length > 6 || parsed.some((item) => !Number.isFinite(item))) {
+      setError("El barrido requiere entre 2 y 6 valores numéricos separados por comas.");
+      return;
+    }
+    await run(
+      () =>
+        api.runPlantSweep(plantId, {
+          parameter: sweepParam,
+          values: parsed,
+          kp: Number(clKp),
+          ki: Number(clKi),
+          kd: Number(clKd),
+          horizon: Number(sweepHorizon),
+          step: Number(sweepStep),
+        }),
+      setSweepResult,
+      "Barrido paramétrico PID",
+      "sweep",
+    );
+  }
+
+  async function createPidControllerFromGains(
+    gains: { kp: number; ki: number; kd: number },
+    label: string,
+    outputMin: number | null = null,
+    outputMax: number | null = null,
+  ) {
+    setError(null);
+    setMessage(null);
+    setBusy(true);
+    try {
+      const controllerName = `${label} · ${selectedPlant?.name ?? "planta"}`;
+      await api.createController(projectId, {
+        name: controllerName,
+        kind: "pid",
+        definition: {
+          kp: gains.kp,
+          ki: gains.ki,
+          kd: gains.kd,
+          output_min: outputMin,
+          output_max: outputMax,
+        },
+      });
+      if (onControllerCreated) {
+        await onControllerCreated();
+      }
+      setMessage(`Controlador PID creado: ${controllerName}.`);
+    } catch (caught) {
+      setError(
+        caught instanceof ApiError || caught instanceof Error
+          ? caught.message
+          : "No se pudo crear el controlador PID.",
+      );
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function analyzeTuning() {
@@ -632,6 +764,12 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
   if (manualResult) {
     availableResults.push({ kind: "manual", label: "Ajuste manual" });
   }
+  if (closedLoop) {
+    availableResults.push({ kind: "closed_loop", label: "Gang of Four (S/T)" });
+  }
+  if (sweepResult) {
+    availableResults.push({ kind: "sweep", label: "Barrido PID" });
+  }
   const activeResultKind =
     activeResult && availableResults.some((item) => item.kind === activeResult)
       ? activeResult
@@ -672,6 +810,60 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
             placeholder="Se usa el tipo de análisis si se deja vacío"
           />
         </div>
+        <details>
+          <summary>Parámetros avanzados de análisis</summary>
+          <div className="grid-form">
+            <label htmlFor="adv-min-freq">Frecuencia mínima (rad/s)</label>
+            <input
+              id="adv-min-freq"
+              type="number"
+              step="any"
+              min="0"
+              value={advMinFreq}
+              onChange={(event) => setAdvMinFreq(event.target.value)}
+              placeholder="Automático"
+            />
+            <label htmlFor="adv-max-freq">Frecuencia máxima (rad/s)</label>
+            <input
+              id="adv-max-freq"
+              type="number"
+              step="any"
+              min="0"
+              value={advMaxFreq}
+              onChange={(event) => setAdvMaxFreq(event.target.value)}
+              placeholder="Automático"
+            />
+            <label htmlFor="adv-points">Puntos de barrido</label>
+            <input
+              id="adv-points"
+              type="number"
+              step="1"
+              min="10"
+              max="2000"
+              value={advPoints}
+              onChange={(event) => setAdvPoints(event.target.value)}
+            />
+            <label htmlFor="adv-max-gain">Ganancia máxima (raíces)</label>
+            <input
+              id="adv-max-gain"
+              type="number"
+              step="any"
+              min="0.0001"
+              value={advMaxGain}
+              onChange={(event) => setAdvMaxGain(event.target.value)}
+            />
+            <label htmlFor="adv-pade-order">Orden Padé (retardo continuo)</label>
+            <input
+              id="adv-pade-order"
+              type="number"
+              step="1"
+              min="1"
+              max="10"
+              value={advPadeOrder}
+              onChange={(event) => setAdvPadeOrder(event.target.value)}
+            />
+          </div>
+        </details>
         <div className="button-row">
           <button
             type="button"
@@ -784,6 +976,7 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
               yLabel="Magnitud (dB)"
               series={magnitudeSeries}
               logX
+              referenceLines={[{ value: 0, label: "0 dB", color: "var(--plot-series-ref)" }]}
               tableCaption={`Muestras de magnitud de Bode para ${selectedPlant?.name ?? "la planta"}`}
               tableHeaders={["Frecuencia (rad/s)", "Magnitud (dB)", "Fase (°)"]}
               tableRows={frequencyRows}
@@ -796,6 +989,7 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
               yLabel="Fase (°)"
               series={phaseSeries}
               logX
+              referenceLines={[{ value: -180, label: "−180°", color: "var(--color-danger-ink)" }]}
               tableCaption={`Muestras de fase de Bode para ${selectedPlant?.name ?? "la planta"}`}
               tableHeaders={["Frecuencia (rad/s)", "Magnitud (dB)", "Fase (°)"]}
               tableRows={frequencyRows}
@@ -809,6 +1003,8 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
               xLabel="Parte real"
               yLabel="Parte imaginaria"
               series={nyquistSeries}
+              referenceLines={[{ value: 0, label: "Im = 0", color: "var(--plot-series-ref)" }]}
+              verticalMarkers={[{ value: -1, label: "Crítico (−1, j0)", color: "var(--color-danger-ink)" }]}
               tableCaption={`Muestras de Nyquist para ${selectedPlant?.name ?? "la planta"}`}
               tableHeaders={["Frecuencia (rad/s)", "Parte real", "Parte imaginaria"]}
               tableRows={nyquistRows}
@@ -1396,6 +1592,19 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
           >
             Guardar sintonización
           </button>
+          <button
+            type="button"
+            className="button-primary"
+            disabled={busy}
+            onClick={() =>
+              void createPidControllerFromGains(
+                tuning.gains,
+                `PID ${tuning.method}`,
+              )
+            }
+          >
+            Crear controlador PID
+          </button>
           <p>
             Tipo {tuning.controller_type.toUpperCase()}
             {tuning.ultimate_gain !== null &&
@@ -1465,6 +1674,21 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
           >
             Guardar ajuste manual
           </button>
+          <button
+            type="button"
+            className="button-primary"
+            disabled={busy}
+            onClick={() =>
+              void createPidControllerFromGains(
+                manualResult.gains,
+                "PID manual",
+                manualResult.output_min,
+                manualResult.output_max,
+              )
+            }
+          >
+            Crear controlador PID
+          </button>
           <p>
             PID Kp={formatNumber(manualResult.gains.kp, 6)} · Ki=
             {formatNumber(manualResult.gains.ki, 6)} · Kd=
@@ -1493,6 +1717,168 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
             tableCaption={`Muestras del ajuste manual para ${selectedPlant?.name ?? "la planta"}`}
             tableHeaders={["Tiempo (s)", "Referencia", "Salida", "Control"]}
             tableRows={manualRows}
+          />
+        </div>
+      )}
+      <form
+        onSubmit={(event) => void analyzeClosedLoop(event)}
+        className="grid-form subpanel"
+        aria-labelledby="closed-loop-title"
+        aria-busy={busy}
+      >
+        <h3 id="closed-loop-title">Sensibilidades en lazo cerrado (Gang of Four)</h3>
+        <label htmlFor="cl-kp">Kp</label>
+        <input
+          id="cl-kp"
+          type="number"
+          step="any"
+          value={clKp}
+          onChange={(event) => setClKp(event.target.value)}
+        />
+        <label htmlFor="cl-ki">Ki</label>
+        <input
+          id="cl-ki"
+          type="number"
+          step="any"
+          value={clKi}
+          onChange={(event) => setClKi(event.target.value)}
+        />
+        <label htmlFor="cl-kd">Kd</label>
+        <input
+          id="cl-kd"
+          type="number"
+          step="any"
+          value={clKd}
+          onChange={(event) => setClKd(event.target.value)}
+        />
+        <button type="submit" disabled={busy || !plantId}>
+          Calcular Gang of Four
+        </button>
+      </form>
+      {activeResultKind === "closed_loop" && closedLoop && (
+        <div
+          className="result-box result-focus"
+          ref={resultFocusRef}
+          tabIndex={-1}
+          role="region"
+          aria-label="Resultado: sensibilidades en lazo cerrado"
+        >
+          <h3>Sensibilidades (S, T, CS, PS)</h3>
+          <dl className="metrics-list">
+            <div>
+              <dt>Pico Ms = máx |S|</dt>
+              <dd>{formatNumber(closedLoop.ms_peak, 4)}</dd>
+            </div>
+            <div>
+              <dt>Pico Mt = máx |T|</dt>
+              <dd>{formatNumber(closedLoop.mt_peak, 4)}</dd>
+            </div>
+          </dl>
+          <SimplePlot
+            title="Sensibilidades Gang of Four"
+            description="Magnitud en dB de S, T, CS y PS frente a la frecuencia."
+            xValues={closedLoop.frequencies}
+            xLabel="Frecuencia (rad/s, escala logarítmica)"
+            yLabel="Magnitud (dB)"
+            logX
+            referenceLines={[{ value: 0, label: "0 dB", color: "var(--plot-series-ref)" }]}
+            series={[
+              { label: "S (sensibilidad)", values: closedLoop.sensitivity_db, color: "var(--plot-series-1)" },
+              { label: "T (complementaria)", values: closedLoop.complementary_db, color: "var(--plot-series-2)" },
+              { label: "CS (esfuerzo)", values: closedLoop.control_sensitivity_db, color: "#34d399", dashed: true },
+              { label: "PS (carga)", values: closedLoop.load_sensitivity_db, color: "#a78bfa", dashed: true },
+            ]}
+            tableCaption="Muestras Gang of Four"
+            tableHeaders={["ω (rad/s)", "S (dB)", "T (dB)", "CS (dB)", "PS (dB)"]}
+            tableRows={sampledIndices(closedLoop.frequencies.length, 6).map((index) => [
+              formatNumber(closedLoop.frequencies[index], 4),
+              formatNumber(closedLoop.sensitivity_db[index], 3),
+              formatNumber(closedLoop.complementary_db[index], 3),
+              formatNumber(closedLoop.control_sensitivity_db[index], 3),
+              formatNumber(closedLoop.load_sensitivity_db[index], 3),
+            ])}
+          />
+        </div>
+      )}
+
+      <form
+        onSubmit={(event) => void analyzeSweep(event)}
+        className="grid-form subpanel"
+        aria-labelledby="sweep-title"
+        aria-busy={busy}
+      >
+        <h3 id="sweep-title">Barrido paramétrico PID</h3>
+        <label htmlFor="sweep-param">Parámetro a barrer</label>
+        <select
+          id="sweep-param"
+          value={sweepParam}
+          onChange={(event) => setSweepParam(event.target.value as "kp" | "ki" | "kd")}
+        >
+          <option value="kp">Kp</option>
+          <option value="ki">Ki</option>
+          <option value="kd">Kd</option>
+        </select>
+        <label htmlFor="sweep-values">Valores (2 a 6, comas)</label>
+        <input
+          id="sweep-values"
+          value={sweepValues}
+          onChange={(event) => setSweepValues(event.target.value)}
+        />
+        <label htmlFor="sweep-horizon">Horizonte (s)</label>
+        <input
+          id="sweep-horizon"
+          type="number"
+          step="any"
+          min="0.0001"
+          value={sweepHorizon}
+          onChange={(event) => setSweepHorizon(event.target.value)}
+        />
+        <label htmlFor="sweep-step">Paso (s)</label>
+        <input
+          id="sweep-step"
+          type="number"
+          step="any"
+          min="0.0001"
+          value={sweepStep}
+          onChange={(event) => setSweepStep(event.target.value)}
+        />
+        <button type="submit" disabled={busy || !plantId}>
+          Ejecutar barrido
+        </button>
+      </form>
+      {activeResultKind === "sweep" && sweepResult && (
+        <div
+          className="result-box result-focus"
+          ref={resultFocusRef}
+          tabIndex={-1}
+          role="region"
+          aria-label="Resultado: barrido paramétrico PID"
+        >
+          <h3>Barrido de {sweepResult.parameter}</h3>
+          <SimplePlot
+            title={`Barrido paramétrico · ${sweepResult.parameter}`}
+            description="Familia de respuestas al escalón variando el parámetro seleccionado."
+            xValues={sweepResult.runs[0]?.time ?? []}
+            xLabel="Tiempo (s)"
+            yLabel="Salida"
+            referenceLines={[{ value: 1, label: "Ref = 1", color: "var(--plot-series-ref)" }]}
+            series={sweepResult.runs.map((runItem, idx) => ({
+              label: `${sweepResult.parameter}=${runItem.value}`,
+              values: runItem.output,
+              xValues: runItem.time,
+              color: ["#38bdf8", "#fbbf24", "#34d399", "#a78bfa", "#f87171", "#94a3b8"][
+                idx % 6
+              ],
+              dashed: idx % 2 === 1,
+            }))}
+            tableCaption="Resumen del barrido paramétrico"
+            tableHeaders={[sweepResult.parameter, "Mp (%)", "ts 2% (s)", "IAE"]}
+            tableRows={sweepResult.runs.map((runItem) => [
+              runItem.value,
+              formatNumber(runItem.metrics.overshoot_percent, 2),
+              formatNumber(runItem.metrics.settling_time_2pct, 3),
+              formatNumber(runItem.metrics.iae, 4),
+            ])}
           />
         </div>
       )}

@@ -139,7 +139,7 @@ def validate_fopdt_model(model: FopdtModel) -> None:
         )
     if model.delay <= 0.0:
         raise AnalysisValidationError(
-            "El tiempo muerto del modelo FOPDT debe ser positivo para Cohen-Coon.",
+            "El tiempo muerto del modelo FOPDT debe ser positivo para sintonización FOPDT.",
             code="modelo_fopdt_invalido",
         )
 

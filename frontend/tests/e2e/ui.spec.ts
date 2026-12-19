@@ -700,3 +700,121 @@ test("Corte 3: señales avanzadas con perturbación/ruido, ZN lazo abierto, FAM 
   await expect(snapshotPre).toContainText('"disturbance"');
   await expect(snapshotPre).toContainText('"sensor_noise"');
 });
+
+test("Corte 4: particiones, auditoría de cobertura, Gang of Four, barrido PID, CRUD e informe", async ({
+  page,
+  request,
+}) => {
+  const projectName = `Corte4 E2E ${Date.now()}`;
+  const projectResponse = await request.post("/api/v1/projects", {
+    data: { name: projectName },
+  });
+  expect(projectResponse.ok()).toBeTruthy();
+  const projectId = ((await projectResponse.json()) as { id: string }).id;
+
+  const plantResponse = await request.post(`/api/v1/projects/${projectId}/plants`, {
+    data: {
+      name: "Planta Cero",
+      time_domain: "continuous",
+      numerator: [1, 2],
+      denominator: [1, 3, 2],
+    },
+  });
+  expect(plantResponse.ok()).toBeTruthy();
+
+  await openProjectByName(page, projectName);
+
+  // 1. Rename project + export Markdown report
+  await page.getByRole("button", { name: "Renombrar proyecto" }).click();
+  await page.fill("#overview-project-name", `${projectName} Renombrado`);
+  await page.getByRole("button", { name: "Guardar proyecto" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Proyecto actualizado." }),
+  ).toBeVisible();
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Exportar informe (.md)" }).click();
+  const mdDownload = await downloadPromise;
+  expect(mdDownload.suggestedFilename()).toContain(".md");
+
+  // 2. Classic tools: Root locus with open-loop zeros, Gang of Four, parametric sweep, create PID in 1 click
+  await page.getByRole("button", { name: "Herramientas clásicas", exact: true }).click();
+  await page.getByRole("button", { name: "Lugar de las raíces" }).click();
+  await expect(page.getByText("Ceros en lazo abierto")).toBeVisible();
+
+  await page.getByRole("button", { name: "Calcular Gang of Four" }).click();
+  await expect(page.getByText("Pico Ms = máx |S|")).toBeVisible();
+
+  await page.getByRole("button", { name: "Ejecutar barrido" }).click();
+  await expect(page.getByRole("heading", { name: "Barrido de kp" })).toBeVisible();
+
+  await page.selectOption("#tuning-method", "ziegler_nichols_open_loop");
+  await page.getByRole("button", { name: "Calcular ganancias" }).click();
+  await page.getByRole("button", { name: "Crear controlador PID" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Controlador PID creado:" }),
+  ).toBeVisible();
+
+  // 3. Fuzzy systems: uniform partition 5 + create + coverage audit + archive confirmation
+  await page.getByRole("button", { name: "Sistemas difusos", exact: true }).click();
+  await page
+    .getByRole("group", { name: /Partición uniforme para error/ })
+    .getByRole("button", { name: "Partición 5" })
+    .click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Partición uniforme de 5 términos" }),
+  ).toBeVisible();
+
+  const fuzzyCreated = await request.post(`/api/v1/projects/${projectId}/fuzzy-systems`, {
+    data: {
+      name: "Mamdani Hueco C4",
+      inference_type: "mamdani",
+      inputs: [
+        {
+          name: "error",
+          universe_min: -10,
+          universe_max: 10,
+          terms: [
+            { label: "neg", kind: "trimf", parameters: [-10, -10, -2] },
+            { label: "pos", kind: "trimf", parameters: [2, 10, 10] },
+          ],
+        },
+      ],
+      outputs: [
+        {
+          name: "control",
+          universe_min: -5,
+          universe_max: 5,
+          defuzz_method: "centroid",
+          terms: [
+            { label: "low", kind: "trimf", parameters: [-5, -5, 0] },
+            { label: "high", kind: "trimf", parameters: [0, 5, 5] },
+          ],
+        },
+      ],
+      rules: [
+        {
+          antecedents: [{ variable: "error", term: "neg" }],
+          consequents: [{ variable: "control", term: "low", weight: 1 }],
+        },
+        {
+          antecedents: [{ variable: "error", term: "pos" }],
+          consequents: [{ variable: "control", term: "high", weight: 1 }],
+        },
+      ],
+    },
+  });
+  expect(fuzzyCreated.ok()).toBeTruthy();
+  await page.reload();
+  await expect(page.locator("#project-select option", { hasText: `${projectName} Renombrado` })).toHaveCount(1);
+  await page.selectOption("#project-select", { label: `${projectName} Renombrado` });
+  await page.getByRole("button", { name: "Sistemas difusos", exact: true }).click();
+  await page.selectOption("#evaluate-system", { label: "Mamdani Hueco C4" });
+  await page.getByRole("button", { name: "Auditar cobertura de reglas" }).click();
+  await expect(page.locator(".coverage-summary")).toContainText("Cobertura de reglas:");
+  await expect(page.locator(".coverage-summary")).toContainText("sin regla activa");
+
+  // Archive fuzzy system with inline 2-click confirm
+  await page.getByRole("button", { name: "Archivar Mamdani Hueco C4" }).click();
+  await page.getByRole("group", { name: "Confirmar Archivar" }).getByRole("button", { name: "Confirmar" }).click();
+  await expect(page.locator("#fuzzy-title + ul")).toHaveCount(0);
+});

@@ -27,8 +27,10 @@ export default function RootLocusPlot({ result }: Props) {
 
   const geometry = useMemo(() => {
     const allRoots = result.roots.flat();
-    const realValues = allRoots.map((pair) => pair.real).concat(isDiscrete ? [-1, 0, 1] : [0]);
-    const imagValues = allRoots.map((pair) => pair.imag).concat(isDiscrete ? [-1, 0, 1] : [0]);
+    const allZeros = result.zeros ?? [];
+    const combined = allRoots.concat(allZeros);
+    const realValues = combined.map((pair) => pair.real).concat(isDiscrete ? [-1, 0, 1] : [0]);
+    const imagValues = combined.map((pair) => pair.imag).concat(isDiscrete ? [-1, 0, 1] : [0]);
     let realMin = Math.min(...realValues);
     let realMax = Math.max(...realValues);
     let imagMax = Math.max(...imagValues, Math.abs(Math.min(...imagValues)));
@@ -53,7 +55,7 @@ export default function RootLocusPlot({ result }: Props) {
     const unitRx = (1 / (realMax - realMin)) * innerWidth;
     const unitRy = (1 / (2 * imagMax)) * innerHeight;
     return { realMin, realMax, imagMax, projectX, projectY, unitRx, unitRy, innerWidth, innerHeight };
-  }, [isDiscrete, result.roots]);
+  }, [isDiscrete, result.roots, result.zeros]);
 
   const tableRows = useMemo(() => {
     const total = result.gains.length;
@@ -223,6 +225,17 @@ export default function RootLocusPlot({ result }: Props) {
             );
           }),
         )}
+        {(result.zeros ?? []).map((pair, index) => (
+          <circle
+            key={`zero-${index}`}
+            cx={geometry.projectX(pair.real)}
+            cy={geometry.projectY(pair.imag)}
+            r={5.5}
+            fill="var(--plot-bg)"
+            stroke="var(--plot-series-1)"
+            strokeWidth={2}
+          />
+        ))}
         {(result.branch_points ?? []).map((point, index) => {
           const x = geometry.projectX(point.root.real);
           const y = geometry.projectY(point.root.imag);
@@ -244,6 +257,14 @@ export default function RootLocusPlot({ result }: Props) {
           </span>
           Polos en lazo abierto (K = 0)
         </li>
+        {(result.zeros ?? []).length > 0 ? (
+          <li>
+            <span className="legend-marker" aria-hidden="true">
+              ○
+            </span>
+            Ceros en lazo abierto
+          </li>
+        ) : null}
         <li>
           <span className="legend-marker" aria-hidden="true">
             ●

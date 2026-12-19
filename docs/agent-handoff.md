@@ -1,7 +1,7 @@
 # Handoff para la próxima sesión
 
 - **Última actualización:** 2026-12-18
-- **Estado:** Fase 0 cerrada (M0); Fase 1 cerrada con brecha declarada de licencias; Fase 2 implementada; **Fase 3 cerrada funcionalmente salvo tres bloqueos externos**; **Fase 4 · Mejora de UI/UX cerrada** (ADR 0008); **Cortes 1, 2 y 3 del rediseño Workbench IDE y ampliación de ingeniería (ADR 0012) completados y verificados (sin commit todavía)**.
+- **Estado:** Fase 0 cerrada (M0); Fase 1 cerrada con brecha declarada de licencias; Fase 2 implementada; **Fase 3 cerrada funcionalmente salvo tres bloqueos externos**; **Fase 4 · Mejora de UI/UX cerrada** (ADR 0008); **Cortes 1, 2, 3 y 4 del rediseño Workbench IDE, ampliación de ingeniería y auditoría integral de bugs/coherencia (ADR 0012) completados y verificados (Cortes 3–4 y auditoría sin commit todavía sobre `edb58b6`)**.
 - **Repositorio:** entorno contenedor; dominio difuso Mamdani/TSK, control, simulación y análisis clásico; persistencia SQLite/Alembic; API REST `/api/v1`; trabajador con cola; artefactos CSV/JSON; respaldo/restauración; UI React; pruebas de backend y E2E con Playwright.
 - **Último commit:** comprobar con `git log -1` (la tarea de cierre se confirma con un commit propio).
 - **Guía operativa obligatoria:** [AGENTS.md](../AGENTS.md)
@@ -83,7 +83,26 @@ Ninguno de los tres bloqueos impide avanzar a la Fase 5.
    - **Verificación real Corte 3 (2026-12-18):**
      - `./scripts/quality.sh`: Ruff check limpio, 108 archivos formateados, mypy estricto `Success: no issues found in 71 source files`, **`285 passed, 1 warning`** y `tsc -b && vite build` correcto (`1.69s`).
      - `./scripts/test-ui.sh`: **`13 passed`** (`1.2m`, Playwright + axe-core), incluyendo la nueva prueba de Corte 3 (ZN lazo abierto, edición FAM 2D, visor gráfico de reglas y simulación senoidal con perturbación y ruido) y auditoría axe sin violaciones moderadas/graves/críticas en ambos temas (`dark` y `light`) con pulso/perturbación/ruido desplegados.
-5. **Pendiente:** decisión explícita del usuario sobre licencia del proyecto y selección exacta de archivos de tesis para desbloquear B-01/B-02/B-03 (no se han copiado archivos del legado) y confirmación de los cambios de Cortes 1–3 en commit.
+5. **Corte 4 · Mejoras de productividad y análisis + Auditoría integral (2026-12-18):**
+   - **Dominio y API:**
+     - Particiones uniformes (`3/5/7` términos, `trimf`/`trapmf`/`gaussmf`) en `domain/fuzzy/helpers.py` (`POST /api/v1/fuzzy/generate-partition`) y conversión asistida entre las 11 funciones de membresía (`POST /api/v1/fuzzy/convert-membership`).
+     - Auditoría de huecos de cobertura de reglas (`domain/fuzzy/coverage.py`, `POST /api/v1/fuzzy-systems/{id}/coverage-audit`), usando `_cartesian_product` en Python puro sin `itertools` para cumplir `test_architecture.py`.
+     - Ceros en lazo abierto en `rootlocus.py` (calculados antes del *zero-padding* del numerador).
+     - Sensibilidades en lazo cerrado *Gang of Four* (`S, T, CS, PS`, picos `Ms` y `Mt`) y barrido paramétrico PID en `domain/analysis/closed_loop.py` (`POST /api/v1/plants/{id}/analysis/closed-loop` y `/analysis/sweep`).
+     - Informe técnico Markdown descargable (`application/report_service.py`, `GET /api/v1/projects/{id}/report`).
+   - **Interfaz:** `ConfirmArchiveButton.tsx` (confirmación en línea de 2 clics para archivar proyectos, plantas, controladores y sistemas difusos), renombrado/descripción en `ProjectOverview.tsx`, descarga de informe `.md`, creación de controlador PID en 1 clic desde sintonización/ajuste manual, parámetros avanzados de análisis, marcadores en Bode/Nyquist, ceros `○` en `RootLocusPlot.tsx` y resaltado de mejor métrica en `ComparisonPanel.tsx`.
+   - **Correcciones de la auditoría integral (Fase B):**
+     - `closed_loop.py` (Alta): `complementary_db` usaba el complejo `t_tf` en lugar de `np.abs(t_tf)`, y en discreto con `ki == 0.0` el integrador devolvía `np.inf` en `z == 1`.
+     - `controllers.py` (Alta): anti-windup condicional de `PidController` ahora evalúa `integral_push = self.ki * error` (evita *windup* cuando `ki < 0`).
+     - `tuning.py` (Media): mensaje de `validate_fopdt_model` generalizado a `"para sintonización FOPDT"`.
+     - `SimplePlot.tsx` (Media): `exportSvg()` resuelve variables CSS `var(--...)` mediante `getComputedStyle`.
+     - Aislamiento entre proyectos (`useEffect([projectId])`) en `PlantsPanel.tsx`, `ControllersPanel.tsx`, `FuzzySystemsPanel.tsx` y `ComparisonPanel.tsx`; separación de efectos en `ProjectOverview.tsx` para no borrar el aviso `"Proyecto actualizado."` al renombrar; y contador `systemRevision` en `FuzzySystemsPanel.tsx` para refrescar evaluador y superficie al editar el sistema activo.
+     - Pruebas de regresión añadidas en `backend/tests/test_corte4_improvements.py` y `backend/tests/test_audit_regressions.py`.
+   - **Verificación real Corte 4 + auditoría (2026-12-18):**
+     - `./scripts/quality.sh`: Ruff check limpio, `114 files already formatted`, mypy estricto `Success: no issues found in 75 source files`, **`294 passed, 1 warning`** (`20.54s`) y `tsc -b && vite build` correcto (`2.84s`).
+     - `./scripts/test-ui.sh`: **`14 passed`** (`1.7m`, Playwright + axe-core en temas `dark` y `light`).
+     - Stack levantado en `http://127.0.0.1:15173` y `http://127.0.0.1:18080/health`.
+6. **Pendiente:** decisión explícita del usuario sobre licencia del proyecto y selección exacta de archivos de tesis para desbloquear B-01/B-02/B-03 (no se han copiado archivos del legado) y confirmación de los cambios de Cortes 3–4 + auditoría en commit (sobre `edb58b6`).
 
 ## Documentación de las etapas
 

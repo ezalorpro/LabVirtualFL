@@ -1,11 +1,15 @@
-import type {
-  Controller,
-  FuzzySystemSummary,
-  Plant,
-  Project,
-  Simulation,
+import { useEffect, useState, type FormEvent } from "react";
+import {
+  ApiError,
+  api,
+  type Controller,
+  type FuzzySystemSummary,
+  type Plant,
+  type Project,
+  type Simulation,
 } from "../api";
 import type { SectionId } from "../navigation";
+import ConfirmArchiveButton from "./ConfirmArchiveButton";
 
 type Props = {
   project: Project;
@@ -14,6 +18,8 @@ type Props = {
   controllers: Controller[];
   simulations: Simulation[];
   onNavigate: (section: SectionId) => void;
+  onProjectChanged: () => Promise<void>;
+  onProjectArchived: () => Promise<void>;
 };
 
 const QUICK_LINKS: {
@@ -131,7 +137,80 @@ export default function ProjectOverview({
   controllers,
   simulations,
   onNavigate,
+  onProjectChanged,
+  onProjectArchived,
 }: Props) {
+  const [editing, setEditing] = useState(false);
+  const [editName, setEditName] = useState(project.name);
+  const [editDescription, setEditDescription] = useState(project.description ?? "");
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setEditing(false);
+    setNotice(null);
+    setError(null);
+  }, [project.id]);
+
+  useEffect(() => {
+    setEditName(project.name);
+    setEditDescription(project.description ?? "");
+  }, [project.name, project.description]);
+
+  async function saveProject(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await api.updateProject(project.id, {
+        name: editName.trim(),
+        description: editDescription.trim() || null,
+      });
+      await onProjectChanged();
+      setEditing(false);
+      setNotice("Proyecto actualizado.");
+    } catch (caught) {
+      setError(
+        caught instanceof ApiError || caught instanceof Error
+          ? caught.message
+          : "No se pudo actualizar el proyecto.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleExportReport() {
+    setError(null);
+    setNotice(null);
+    try {
+      const filename = await api.downloadProjectReport(project.id);
+      setNotice(`Informe descargado: ${filename}.`);
+    } catch (caught) {
+      setError(
+        caught instanceof ApiError || caught instanceof Error
+          ? caught.message
+          : "No se pudo descargar el informe.",
+      );
+    }
+  }
+
+  async function handleArchive() {
+    setError(null);
+    try {
+      await api.archiveProject(project.id);
+      await onProjectArchived();
+    } catch (caught) {
+      setError(
+        caught instanceof ApiError || caught instanceof Error
+          ? caught.message
+          : "No se pudo archivar el proyecto.",
+      );
+    }
+  }
+
   const activeSimulations = simulations.filter(
     (simulation) => simulation.status === "queued" || simulation.status === "running",
   ).length;
@@ -139,12 +218,68 @@ export default function ProjectOverview({
 
   return (
     <section className="panel overview" aria-labelledby="overview-title">
-      <p className="eyebrow">Resumen del proyecto</p>
-      <h2 id="overview-title">{project.name}</h2>
+      <div className="panel-head">
+        <div>
+          <p className="eyebrow">Resumen del proyecto</p>
+          <h2 id="overview-title">{project.name}</h2>
+        </div>
+        <div className="button-row">
+          <button
+            type="button"
+            className="button-xs"
+            onClick={() => setEditing((current) => !current)}
+          >
+            {editing ? "Cancelar edición" : "Renombrar proyecto"}
+          </button>
+          <button
+            type="button"
+            className="button-xs"
+            onClick={() => void handleExportReport()}
+          >
+            Exportar informe (.md)
+          </button>
+          <ConfirmArchiveButton
+            label="Archivar proyecto"
+            confirmLabel="Confirmar archivado"
+            ariaLabel={`Archivar proyecto ${project.name}`}
+            onConfirm={handleArchive}
+          />
+        </div>
+      </div>
       <p className="panel-lead">
         {project.description ??
           "Proyecto sin descripción. Usa las secciones laterales para preparar la planta, el controlador y las ejecuciones."}
       </p>
+      {editing ? (
+        <form className="grid-form subpanel" onSubmit={saveProject} aria-busy={busy}>
+          <label htmlFor="overview-project-name">Nombre del proyecto</label>
+          <input
+            id="overview-project-name"
+            value={editName}
+            onChange={(event) => setEditName(event.target.value)}
+            required
+          />
+          <label htmlFor="overview-project-description">Descripción</label>
+          <input
+            id="overview-project-description"
+            value={editDescription}
+            onChange={(event) => setEditDescription(event.target.value)}
+          />
+          <button type="submit" disabled={busy}>
+            {busy ? "Guardando…" : "Guardar proyecto"}
+          </button>
+        </form>
+      ) : null}
+      {notice && (
+        <p role="status" className="hint">
+          {notice}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
 
       <section className="overview-section" aria-labelledby="overview-status-title">
         <h3 id="overview-status-title">Estado del proyecto</h3>

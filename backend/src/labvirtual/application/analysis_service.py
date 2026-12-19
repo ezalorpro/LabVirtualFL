@@ -18,18 +18,22 @@ from labvirtual.application.simulations import (
 )
 from labvirtual.domain.analysis import (
     AnalysisValidationError,
+    ClosedLoopSensitivityResult,
     FopdtModel,
     FrequencyResponse,
+    ParametricSweepResult,
     PidGains,
     PolesZeros,
     RootLocusResult,
     StabilityMargins,
     TuningResult,
+    closed_loop_sensitivities,
     cohen_coon,
     fit_fopdt_step,
     frequency_response,
     impulse_response,
     log_frequency_grid,
+    parametric_pid_sweep,
     poles_zeros,
     root_locus,
     stability_margins,
@@ -361,4 +365,59 @@ def manual_tuning_analysis(
         output_min=output_min,
         output_max=output_max,
         result=result,
+    )
+
+
+def closed_loop_analysis(
+    repository: Repository,
+    plant_id: str,
+    *,
+    kp: float,
+    ki: float = 0.0,
+    kd: float = 0.0,
+    min_frequency: float | None = None,
+    max_frequency: float | None = None,
+    points: int = 200,
+) -> ClosedLoopSensitivityResult:
+    plant = plant_from_record(get_plant(repository, plant_id))
+    return closed_loop_sensitivities(
+        plant,
+        kp=kp,
+        ki=ki,
+        kd=kd,
+        min_frequency=min_frequency,
+        max_frequency=max_frequency,
+        points=points,
+    )
+
+
+def parametric_sweep_analysis(
+    repository: Repository,
+    plant_id: str,
+    *,
+    parameter: str,
+    values: Sequence[float],
+    kp: float,
+    ki: float = 0.0,
+    kd: float = 0.0,
+    horizon: float,
+    step: float,
+    solver_options: Mapping[str, object] | None = None,
+    plant_realizer: PlantRealizer,
+    solver: ContinuousSolver | None,
+) -> ParametricSweepResult:
+    plant = plant_from_record(get_plant(repository, plant_id))
+    model = plant_realizer(plant)
+    options, _ = solver_options_from_dict(solver_options)
+    return parametric_pid_sweep(
+        model,
+        parameter=parameter,
+        values=values,
+        kp=kp,
+        ki=ki,
+        kd=kd,
+        horizon=horizon,
+        step=step,
+        solver=solver,
+        solver_options=options,
     )

@@ -9,11 +9,14 @@ import math
 from typing import Any
 
 from fastapi import APIRouter, Query, Request, Response
+from fastapi.responses import PlainTextResponse
 
 from labvirtual.api.schemas import (
+    ClosedLoopAnalysisRequest,
     ComparisonRequest,
     ControllerCreate,
     ControllerUpdate,
+    CoverageAuditRequest,
     DiscretizeRequest,
     ExampleInstantiateRequest,
     FuzzyEvaluateRequest,
@@ -22,7 +25,10 @@ from labvirtual.api.schemas import (
     FuzzySystemCreate,
     FuzzySystemUpdate,
     ManualTuningRequest,
+    MembershipConvertRequest,
     MembershipPreviewRequest,
+    ParametricSweepRequest,
+    PartitionGenerateRequest,
     PlantCreate,
     PlantUpdate,
     ProjectCreate,
@@ -34,14 +40,17 @@ from labvirtual.api.schemas import (
 from labvirtual.api.serializers import (
     analysis_run_dict,
     artifact_dict,
+    closed_loop_dict,
     comparison_dict,
     controller_dict,
+    coverage_audit_dict,
     evaluation_dict,
     frequency_response_dict,
     fuzzy_system_dict,
     fuzzy_system_summary,
     manual_tuning_dict,
     margins_dict,
+    parametric_sweep_dict,
     plant_dict,
     poles_zeros_dict,
     project_dict,
@@ -58,6 +67,7 @@ from labvirtual.application import (
     comparison_service,
     examples_service,
     fuzzy_exchange,
+    report_service,
     services,
     surface_service,
 )
@@ -70,7 +80,10 @@ from labvirtual.domain.fuzzy import (
     MamdaniSystem,
     MembershipKind,
     ValidationError,
+    audit_rule_coverage,
     build_engine,
+    convert_membership_parameters,
+    generate_uniform_partition,
     membership_array,
 )
 
@@ -871,6 +884,136 @@ def fuzzy_membership_preview(payload: MembershipPreviewRequest) -> dict[str, Any
         "points": payload.points,
         "terms": preview_terms,
     }
+
+
+@router.post("/fuzzy/generate-partition")
+def fuzzy_generate_partition(payload: PartitionGenerateRequest) -> dict[str, Any]:
+    """Genera una partición uniforme válida para una variable difusa."""
+
+    kind = MembershipKind(payload.kind)
+    terms = generate_uniform_partition(
+        payload.universe_min,
+        payload.universe_max,
+        payload.count,
+        kind,
+    )
+    return {
+        "terms": [
+            {
+                "label": term.label,
+                "kind": term.kind.value,
+                "parameters": list(term.parameters),
+            }
+            for term in terms
+        ]
+    }
+
+
+@router.post("/fuzzy/convert-membership")
+def fuzzy_convert_membership(payload: MembershipConvertRequest) -> dict[str, Any]:
+    """Sugiere parámetros válidos aproximados al cambiar el tipo de función de membresía."""
+
+    try:
+        source_kind = MembershipKind(payload.source_kind)
+    except ValueError as exc:
+        raise ValidationError(
+            f"Función de membresía origen desconocida: {payload.source_kind!r}.",
+            code="funcion_membresia_desconocida",
+        ) from exc
+    try:
+        target_kind = MembershipKind(payload.target_kind)
+    except ValueError as exc:
+        raise ValidationError(
+            f"Función de membresía destino desconocida: {payload.target_kind!r}.",
+            code="funcion_membresia_desconocida",
+        ) from exc
+    parameters, note = convert_membership_parameters(
+        source_kind,
+        payload.source_parameters,
+        target_kind,
+        payload.universe_min,
+        payload.universe_max,
+    )
+    return {
+        "target_kind": target_kind.value,
+        "parameters": list(parameters),
+        "note": note,
+    }
+
+
+@router.post("/fuzzy-systems/{fuzzy_system_id}/coverage-audit")
+def fuzzy_coverage_audit(
+    fuzzy_system_id: str,
+    payload: CoverageAuditRequest,
+    request: Request,
+) -> dict[str, Any]:
+    """Audita huecos de cobertura de reglas sobre una malla uniforme."""
+
+    record = services.get_fuzzy_system(_repository(request), fuzzy_system_id)
+    assert record.system is not None
+    result = audit_rule_coverage(record.system, samples_per_input=payload.samples_per_input)
+    return coverage_audit_dict(record.id, result)
+
+
+@router.post("/plants/{plant_id}/analysis/closed-loop")
+def plant_closed_loop_analysis(
+    plant_id: str,
+    payload: ClosedLoopAnalysisRequest,
+    request: Request,
+) -> dict[str, Any]:
+    """Calcula las sensibilidades Gang of Four (S, T, CS, PS) para lazo cerrado PID."""
+
+    result = analysis_service.closed_loop_analysis(
+        _repository(request),
+        plant_id,
+        kp=payload.kp,
+        ki=payload.ki,
+        kd=payload.kd,
+        min_frequency=payload.min_frequency,
+        max_frequency=payload.max_frequency,
+        points=payload.points,
+    )
+    return closed_loop_dict(plant_id, result)
+
+
+@router.post("/plants/{plant_id}/analysis/sweep")
+def plant_parametric_sweep(
+    plant_id: str,
+    payload: ParametricSweepRequest,
+    request: Request,
+) -> dict[str, Any]:
+    """Ejecuta un barrido paramétrico PID de 2 a 6 valores en el servidor."""
+
+    result = analysis_service.parametric_sweep_analysis(
+        _repository(request),
+        plant_id,
+        parameter=payload.parameter,
+        values=payload.values,
+        kp=payload.kp,
+        ki=payload.ki,
+        kd=payload.kd,
+        horizon=payload.horizon,
+        step=payload.step,
+        solver_options=payload.solver_options.model_dump(),
+        plant_realizer=_plant_realizer(request),
+        solver=request.app.state.solver,
+    )
+    return parametric_sweep_dict(plant_id, result)
+
+
+@router.get("/projects/{project_id}/report")
+def project_markdown_report(project_id: str, request: Request) -> PlainTextResponse:
+    """Exporta un informe técnico reproducible del proyecto en Markdown."""
+
+    filename, markdown = report_service.render_project_markdown_report(
+        _repository(request),
+        project_id,
+    )
+    return PlainTextResponse(
+        content=markdown,
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 # Controladores -----------------------------------------------------------------

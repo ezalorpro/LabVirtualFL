@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { ApiError, api, type Plant, type StepAnalysisResponse } from "../api";
 import { EmptyState, LoadingState } from "./Feedback";
+import ConfirmArchiveButton from "./ConfirmArchiveButton";
 import PlantVisual, { formatPolynomial } from "./PlantVisual";
 import SimplePlot, { type PlotSeries } from "./SimplePlot";
 
@@ -121,6 +122,21 @@ export default function PlantsPanel({ projectId, plants, onChanged }: Props) {
     () => plants.find((plant) => plant.id === selectedPlantId) ?? null,
     [plants, selectedPlantId],
   );
+
+  useEffect(() => {
+    previewRequestRef.current += 1;
+    resetForm();
+    setSelectedPlantId("");
+    setPreview(null);
+    setPreviewError(null);
+    setPreviewBusy(false);
+    setError(null);
+    setNotice(null);
+    setDiscretizePlantId("");
+    setDiscretizeName("");
+    setDiscretizeError(null);
+    setDiscretizeNotice(null);
+  }, [projectId]);
 
   useEffect(() => {
     if (!continuousPlants.some((plant) => plant.id === discretizePlantId)) {
@@ -398,6 +414,24 @@ export default function PlantsPanel({ projectId, plants, onChanged }: Props) {
                 >
                   Editar
                 </button>
+                <ConfirmArchiveButton
+                  label="Archivar"
+                  ariaLabel={`Archivar ${plant.name}`}
+                  disabled={busy}
+                  onConfirm={async () => {
+                    setError(null);
+                    try {
+                      await api.archivePlant(plant.id);
+                      await onChanged();
+                    } catch (caught) {
+                      setError(
+                        caught instanceof ApiError || caught instanceof Error
+                          ? caught.message
+                          : "No se pudo archivar la planta.",
+                      );
+                    }
+                  }}
+                />
               </div>
             </li>
           ))}
