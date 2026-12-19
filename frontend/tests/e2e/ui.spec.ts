@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { gotoApp } from "./helpers";
 
@@ -739,7 +740,9 @@ test("Corte 4: particiones, auditoría de cobertura, Gang of Four, barrido PID, 
   // 2. Classic tools: Root locus with open-loop zeros, Gang of Four, parametric sweep, create PID in 1 click
   await page.getByRole("button", { name: "Herramientas clásicas", exact: true }).click();
   await page.getByRole("button", { name: "Lugar de las raíces" }).click();
-  await expect(page.getByText("Ceros en lazo abierto")).toBeVisible();
+  await expect(
+    page.getByRole("listitem").filter({ hasText: "Ceros en lazo abierto" }),
+  ).toBeVisible();
 
   await page.getByRole("button", { name: "Calcular Gang of Four" }).click();
   await expect(page.getByText("Pico Ms = máx |S|")).toBeVisible();
@@ -817,4 +820,212 @@ test("Corte 4: particiones, auditoría de cobertura, Gang of Four, barrido PID, 
   await page.getByRole("button", { name: "Archivar Mamdani Hueco C4" }).click();
   await page.getByRole("group", { name: "Confirmar Archivar" }).getByRole("button", { name: "Confirmar" }).click();
   await expect(page.locator("#fuzzy-title + ul")).toHaveCount(0);
+});
+
+test("regresiones de revisión: partición con guardado, FAM multsalida, persistencia GoF/barrido, SVG, leyenda y layout 1000px", async ({
+  page,
+  request,
+}) => {
+  const projectName = `RegresionRev ${Date.now()}`;
+  const projectResponse = await request.post("/api/v1/projects", {
+    data: { name: projectName },
+  });
+  expect(projectResponse.ok()).toBeTruthy();
+  const projectId = ((await projectResponse.json()) as { id: string }).id;
+
+  const plantResponse = await request.post(`/api/v1/projects/${projectId}/plants`, {
+    data: {
+      name: "Planta Rev",
+      time_domain: "continuous",
+      numerator: [1],
+      denominator: [1, 1],
+    },
+  });
+  expect(plantResponse.ok()).toBeTruthy();
+
+  // RB-04 fixture: 2-input, 2-output Mamdani rule loaded into editor
+  const multiOutResponse = await request.post(
+    `/api/v1/projects/${projectId}/fuzzy-systems`,
+    {
+      data: {
+        name: "Mamdani Dual",
+        inference_type: "mamdani",
+        inputs: [
+          {
+            name: "error",
+            universe_min: -10,
+            universe_max: 10,
+            terms: [
+              { label: "neg", kind: "trimf", parameters: [-10, -10, 0] },
+              { label: "pos", kind: "trimf", parameters: [0, 10, 10] },
+            ],
+          },
+          {
+            name: "d_error",
+            universe_min: -10,
+            universe_max: 10,
+            terms: [
+              { label: "neg", kind: "trimf", parameters: [-10, -10, 0] },
+              { label: "pos", kind: "trimf", parameters: [0, 10, 10] },
+            ],
+          },
+        ],
+        outputs: [
+          {
+            name: "control",
+            universe_min: -5,
+            universe_max: 5,
+            defuzz_method: "centroid",
+            terms: [
+              { label: "low", kind: "trimf", parameters: [-5, -5, 0] },
+              { label: "high", kind: "trimf", parameters: [0, 5, 5] },
+            ],
+          },
+          {
+            name: "aux",
+            universe_min: -5,
+            universe_max: 5,
+            defuzz_method: "centroid",
+            terms: [
+              { label: "low", kind: "trimf", parameters: [-5, -5, 0] },
+              { label: "high", kind: "trimf", parameters: [0, 5, 5] },
+            ],
+          },
+        ],
+        rules: [
+          {
+            antecedents: [
+              { variable: "error", term: "neg" },
+              { variable: "d_error", term: "neg" },
+            ],
+            consequents: [
+              { variable: "control", term: "low", weight: 1 },
+              { variable: "aux", term: "high", weight: 1 },
+            ],
+          },
+        ],
+      },
+    },
+  );
+  expect(multiOutResponse.ok()).toBeTruthy();
+
+  await openProjectByName(page, projectName);
+
+  // RB-03: apply uniform partition 5 on default system and save successfully
+  await page.getByRole("button", { name: "Sistemas difusos", exact: true }).click();
+  await page
+    .getByRole("group", { name: /Partición uniforme para error/ })
+    .getByRole("button", { name: "Partición 5" })
+    .click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Partición uniforme de 5 términos" }),
+  ).toBeVisible();
+  await page.fill("#fuzzy-name", "Mamdani Particion 5");
+  await page.getByRole("button", { name: "Crear sistema difuso" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Sistema creado" }),
+  ).toBeVisible();
+
+  // RB-04: clearing control cell on 2-output rule in FAM keeps rule & aux consequent
+  await page
+    .locator("#fuzzy-title + ul li", { hasText: "Mamdani Dual" })
+    .getByRole("button", { name: "Editar" })
+    .click();
+  await page.getByRole("button", { name: "Matriz FAM 2D" }).click();
+  await page
+    .getByLabel("Si error es neg y d_error es neg entonces control")
+    .selectOption("");
+  await page.selectOption("#fam-output", "aux");
+  await expect(
+    page.getByLabel("Si error es neg y d_error es neg entonces aux"),
+  ).toHaveValue("high");
+
+  // RB-05: save Gang of Four and Parametric sweep + RM-02 SVG export + RM-07 hide all series
+  await page.getByRole("button", { name: "Herramientas clásicas", exact: true }).click();
+  await page.fill("#classic-save-name", "GoF Rev");
+  await page.getByRole("button", { name: "Calcular Gang of Four" }).click();
+  await page.getByRole("button", { name: "Guardar Gang of Four" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "guardado en el proyecto" }),
+  ).toBeVisible();
+
+  const svgDownloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "SVG" }).first().click();
+  const svgDownload = await svgDownloadPromise;
+  const svgPath = await svgDownload.path();
+  expect(svgPath).toBeTruthy();
+  const svgContent = readFileSync(svgPath as string, "utf-8");
+  expect(svgContent).toContain("<style");
+  expect(svgContent).toMatch(/<rect width="100%" height="100%" fill="[^"]+"/);
+  expect(svgContent).not.toContain("var(--");
+
+  // RM-05: theme toggle accessible name includes visible text
+  const themeBtn = page.getByRole("button", { name: /Cambiar tema visual/ });
+  const themeAria = await themeBtn.getAttribute("aria-label");
+  expect(themeAria).toMatch(/^(Oscuro IDE|Claro Aula) — Cambiar tema visual$/);
+
+  // RM-06: Root locus accessible description includes poles, zeros, roots, branches, branch points
+  await page.getByRole("button", { name: "Lugar de las raíces" }).click();
+  await expect(
+    page.getByRole("listitem").filter({ hasText: "Polos en lazo abierto" }),
+  ).toBeVisible();
+  const descText = await page.locator("#panel-clasicas .result-box .plot-svg desc").textContent();
+  expect(descText).toContain("polos");
+  expect(descText).toContain("ceros");
+  expect(descText).toContain("raíces");
+  expect(descText).toContain("ramas");
+  expect(descText).toContain("puntos de bifurcación");
+  await page.getByRole("button", { name: "Calcular Gang of Four" }).click();
+
+  const legendButtons = page.locator(".result-box .legend-toggle");
+  const legendCount = await legendButtons.count();
+  expect(legendCount).toBeGreaterThan(0);
+  for (let i = 0; i < legendCount; i += 1) {
+    await legendButtons.nth(i).click();
+  }
+  await expect(page.locator(".result-box .plot-series")).toHaveCount(0);
+  await expect(page.getByText("Todas las series están ocultas")).toBeVisible();
+
+  await page.fill("#classic-save-name", "Barrido Rev");
+  await page.getByRole("button", { name: "Ejecutar barrido" }).click();
+  await page.getByRole("button", { name: "Guardar barrido paramétrico" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Análisis guardados" }),
+  ).toBeVisible();
+  await expect(page.getByText("GoF Rev")).toBeVisible();
+  await expect(page.getByText("Barrido Rev")).toBeVisible();
+
+  // RM-03 async race: switching project during startEditing must not overwrite new project editor
+  const projectNameB = `RegresionRevB ${Date.now()}`;
+  const projectBResponse = await request.post("/api/v1/projects", {
+    data: { name: projectNameB },
+  });
+  expect(projectBResponse.ok()).toBeTruthy();
+  await page.reload();
+  await expect(page.locator("#project-select option", { hasText: projectName })).toHaveCount(1);
+  await expect(page.locator("#project-select option", { hasText: projectNameB })).toHaveCount(1);
+  await page.selectOption("#project-select", { label: projectName });
+  await page.getByRole("button", { name: "Sistemas difusos", exact: true }).click();
+  await page.route("**/api/v1/fuzzy-systems/*", async (route) => {
+    if (route.request().method() === "GET") {
+      await delay(400);
+    }
+    await route.continue();
+  });
+  await page
+    .locator("#fuzzy-title + ul li", { hasText: "Mamdani Dual" })
+    .getByRole("button", { name: "Editar" })
+    .click();
+  await page.selectOption("#project-select", { label: projectNameB });
+  await delay(600);
+  await page.unroute("**/api/v1/fuzzy-systems/*");
+  await expect(page.locator("#fuzzy-name")).toHaveValue("Controlador Mamdani");
+
+  // RM-01: responsive 1000x800 with collapsed explorer uses 2 columns, not 3
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await page.getByRole("button", { name: "Alternar explorador" }).click();
+  const columns = await page
+    .locator(".workbench-body.no-explorer")
+    .evaluate((el) => window.getComputedStyle(el).gridTemplateColumns.split(" ").length);
+  expect(columns).toBe(2);
 });

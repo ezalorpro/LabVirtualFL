@@ -89,12 +89,12 @@ Se revisaron para comprobar que no quedaba ninguno abierto fuera del `README.md`
 | Comparación 2–4 con superposición y exportación | Sí | — | Sí (`download=true`, `format=json|csv`) | Sí (gráfica + descargas) | Backend + E2E |
 | Controladores híbridos | Sí (bloques + motor difuso) | Sí (definición + enlaces) | Sí | Sí (editor de bloques/plantillas) | Backend + E2E |
 | Bloques de sensor/actuador | Sí (ganancia, sesgo, filtro, saturación) | Sí (instantánea del escenario) | Sí | Sí | Backend + E2E parcial (actuador) |
-| Pruebas UI automatizadas | — | — | — | — | Playwright + axe (10 pruebas E2E) |
+| Pruebas UI automatizadas | — | — | — | — | Playwright + axe (15 pruebas E2E) |
 
 ## Estado final
 
 - **Fase 3:** cobertura funcional cerrada y verificada; los únicos elementos abiertos son los bloqueos externos B-01, B-02 y B-03.
 - **Fase 4:** cerrada el 2026-12-17 conforme a la ADR 0008 con enfoque incremental; queda como limitación declarada la validación con personas usuarias y lector de pantalla real, a completar en la Fase 5.
-- **Pruebas:** 279 pruebas de backend en `backend/tests` y 10 pruebas de UI en `frontend/tests/e2e`; la suite completa de backend, las compuertas de calidad y la suite E2E están documentadas en `docs/agent-handoff.md`, `docs/fase3-pruebas-ui.md` y `docs/fase4-mejora-ui-ux.md`.
+- **Pruebas:** 301 pruebas de backend en `backend/tests` y 15 pruebas de UI en `frontend/tests/e2e`; la suite completa de backend, las compuertas de calidad y la suite E2E están documentadas en `docs/agent-handoff.md`, `docs/fase3-pruebas-ui.md` y `docs/fase4-mejora-ui-ux.md`.
 - **Consola Jupyter de `Main Console`:** sigue completamente excluida (ADR 0002); no se reevaluó como pendiente.
 - **Plantas no lineales:** no forman parte del alcance de la versión 1.0 descrita en el plan maestro; no se registran como pendiente abierto.

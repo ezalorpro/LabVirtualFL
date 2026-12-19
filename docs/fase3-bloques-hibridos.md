@@ -7,7 +7,7 @@
 
 Se sustituye el esquema numerado del legado por una composición de bloques con identificadores y fuentes nombradas. La definición persistida de un controlador `kind = "hybrid"` es un objeto con `blocks` (lista ordenada) y `output` (id del bloque que entrega la señal de control).
 
-Fuentes base disponibles en cualquier bloque: `error`, `reference`, `output` (salida medida/condicionada) y `plant_output` (salida física de la planta). Cada bloque puede usar como entrada una fuente base o la salida de un bloque anterior de la lista; las referencias hacia bloques posteriores o inexistentes se rechazan con `fuente_bloque_inexistente`. Los identificadores no pueden repetirse ni llamarse como una fuente base (`bloque_duplicado`).
+Fuentes base disponibles en cualquier bloque: `error`, `reference`, `output` (salida medida/condicionada), `measured_output` (alias de la salida medida/condicionada) y `plant_output` (salida física de la planta). Cada bloque puede usar como entrada una fuente base o la salida de un bloque anterior de la lista; las referencias hacia bloques posteriores o inexistentes se rechazan con `fuente_bloque_inexistente`. Los identificadores no pueden repetirse ni llamarse como una fuente base (`bloque_duplicado`).
 
 Tipos de bloque implementados en `domain/control/blocks.py`:
 

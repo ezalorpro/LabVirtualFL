@@ -1,7 +1,7 @@
 # Handoff para la próxima sesión
 
-- **Última actualización:** 2026-12-18
-- **Estado:** Fase 0 cerrada (M0); Fase 1 cerrada con brecha declarada de licencias; Fase 2 implementada; **Fase 3 cerrada funcionalmente salvo tres bloqueos externos**; **Fase 4 · Mejora de UI/UX cerrada** (ADR 0008); **Cortes 1, 2, 3 y 4 del rediseño Workbench IDE, ampliación de ingeniería y auditoría integral de bugs/coherencia (ADR 0012) completados y verificados (Cortes 3–4 y auditoría sin commit todavía sobre `edb58b6`)**.
+- **Última actualización:** 2026-12-19
+- **Estado:** Fase 0 cerrada (M0); Fase 1 cerrada con brecha declarada de licencias; Fase 2 implementada; **Fase 3 cerrada funcionalmente salvo tres bloqueos externos**; **Fase 4 · Mejora de UI/UX cerrada** (ADR 0008); **Cortes 1–4 del rediseño Workbench IDE y ampliación de ingeniería (ADR 0012) confirmados (`b33a482`–`1072e94`); correcciones de la revisión externa (RB-01..RB-05 y RM-01..RM-08) aplicadas y verificadas (sin commit sobre `1072e94`)**.
 - **Repositorio:** entorno contenedor; dominio difuso Mamdani/TSK, control, simulación y análisis clásico; persistencia SQLite/Alembic; API REST `/api/v1`; trabajador con cola; artefactos CSV/JSON; respaldo/restauración; UI React; pruebas de backend y E2E con Playwright.
 - **Último commit:** comprobar con `git log -1` (la tarea de cierre se confirma con un commit propio).
 - **Guía operativa obligatoria:** [AGENTS.md](../AGENTS.md)
@@ -102,7 +102,14 @@ Ninguno de los tres bloqueos impide avanzar a la Fase 5.
      - `./scripts/quality.sh`: Ruff check limpio, `114 files already formatted`, mypy estricto `Success: no issues found in 75 source files`, **`294 passed, 1 warning`** (`20.54s`) y `tsc -b && vite build` correcto (`2.84s`).
      - `./scripts/test-ui.sh`: **`14 passed`** (`1.7m`, Playwright + axe-core en temas `dark` y `light`).
      - Stack levantado en `http://127.0.0.1:15173` y `http://127.0.0.1:18080/health`.
-6. **Pendiente:** decisión explícita del usuario sobre licencia del proyecto y selección exacta de archivos de tesis para desbloquear B-01/B-02/B-03 (no se han copiado archivos del legado) y confirmación de los cambios de Cortes 3–4 + auditoría en commit (sobre `edb58b6`).
+6. **Revisión externa resuelta (2026-12-19, sobre `1072e94`):**
+   - **Bloqueantes (RB-01..RB-05):** validación `seed >= 0` y rechazo de booleanos para `sensor_noise` en API (`NoiseIn`) y dominio (`runner.py`) + `min="0"` en UI; métricas transitorias calculadas únicamente para `StepReference` desde `step_time` (en referencias no escalón las cuatro devuelven `null`/`None`; en escalón, `overshoot_percent` devuelve `0.0` sin sobreimpulso, `peak_time` devuelve `null` si no existe pico con sobreimpulso, `rise_time` devuelve `null` si no cruza el 90 % y `settling_time_2pct` devuelve `null` si no termina dentro de la banda del 2 %), actualizando tipos/UI/CSV/informe; remapeo atómico de referencias de reglas en `applyUniformPartition` (`FuzzySystemsPanel.tsx`); preservación de consecuentes de otras salidas al limpiar celdas en `FamMatrixEditor.tsx`; persistencia y descarga (`?save=true&name=...&download=true`) para `closed_loop` y `parametric_sweep` conforme a ADR 0010.
+   - **Menores y residuales (RM-01..RM-08):** regla de 2 columnas para `.workbench-body.no-explorer` en `@media (max-width: 1200px)` (`styles.css`); `<style>` incrustado con variables resueltas y `<rect width="100%" height="100%" fill="...">` en `SimplePlot.exportSvg()` para legibilidad en tema oscuro fuera de la app; reseteo completo de `editor` e importación, filtro `projectFuzzySystems` por `projectId` y guardia `activeProjectIdRef` en `startEditing`/`applyUniformPartition`/`handleTermKindChange` (`FuzzySystemsPanel.tsx`); WCAG 2.5.3 Label in Name en `ProjectBar.tsx`; `<desc>` actualizado en `RootLocusPlot.tsx`; soporte de leyenda con todas las series ocultas sin restaurarlas ni ocultar controles (`SimplePlot.tsx`); pruebas de regresión en `test_audit_regressions.py`, `test_analysis_persistence.py` y `ui.spec.ts` (incluye fondo SVG, carrera asíncrona de edición, RM-05/RM-06 y horizonte `30 s` en `test_extended_step_metrics_on_underdamped_plant`); sincronización documental en `README.md`, `docs/fase1-simulacion.md`, `docs/fase3-bloques-hibridos.md`, `docs/fase3-analisis-persistidos.md`, `docs/fase3-pruebas-ui.md`, `docs/fase4-mejora-ui-ux.md`, `docs/inventario-pendientes.md`, `docs/revision-funcionalidades-legado.md` y este handoff.
+   - **Decisiones de diseño aplicadas (2026-12-19):** `control_tv` medido sobre `control` (salida del controlador, sin ruido de perturbación de entrada); `PulseReference` exige `period > duration` cuando `period` no es nulo (en dominio, `reference_from_dict`, `ReferenceIn` y UI); `SIMULATION_SEMANTICS_VERSION` incrementado a `1.1.0`; e informe Markdown ampliado con la sección `## 5. Análisis y sintonizaciones guardados` (resumen condensado, artefacto/SHA-256 y escape de tablas).
+   - **Verificación real (2026-12-19):**
+     - `./scripts/quality.sh`: Ruff check limpio, `114 files already formatted`, mypy estricto `Success: no issues found in 75 source files`, **`301 passed, 1 warning`** (`9.24s`) y `tsc -b && vite build` correcto (`1.12s`).
+     - `./scripts/test-ui.sh`: **`15 passed`** (Playwright + axe-core en temas `dark` y `light`).
+7. **Pendiente:** decisión explícita del usuario sobre licencia del proyecto y selección exacta de archivos de tesis para desbloquear B-01/B-02/B-03 (no se han copiado archivos del legado) y confirmación de las correcciones en commit (sobre `1072e94`).
 
 ## Documentación de las etapas
 
@@ -164,12 +171,12 @@ curl http://127.0.0.1:15173/
 ./scripts/compose.sh --profile e2e run --rm --no-deps e2e pnpm exec playwright test
 ```
 
-Resultados de la última verificación del cierre:
+Resultados de la última verificación del cierre (2026-12-19):
 
-- **Backend:** `279 passed` en `backend/tests` (incluye `test_api_membership_preview.py`).
+- **Backend:** `301 passed` en `backend/tests` (incluye `test_corte4_improvements.py`, `test_audit_regressions.py`, persistencia de `closed_loop`/`parametric_sweep`, `SIMULATION_SEMANTICS_VERSION = 1.1.0`, `control_tv`, `PulseReference` e informe Markdown con análisis guardados).
 - **Frontend:** `pnpm build` correcto (TypeScript estricto + Vite).
-- **Compuertas:** Ruff check/formato y mypy estricto sin errores; `scripts/quality.sh` ejecuta lo mismo dentro de contenedores.
-- **UI E2E (cierre de Fase 4 y ampliaciones visuales):** `10 passed` con Playwright y axe en el stack Compose con Podman sin root; verificado también el arranque manual, la revisión visual en escritorio/móvil y la conectividad `frontend:5173`/`api:18080`.
+- **Compuertas:** Ruff check/formato (`114 files already formatted`) y mypy estricto (`75 source files`) sin errores; `scripts/quality.sh` ejecuta lo mismo dentro de contenedores.
+- **UI E2E:** `15 passed` con Playwright y axe en el stack Compose (temas oscuro y claro, Workbench IDE, Corte 3, Corte 4 y regresiones RB-03/04/05 + RM-01/02/07); verificado también el arranque manual y la conectividad `frontend:5173`/`api:18080`.
 - **Migraciones:** la migración nueva `f3a9c2b7d1e4` se aplica al arrancar y está cubierta por `test_migrations.py`.
 
 Notas operativas:

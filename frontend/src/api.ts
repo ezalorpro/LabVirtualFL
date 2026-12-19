@@ -144,7 +144,7 @@ export type SimulationResultPayload = {
   horizon: number;
   step: number;
   engine_versions: [string, string][];
-  metrics: Record<string, number>;
+  metrics: Record<string, number | null>;
   diagnostics: string[];
   time: number[];
   reference: number[];
@@ -300,7 +300,7 @@ export type ManualTuningResponse = {
   control: number[];
   applied_control: number[];
   state: number[][];
-  metrics: Record<string, number>;
+  metrics: Record<string, number | null>;
   diagnostics: string[];
   engine_versions: string[][];
   simulation_version: string;
@@ -350,6 +350,7 @@ export type ClosedLoopResponse = {
   kp: number;
   ki: number;
   kd: number;
+  saved_analysis?: SavedAnalysisSummary;
 };
 
 export type ParametricSweepRun = {
@@ -357,7 +358,7 @@ export type ParametricSweepRun = {
   time: number[];
   output: number[];
   applied_control: number[];
-  metrics: Record<string, number>;
+  metrics: Record<string, number | null>;
 };
 
 export type ParametricSweepResponse = {
@@ -365,6 +366,7 @@ export type ParametricSweepResponse = {
   parameter: "kp" | "ki" | "kd";
   values: number[];
   runs: ParametricSweepRun[];
+  saved_analysis?: SavedAnalysisSummary;
 };
 
 export type FuzzyExportPreview = {
@@ -411,7 +413,7 @@ export type ComparisonSimulation = {
   solver: Record<string, unknown>;
   scenario: Record<string, unknown>;
   sample_count: number;
-  metrics: Record<string, number>;
+  metrics: Record<string, number | null>;
   series: {
     time: number[];
     reference: number[];
@@ -742,16 +744,30 @@ export const api = {
       `/api/v1/plants/${plantId}/analysis/root-locus${suffix}`,
     );
   },
-  getPlantClosedLoop: (plantId: string, body: Record<string, unknown>) =>
-    request<ClosedLoopResponse>(`/api/v1/plants/${plantId}/analysis/closed-loop`, {
-      method: "POST",
-      body: JSON.stringify(body),
-    }),
-  runPlantSweep: (plantId: string, body: Record<string, unknown>) =>
-    request<ParametricSweepResponse>(`/api/v1/plants/${plantId}/analysis/sweep`, {
-      method: "POST",
-      body: JSON.stringify(body),
-    }),
+  getPlantClosedLoop: (
+    plantId: string,
+    body: Record<string, unknown>,
+    saveName?: string | null,
+  ) =>
+    request<ClosedLoopResponse>(
+      `/api/v1/plants/${plantId}/analysis/closed-loop${saveSuffix(saveName)}`,
+      {
+        method: "POST",
+        body: JSON.stringify(body),
+      },
+    ),
+  runPlantSweep: (
+    plantId: string,
+    body: Record<string, unknown>,
+    saveName?: string | null,
+  ) =>
+    request<ParametricSweepResponse>(
+      `/api/v1/plants/${plantId}/analysis/sweep${saveSuffix(saveName)}`,
+      {
+        method: "POST",
+        body: JSON.stringify(body),
+      },
+    ),
   generatePartition: (body: {
     universe_min: number;
     universe_max: number;

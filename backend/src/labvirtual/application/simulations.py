@@ -732,6 +732,13 @@ def reference_from_dict(raw: Mapping[str, Any]) -> ReferenceModel:
                         code="referencia_invalida",
                         context={"period": period_opt},
                     )
+                if period_opt <= duration:
+                    raise SimulationValidationError(
+                        "El periodo del tren de pulsos debe ser estrictamente mayor "
+                        "que la duración.",
+                        code="referencia_invalida",
+                        context={"period": period_opt, "duration": duration},
+                    )
             return PulseReference(
                 initial_value=initial,
                 pulse_value=pulse_value,

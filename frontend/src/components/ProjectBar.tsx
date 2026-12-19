@@ -159,7 +159,11 @@ export default function ProjectBar({
           <button
             type="button"
             className="button-xs topbar-toggle"
-            aria-label="Cambiar tema visual"
+            aria-label={
+              theme === "dark"
+                ? "Oscuro IDE — Cambiar tema visual"
+                : "Claro Aula — Cambiar tema visual"
+            }
             aria-pressed={theme === "light"}
             onClick={onToggleTheme}
             title={theme === "dark" ? "Cambiar a Claro Aula" : "Cambiar a Oscuro IDE"}

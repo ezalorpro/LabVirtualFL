@@ -10,7 +10,7 @@ Los análisis y sintonizaciones pueden guardarse como registros del proyecto, ad
 | Campo | Uso |
 |---|---|
 | `id`, `project_id`, `plant_id` | Identidad y trazabilidad; `plant_id` usa `ON DELETE SET NULL` |
-| `kind` | `frequency`, `margins`, `poles_zeros`, `root_locus`, `step`, `impulse`, `tuning` o `manual_tuning` |
+| `kind` | `frequency`, `margins`, `poles_zeros`, `root_locus`, `step`, `impulse`, `tuning`, `manual_tuning`, `closed_loop` o `parametric_sweep` |
 | `name` | Nombre opcional; si falta, la UI muestra el tipo |
 | `parameters_json` | Parámetros efectivos de la petición |
 | `result_json` | Resultado completo con el mismo formato que la respuesta del endpoint |
@@ -31,6 +31,8 @@ El artefacto se escribe con escritura atómica en `<artifacts_dir>/<project_id>/
   - `POST /plants/{id}/analysis/impulse`
   - `POST /plants/{id}/tuning`
   - `POST /plants/{id}/tuning/manual`
+  - `POST /plants/{id}/analysis/closed-loop`
+  - `POST /plants/{id}/analysis/sweep`
 - Con `save=true`, la respuesta conserva su contenido y añade `saved_analysis` con id, tipo, nombre, parámetros, versión, fecha y metadatos del artefacto. También es compatible con `download=true`: el archivo descargado incluye el campo `saved_analysis`.
 - Consulta:
   - `GET /api/v1/projects/{id}/analyses`: lista los análisis del proyecto sin el resultado completo.
@@ -43,7 +45,7 @@ El artefacto se escribe con escritura atómica en `<artifacts_dir>/<project_id>/
 «Herramientas clásicas» añade:
 
 - campo «Nombre para guardar análisis (opcional)»;
-- un botón «Guardar…» en cada resultado (frecuencia, márgenes, polos/ceros, lugar de raíces, escalón, impulso, sintonización y ajuste manual) que repite la petición con `save=true` usando los parámetros del último cálculo;
+- un botón «Guardar…» en cada resultado (frecuencia, márgenes, polos/ceros, lugar de raíces, escalón, impulso, sintonización, ajuste manual, Gang of Four y barrido paramétrico) que repite la petición con `save=true` usando los parámetros del último cálculo;
 - sección «Análisis guardados» con tipo, nombre, motor, fecha y enlace de descarga del JSON.
 
 La UI no recalcula ni modifica expresiones: el servidor valida, ejecuta, serializa y persiste. Un fallo de guardado se muestra en español sin perder el resultado ya mostrado.

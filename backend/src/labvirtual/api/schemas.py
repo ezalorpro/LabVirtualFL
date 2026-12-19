@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class RequestModel(BaseModel):
@@ -177,6 +177,17 @@ class ReferenceIn(RequestModel):
     duration: float = 1.0
     period: float | None = None
 
+    @model_validator(mode="after")
+    def _validate_pulse_window(self) -> ReferenceIn:
+        if self.kind == "pulse":
+            if self.duration <= 0.0:
+                raise ValueError("La duración del pulso debe ser positiva.")
+            if self.period is not None and self.period <= self.duration:
+                raise ValueError(
+                    "El periodo del tren de pulsos debe ser estrictamente mayor que la duración."
+                )
+        return self
+
 
 class DisturbanceIn(RequestModel):
     amplitude: float = 0.0
@@ -187,7 +198,14 @@ class DisturbanceIn(RequestModel):
 
 class NoiseIn(RequestModel):
     std: float = Field(default=0.0, ge=0.0)
-    seed: int = 0
+    seed: int = Field(default=0, ge=0)
+
+    @field_validator("seed", mode="before")
+    @classmethod
+    def _reject_bool_seed(cls, value: object) -> object:
+        if isinstance(value, bool):
+            raise ValueError("La semilla del ruido debe ser un entero no negativo.")
+        return value
 
 
 class SolverOptionsIn(RequestModel):

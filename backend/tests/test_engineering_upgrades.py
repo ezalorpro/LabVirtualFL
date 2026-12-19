@@ -94,7 +94,7 @@ def test_extended_step_metrics_on_underdamped_plant() -> None:
         plant=plant,
         controller=PidController(kp=2.0, ki=1.0, kd=0.0),
         reference=StepReference(initial_value=0.0, final_value=1.0, step_time=0.0),
-        horizon=12.0,
+        horizon=30.0,
         step=0.05,
     )
     result = simulate(scenario, SciPyLinearSolver())
@@ -112,12 +112,19 @@ def test_extended_step_metrics_on_underdamped_plant() -> None:
         "settling_time_2pct",
     }
     assert set(result.metrics) == expected_keys
-    assert result.metrics["overshoot_percent"] > 5.0
-    assert result.metrics["peak_time"] > 0.0
-    assert result.metrics["rise_time"] > 0.0
-    assert result.metrics["settling_time_2pct"] > 0.0
-    assert result.metrics["itae"] > 0.0
-    assert result.metrics["control_tv"] > 0.0
+    overshoot = result.metrics["overshoot_percent"]
+    peak_time = result.metrics["peak_time"]
+    rise_time = result.metrics["rise_time"]
+    settling_time = result.metrics["settling_time_2pct"]
+    itae = result.metrics["itae"]
+    control_tv = result.metrics["control_tv"]
+    assert overshoot is not None and overshoot > 5.0
+    assert peak_time is not None and peak_time > 0.0
+    assert rise_time is not None and rise_time > 0.0
+    assert settling_time is not None and 0.0 < settling_time < 30.0
+    assert abs(result.output[-1] - 1.0) <= 0.02
+    assert itae is not None and itae > 0.0
+    assert control_tv is not None and control_tv > 0.0
     assert result.metrics["steady_state_error"] == pytest.approx(1.0 - result.output[-1], abs=1e-12)
 
 

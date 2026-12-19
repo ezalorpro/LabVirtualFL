@@ -216,6 +216,22 @@ export default function SimulationsPanel({
               filter_time_constant: tau.trim() === "" ? null : Number(tau),
             }
           : null;
+      if (referenceKind === "pulse") {
+        const durationValue = Number(pulseDuration);
+        if (!Number.isFinite(durationValue) || durationValue <= 0) {
+          setError("La duración del pulso debe ser un número positivo.");
+          setBusy(false);
+          return;
+        }
+        if (pulsePeriod.trim() !== "") {
+          const periodValue = Number(pulsePeriod);
+          if (!Number.isFinite(periodValue) || periodValue <= durationValue) {
+            setError("El periodo del pulso debe ser estrictamente mayor que la duración.");
+            setBusy(false);
+            return;
+          }
+        }
+      }
       const referencePayload =
         referenceKind === "step"
           ? {
@@ -255,10 +271,18 @@ export default function SimulationsPanel({
             target: disturbanceTarget,
           }
         : null;
+      if (noiseEnabled) {
+        const parsedSeed = Number(noiseSeed);
+        if (!Number.isInteger(parsedSeed) || parsedSeed < 0) {
+          setError("La semilla del ruido debe ser un número entero mayor o igual que 0.");
+          setBusy(false);
+          return;
+        }
+      }
       const noisePayload = noiseEnabled
         ? {
             std: Number(noiseStd),
-            seed: Math.round(Number(noiseSeed)),
+            seed: Number(noiseSeed),
           }
         : null;
       const created = await api.createSimulation(projectId, {
@@ -810,6 +834,7 @@ export default function SimulationsPanel({
                 id="noise-seed"
                 type="number"
                 step="1"
+                min="0"
                 value={noiseSeed}
                 onChange={(event) => setNoiseSeed(event.target.value)}
               />
@@ -1032,7 +1057,11 @@ export default function SimulationsPanel({
                 {Object.entries(result.result.metrics).map(([key, value]) => (
                   <div key={key}>
                     <dt>{METRIC_LABELS[key] ?? key}</dt>
-                    <dd>{Number.isFinite(value) ? value.toFixed(6) : "—"}</dd>
+                    <dd>
+                      {typeof value === "number" && Number.isFinite(value)
+                        ? value.toFixed(6)
+                        : "—"}
+                    </dd>
                   </div>
                 ))}
               </dl>

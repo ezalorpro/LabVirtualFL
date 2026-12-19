@@ -132,6 +132,10 @@ export default function ClassicToolsPanel({
   const [lastImpulseBody, setLastImpulseBody] = useState<Record<string, unknown> | null>(null);
   const [lastTuningBody, setLastTuningBody] = useState<Record<string, unknown> | null>(null);
   const [lastManualBody, setLastManualBody] = useState<Record<string, unknown> | null>(null);
+  const [lastClosedLoopBody, setLastClosedLoopBody] = useState<Record<string, unknown> | null>(
+    null,
+  );
+  const [lastSweepBody, setLastSweepBody] = useState<Record<string, unknown> | null>(null);
   const [saveName, setSaveName] = useState("");
   const [savedAnalyses, setSavedAnalyses] = useState<SavedAnalysisSummary[]>([]);
   const [savedLoading, setSavedLoading] = useState(false);
@@ -159,6 +163,8 @@ export default function ClassicToolsPanel({
     setManualResult(null);
     setClosedLoop(null);
     setSweepResult(null);
+    setLastClosedLoopBody(null);
+    setLastSweepBody(null);
     setError(null);
     setMessage(null);
     setActiveResult(null);
@@ -336,14 +342,15 @@ export default function ClassicToolsPanel({
 
   async function analyzeClosedLoop(event: FormEvent) {
     event.preventDefault();
+    const body: Record<string, unknown> = {
+      kp: Number(clKp),
+      ki: Number(clKi),
+      kd: Number(clKd),
+      ...frequencyParams(),
+    };
+    setLastClosedLoopBody(body);
     await run(
-      () =>
-        api.getPlantClosedLoop(plantId, {
-          kp: Number(clKp),
-          ki: Number(clKi),
-          kd: Number(clKd),
-          ...frequencyParams(),
-        }),
+      () => api.getPlantClosedLoop(plantId, body),
       setClosedLoop,
       "Sensibilidades en lazo cerrado",
       "closed_loop",
@@ -361,17 +368,18 @@ export default function ClassicToolsPanel({
       setError("El barrido requiere entre 2 y 6 valores numéricos separados por comas.");
       return;
     }
+    const body: Record<string, unknown> = {
+      parameter: sweepParam,
+      values: parsed,
+      kp: Number(clKp),
+      ki: Number(clKi),
+      kd: Number(clKd),
+      horizon: Number(sweepHorizon),
+      step: Number(sweepStep),
+    };
+    setLastSweepBody(body);
     await run(
-      () =>
-        api.runPlantSweep(plantId, {
-          parameter: sweepParam,
-          values: parsed,
-          kp: Number(clKp),
-          ki: Number(clKi),
-          kd: Number(clKd),
-          horizon: Number(sweepHorizon),
-          step: Number(sweepStep),
-        }),
+      () => api.runPlantSweep(plantId, body),
       setSweepResult,
       "Barrido paramétrico PID",
       "sweep",
@@ -1764,6 +1772,34 @@ export default function ClassicToolsPanel({
           aria-label="Resultado: sensibilidades en lazo cerrado"
         >
           <h3>Sensibilidades (S, T, CS, PS)</h3>
+          <div className="button-row">
+            <button
+              type="button"
+              disabled={lastClosedLoopBody === null}
+              onClick={() =>
+                void downloadResult(
+                  `/api/v1/plants/${plantId}/analysis/closed-loop?download=true`,
+                  lastClosedLoopBody ?? {},
+                )
+              }
+            >
+              Descargar JSON Gang of Four
+            </button>
+            <button
+              type="button"
+              disabled={busy || lastClosedLoopBody === null}
+              onClick={() =>
+                void saveAnalysis(
+                  (name) => api.getPlantClosedLoop(plantId, lastClosedLoopBody ?? {}, name),
+                  setClosedLoop,
+                  "Sensibilidades en lazo cerrado",
+                  "closed_loop",
+                )
+              }
+            >
+              Guardar Gang of Four
+            </button>
+          </div>
           <dl className="metrics-list">
             <div>
               <dt>Pico Ms = máx |S|</dt>
@@ -1855,6 +1891,34 @@ export default function ClassicToolsPanel({
           aria-label="Resultado: barrido paramétrico PID"
         >
           <h3>Barrido de {sweepResult.parameter}</h3>
+          <div className="button-row">
+            <button
+              type="button"
+              disabled={lastSweepBody === null}
+              onClick={() =>
+                void downloadResult(
+                  `/api/v1/plants/${plantId}/analysis/sweep?download=true`,
+                  lastSweepBody ?? {},
+                )
+              }
+            >
+              Descargar JSON del barrido
+            </button>
+            <button
+              type="button"
+              disabled={busy || lastSweepBody === null}
+              onClick={() =>
+                void saveAnalysis(
+                  (name) => api.runPlantSweep(plantId, lastSweepBody ?? {}, name),
+                  setSweepResult,
+                  "Barrido paramétrico PID",
+                  "sweep",
+                )
+              }
+            >
+              Guardar barrido paramétrico
+            </button>
+          </div>
           <SimplePlot
             title={`Barrido paramétrico · ${sweepResult.parameter}`}
             description="Familia de respuestas al escalón variando el parámetro seleccionado."

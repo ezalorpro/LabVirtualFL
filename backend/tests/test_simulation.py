@@ -357,7 +357,7 @@ def test_simulation_result_metrics_and_immutability() -> None:
     assert result.metrics["final_output"] == pytest.approx(1.0)
     with pytest.raises(TypeError):
         result.metrics["iae"] = 0.0  # type: ignore[index]
-    assert result.simulation_version == "1.0.0"
+    assert result.simulation_version == "1.1.0"
 
 
 def test_simulation_validation_errors_are_explicit() -> None:

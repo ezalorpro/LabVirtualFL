@@ -172,7 +172,10 @@ def _comparison_csv(payload: dict[str, Any]) -> str:
                 controls[index] if index < len(controls) else "",
                 applied[index] if index < len(applied) else "",
             ]
-            row.extend(metrics.get(metric, "") for metric in metric_names)
+            row.extend(
+                "" if metrics.get(metric) is None else metrics.get(metric)
+                for metric in metric_names
+            )
             writer.writerow(row)
     return buffer.getvalue()
 
@@ -955,14 +958,18 @@ def fuzzy_coverage_audit(
     return coverage_audit_dict(record.id, result)
 
 
-@router.post("/plants/{plant_id}/analysis/closed-loop")
+@router.post("/plants/{plant_id}/analysis/closed-loop", response_model=None)
 def plant_closed_loop_analysis(
     plant_id: str,
     payload: ClosedLoopAnalysisRequest,
     request: Request,
-) -> dict[str, Any]:
+    download: bool = Query(default=False),
+    save: bool = Query(default=False),
+    name: str | None = Query(default=None),
+) -> dict[str, Any] | Response:
     """Calcula las sensibilidades Gang of Four (S, T, CS, PS) para lazo cerrado PID."""
 
+    parameters = payload.model_dump()
     result = analysis_service.closed_loop_analysis(
         _repository(request),
         plant_id,
@@ -973,17 +980,35 @@ def plant_closed_loop_analysis(
         max_frequency=payload.max_frequency,
         points=payload.points,
     )
-    return closed_loop_dict(plant_id, result)
+    response_payload = closed_loop_dict(plant_id, result)
+    response_payload = _maybe_save_analysis(
+        request,
+        plant_id=plant_id,
+        kind="closed_loop",
+        name=name,
+        parameters=parameters,
+        payload=response_payload,
+        save=save,
+    )
+    return _analysis_export(
+        response_payload,
+        f"{plant_id}-closed-loop.json",
+        download,
+    )
 
 
-@router.post("/plants/{plant_id}/analysis/sweep")
+@router.post("/plants/{plant_id}/analysis/sweep", response_model=None)
 def plant_parametric_sweep(
     plant_id: str,
     payload: ParametricSweepRequest,
     request: Request,
-) -> dict[str, Any]:
+    download: bool = Query(default=False),
+    save: bool = Query(default=False),
+    name: str | None = Query(default=None),
+) -> dict[str, Any] | Response:
     """Ejecuta un barrido paramétrico PID de 2 a 6 valores en el servidor."""
 
+    parameters = payload.model_dump()
     result = analysis_service.parametric_sweep_analysis(
         _repository(request),
         plant_id,
@@ -998,7 +1023,21 @@ def plant_parametric_sweep(
         plant_realizer=_plant_realizer(request),
         solver=request.app.state.solver,
     )
-    return parametric_sweep_dict(plant_id, result)
+    response_payload = parametric_sweep_dict(plant_id, result)
+    response_payload = _maybe_save_analysis(
+        request,
+        plant_id=plant_id,
+        kind="parametric_sweep",
+        name=name,
+        parameters=parameters,
+        payload=response_payload,
+        save=save,
+    )
+    return _analysis_export(
+        response_payload,
+        f"{plant_id}-sweep.json",
+        download,
+    )
 
 
 @router.get("/projects/{project_id}/report")

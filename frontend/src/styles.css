@@ -2759,8 +2759,14 @@ progress {
 }
 
 @media (max-width: 1200px) {
-  .workbench-body {
+  .workbench-body,
+  .workbench-body.no-inspector {
     grid-template-columns: 44px 205px minmax(0, 1fr);
+  }
+
+  .workbench-body.no-explorer,
+  .workbench-body.no-explorer.no-inspector {
+    grid-template-columns: 44px minmax(0, 1fr);
   }
 
   .inspector-pane {

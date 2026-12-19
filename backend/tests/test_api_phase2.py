@@ -193,7 +193,7 @@ def test_phase2_end_to_end_create_execute_retrieve_export(
     assert detail["status"] == "succeeded"
     assert detail["progress"] == 1.0
     assert "resolved_snapshot" in detail
-    assert detail["engine_version"].startswith("simulation-1.0.0")
+    assert detail["engine_version"].startswith("simulation-1.1.0")
     assert "tsk-1.0.0" in detail["engine_version"]
 
     result_response = client.get(f"/api/v1/simulations/{simulation_id}/result")

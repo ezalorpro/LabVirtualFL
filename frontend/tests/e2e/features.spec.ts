@@ -153,7 +153,7 @@ test("flujo de proyecto, planta, sistema difuso, análisis, importación y contr
   await gotoApp(page);
   await page.fill("#project-name", projectName);
   await page.getByRole("button", { name: "Crear proyecto", exact: true }).click();
-  await expect(page.locator("#project-select")).not.toHaveValue("");
+  await expect(page.locator("#project-select option:checked")).toHaveText(projectName);
   await openSection(page, "Plantas");
 
   await page.fill("#plant-name", "TF E2E");

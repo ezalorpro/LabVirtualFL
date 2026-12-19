@@ -108,3 +108,50 @@ def test_saved_analysis_download_without_argument_and_errors(client: TestClient)
     artifact = client.get(f"/api/v1/analyses/{analysis_id}/artifact")
     assert artifact.status_code == 200
     assert artifact.json()["method"] == "ziegler_nichols_ultimate"
+
+
+def test_saved_closed_loop_and_parametric_sweep_persistence_and_download(
+    client: TestClient,
+) -> None:
+    project_id, plants = _project_and_plants(client)
+    plant_id = plants["first"]
+
+    cl_response = client.post(
+        f"/api/v1/plants/{plant_id}/analysis/closed-loop",
+        params={"save": "true", "download": "true", "name": "GoF guardado"},
+        json={"kp": 2.0, "ki": 0.5, "kd": 0.1, "points": 25},
+    )
+    assert cl_response.status_code == 200, cl_response.text
+    assert "attachment" in cl_response.headers["content-disposition"]
+    cl_body = cl_response.json()
+    cl_saved = cl_body["saved_analysis"]
+    assert cl_saved["kind"] == "closed_loop"
+    assert cl_saved["name"] == "GoF guardado"
+
+    sweep_response = client.post(
+        f"/api/v1/plants/{plant_id}/analysis/sweep",
+        params={"save": "true", "download": "true", "name": "Barrido guardado"},
+        json={
+            "parameter": "kp",
+            "values": [0.5, 1.5],
+            "kp": 1.0,
+            "ki": 0.0,
+            "kd": 0.0,
+            "horizon": 2.0,
+            "step": 0.1,
+        },
+    )
+    assert sweep_response.status_code == 200, sweep_response.text
+    assert "attachment" in sweep_response.headers["content-disposition"]
+    sweep_body = sweep_response.json()
+    sweep_saved = sweep_body["saved_analysis"]
+    assert sweep_saved["kind"] == "parametric_sweep"
+    assert sweep_saved["name"] == "Barrido guardado"
+
+    listed = client.get(f"/api/v1/projects/{project_id}/analyses").json()
+    assert {item["kind"] for item in listed} >= {"closed_loop", "parametric_sweep"}
+
+    for saved in (cl_saved, sweep_saved):
+        artifact = client.get(f"/api/v1/analyses/{saved['id']}/artifact")
+        assert artifact.status_code == 200, artifact.text
+        assert hashlib.sha256(artifact.content).hexdigest() == saved["artifact"]["sha256"]

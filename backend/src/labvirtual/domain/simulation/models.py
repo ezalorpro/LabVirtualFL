@@ -9,6 +9,7 @@ from types import MappingProxyType
 from typing import Protocol, runtime_checkable
 
 from ..control import Controller, SignalConditioner, StateSpaceModel, TimeDomain
+from .errors import SimulationValidationError
 
 
 class ReferenceSignal(Protocol):
@@ -75,6 +76,46 @@ class PulseReference:
     start_time: float = 0.0
     duration: float = 1.0
     period: float | None = None
+
+    def __post_init__(self) -> None:
+        values = (
+            ("initial_value", self.initial_value),
+            ("pulse_value", self.pulse_value),
+            ("start_time", self.start_time),
+            ("duration", self.duration),
+        )
+        for name, value in values:
+            if isinstance(value, bool) or not math.isfinite(float(value)):
+                raise SimulationValidationError(
+                    f"El parámetro {name} del pulso debe ser un número finito.",
+                    code="referencia_invalida",
+                    context={name: value},
+                )
+        if self.duration <= 0.0:
+            raise SimulationValidationError(
+                "La duración del pulso debe ser positiva.",
+                code="referencia_invalida",
+                context={"duration": self.duration},
+            )
+        if self.period is not None:
+            if isinstance(self.period, bool) or not math.isfinite(float(self.period)):
+                raise SimulationValidationError(
+                    "El periodo del tren de pulsos debe ser un número finito.",
+                    code="referencia_invalida",
+                    context={"period": self.period},
+                )
+            if self.period <= 0.0:
+                raise SimulationValidationError(
+                    "El periodo del tren de pulsos debe ser positivo.",
+                    code="referencia_invalida",
+                    context={"period": self.period},
+                )
+            if self.period <= self.duration:
+                raise SimulationValidationError(
+                    "El periodo del tren de pulsos debe ser estrictamente mayor que la duración.",
+                    code="referencia_invalida",
+                    context={"period": self.period, "duration": self.duration},
+                )
 
     def value(self, time: float) -> float:
         if time < self.start_time:
@@ -174,7 +215,7 @@ class SimulationResult:
     control: tuple[float, ...]
     applied_control: tuple[float, ...]
     state: tuple[tuple[float, ...], ...]
-    metrics: Mapping[str, float]
+    metrics: Mapping[str, float | None]
     diagnostics: tuple[str, ...]
     time_domain: TimeDomain
     horizon: float

@@ -146,19 +146,23 @@ export default function SimplePlot({
   const geometry = useMemo(() => {
     const usableWidth = Math.max(1, svgWidth - PADDING.left - PADDING.right);
     const usableHeight = Math.max(1, svgHeight - PADDING.top - PADDING.bottom);
-    const activeSeries = visibleSeries.length > 0 ? visibleSeries : series;
+    const activeSeries = visibleSeries;
+    const boundsSeries = activeSeries.length > 0 ? activeSeries : series;
     const transform = (value: number) => (logX ? Math.log10(value) : value);
     const transformedX = xValues.map(transform);
     const perSeriesX = activeSeries.map((item) =>
       (item.xValues ?? xValues).map(transform),
     );
-    const finiteX = [...transformedX, ...perSeriesX.flat()].filter((value) =>
+    const boundsPerSeriesX = boundsSeries.map((item) =>
+      (item.xValues ?? xValues).map(transform),
+    );
+    const finiteX = [...transformedX, ...boundsPerSeriesX.flat()].filter((value) =>
       Number.isFinite(value),
     );
     const xMin = finiteX.length > 0 ? Math.min(...finiteX) : 0;
     const xMax = finiteX.length > 0 ? Math.max(...finiteX) : 1;
     const finiteY = [
-      ...activeSeries.flatMap((item) =>
+      ...boundsSeries.flatMap((item) =>
         item.values.filter((value): value is number => value !== null && Number.isFinite(value)),
       ),
       ...referenceLines.map((line) => line.value).filter((value) => Number.isFinite(value)),
@@ -266,10 +270,37 @@ export default function SimplePlot({
     if (!node) {
       return;
     }
-    const serializer = new XMLSerializer();
+    const clone = node.cloneNode(true) as SVGSVGElement;
     const computed = window.getComputedStyle(node);
+    const resolveVar = (name: string, fallback: string) =>
+      computed.getPropertyValue(name).trim() || fallback;
+    const plotBg = resolveVar("--plot-bg", "#ffffff");
+    const plotAxis = resolveVar("--plot-axis", "#334155");
+    const plotGrid = resolveVar("--plot-grid", "#e2e8f0");
+    const plotText = resolveVar("--plot-text", "#0f172a");
+    const plotTick = resolveVar("--plot-tick", "#475569");
+    const fontSans = resolveVar("--font-sans", "system-ui, sans-serif");
+    const linkColor = resolveVar("--color-link", "#1f5f99");
+    const styleEl = document.createElementNS("http://www.w3.org/2000/svg", "style");
+    styleEl.textContent = [
+      `svg { background: ${plotBg}; }`,
+      `.plot-bg { fill: ${plotBg}; }`,
+      `.plot-axis { stroke: ${plotAxis}; stroke-width: 1.4; }`,
+      `.plot-grid { stroke: ${plotGrid}; stroke-width: 1; }`,
+      `text { fill: ${plotText}; font-family: ${fontSans}; font-size: 12.5px; }`,
+      `.plot-label { fill: ${plotText}; font-size: 13px; font-weight: 600; }`,
+      `.plot-tick { fill: ${plotTick}; font-size: 11.5px; }`,
+      `.plot-crosshair-line { stroke: ${linkColor}; stroke-width: 1; stroke-dasharray: 3 3; }`,
+    ].join("\n");
+    const rootBg = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+    rootBg.setAttribute("width", "100%");
+    rootBg.setAttribute("height", "100%");
+    rootBg.setAttribute("fill", plotBg);
+    clone.insertBefore(rootBg, clone.firstChild);
+    clone.insertBefore(styleEl, clone.firstChild);
+    const serializer = new XMLSerializer();
     const raw = serializer
-      .serializeToString(node)
+      .serializeToString(clone)
       .replace(/var\((--[a-zA-Z0-9-]+)\)/g, (match, varName: string) => {
         const resolved = computed.getPropertyValue(varName).trim();
         return resolved || match;
@@ -312,7 +343,7 @@ export default function SimplePlot({
   }, [geometry.activeSeries, geometry.perSeriesX, hoverX, logX]);
 
   let content: ReactNode = null;
-  if (geometry.paths.length > 0) {
+  if (series.length > 0) {
     content = (
       <>
         <div className="plot-stage" ref={stageRef}>
@@ -464,6 +495,7 @@ export default function SimplePlot({
             {geometry.activeSeries.map((item, index) => (
               <path
                 key={`${item.label}-${index}`}
+                className="plot-series"
                 d={geometry.paths[index] ?? ""}
                 fill="none"
                 stroke={item.color}
@@ -471,6 +503,16 @@ export default function SimplePlot({
                 strokeDasharray={item.dashed ? "7 5" : undefined}
               />
             ))}
+            {series.length > 0 && geometry.activeSeries.length === 0 ? (
+              <text
+                x={PADDING.left + geometry.usableWidth / 2}
+                y={PADDING.top + geometry.usableHeight / 2}
+                textAnchor="middle"
+                className="plot-tick"
+              >
+                Todas las series están ocultas
+              </text>
+            ) : null}
             {hoverX !== null && hoverReadout ? (
               <g className="plot-crosshair" pointerEvents="none">
                 <line
@@ -536,7 +578,7 @@ export default function SimplePlot({
     <figure className={`plot${compact ? " plot-compact" : ""}`}>
       <div className="plot-header">
         <figcaption>{title}</figcaption>
-        {geometry.paths.length > 0 ? (
+        {series.length > 0 ? (
           <button
             type="button"
             className="button-ghost button-xs"

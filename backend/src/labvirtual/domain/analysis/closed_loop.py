@@ -46,7 +46,7 @@ class ParametricSweepRun:
     time: tuple[float, ...]
     output: tuple[float, ...]
     applied_control: tuple[float, ...]
-    metrics: dict[str, float]
+    metrics: dict[str, float | None]
 
 
 @dataclass(frozen=True)

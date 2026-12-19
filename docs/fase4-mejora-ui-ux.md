@@ -85,7 +85,7 @@ Tras probar la Fase 4 se detectó que la API ya permitía actualizar plantas (`P
 - **Resultados sin desplazamiento manual:** «Herramientas clásicas» muestra un solo resultado activo con un selector de resultados disponibles (evita apilar Bode, márgenes, raíces, escalón, etc.) y enfoca/desplaza automáticamente el resultado recién calculado mediante el hook reutilizable `useResultFocus`. El mismo enfoque se aplica a los resultados de superficie, evaluación, importación/exportación difusa, comparación y detalle de simulación; respeta `prefers-reduced-motion` y no desplaza si el resultado ya está visible.
 - **Superficie 3D y solucionador configurable:** la respuesta de un sistema difuso de dos entradas se visualiza como superficie 3D interactiva (`SurfacePlot3D`, `<canvas>` propio, giro/inclinación con puntero, teclado o deslizadores, vistas predefinidas y leyenda) con conmutador a mapa de calor y tabla equivalente; la simulación expone el método de solucionador continuo (RK45, RK23, DOP853, Radau, BDF, LSODA) y tolerancias/paso máximo. Ver la comparativa funcional en [docs/revision-funcionalidades-legado.md](revision-funcionalidades-legado.md).
 - **Estabilidad de pruebas:** `frontend/vite.config.ts` precalienta los módulos de entrada y optimiza dependencias; `frontend/tests/e2e/helpers.ts` abre la aplicación y reintenta una recarga si el primer montaje en frío tarda. `accessibility.spec.ts` audita también la vista de planta con diagrama y respuesta al escalón.
-- **Verificación de la ampliación:** `./scripts/quality.sh` con **279 pruebas de backend** (incluye `test_api_membership_preview.py`) y `pnpm build`; `./scripts/test-ui.sh` con **10 pruebas E2E superadas** (se añadieron edición/vista visual de planta, curvas/diagramas, resultado activo enfocado y ejemplo avanzado con simulaciones y superficie 3D).
+- **Verificación de la ampliación:** `./scripts/quality.sh` con **279 pruebas de backend** en el cierre de la Fase 4 (luego ampliadas a **301 pruebas de backend** con ADR 0012 y revisiones) y `pnpm build`; `./scripts/test-ui.sh` con **10 pruebas E2E superadas** en ese cierre (**15 pruebas E2E** vigentes).
 
 ## Archivos principales
 
@@ -102,8 +102,8 @@ Tras probar la Fase 4 se detectó que la API ya permitía actualizar plantas (`P
 
 ## Verificación ejecutada
 
-- `./scripts/quality.sh`: Ruff check y formato sin errores, mypy estricto sin errores, **279 pruebas de backend superadas** y `pnpm build` (TypeScript estricto + Vite) correcto.
-- `./scripts/test-ui.sh`: **10 pruebas E2E superadas** con Playwright 1.49.0 y axe-core 4.10.0 en el stack Compose.
+- `./scripts/quality.sh`: Ruff check y formato sin errores, mypy estricto sin errores, **279 pruebas de backend superadas** al cierre de Fase 4 (**301 pruebas** vigentes) y `pnpm build` (TypeScript estricto + Vite) correcto.
+- `./scripts/test-ui.sh`: **10 pruebas E2E superadas** al cierre de Fase 4 (**15 pruebas** vigentes) con Playwright 1.49.0 y axe-core 4.10.0 en el stack Compose.
 - Revisión visual manual con el stack levantado: cabecera, resumen, plantas, herramientas clásicas con resultado de Bode, simulaciones con detalle y gráfica, sistemas difusos y vista móvil de 390 px sin desbordamiento horizontal.
 - Revisión de teclado y foco en la barra de navegación, acceso rápido y enlace de salto mediante prueba automatizada.
 

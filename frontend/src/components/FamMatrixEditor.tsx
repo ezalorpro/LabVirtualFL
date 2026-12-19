@@ -141,7 +141,21 @@ export default function FamMatrixEditor({
 
     if (!nextTerm) {
       if (existingIndex >= 0) {
-        onChangeRules(rules.filter((_, idx) => idx !== existingIndex));
+        const existing = rules[existingIndex];
+        const remainingConsequents = existing.consequents.filter(
+          (cons) => cons.variable !== output.name,
+        );
+        if (remainingConsequents.length === 0) {
+          onChangeRules(rules.filter((_, idx) => idx !== existingIndex));
+        } else {
+          onChangeRules(
+            rules.map((rule, idx) =>
+              idx === existingIndex
+                ? { ...rule, consequents: remainingConsequents }
+                : rule,
+            ),
+          );
+        }
       }
       return;
     }

@@ -25,6 +25,7 @@ from .models import (
     SimulationResult,
     SimulationScenario,
     SolverOptions,
+    StepReference,
 )
 from .version import SIMULATION_SEMANTICS_VERSION
 
@@ -161,6 +162,12 @@ def _validate_scenario(scenario: SimulationScenario) -> tuple[int, tuple[float, 
                 code="ruido_invalido",
                 context={"seed": scenario.sensor_noise.seed},
             )
+        if scenario.sensor_noise.seed < 0:
+            raise SimulationValidationError(
+                "La semilla del ruido debe ser un entero no negativo.",
+                code="ruido_invalido",
+                context={"seed": scenario.sensor_noise.seed},
+            )
     if not hasattr(scenario.reference, "value") or not callable(scenario.reference.value):
         raise SimulationValidationError(
             "La referencia debe implementar value(time).",
@@ -266,7 +273,7 @@ def _crossing_time(
     times: Sequence[float],
     progress: Sequence[float],
     target: float,
-) -> float:
+) -> float | None:
     for index in range(len(progress) - 1):
         first = progress[index]
         second = progress[index + 1]
@@ -278,16 +285,18 @@ def _crossing_time(
                 return float(times[index])
             fraction = (target - first) / span
             return float(times[index] + fraction * (times[index + 1] - times[index]))
-    return 0.0
+    return None
 
 
 def _metrics(
     times: Sequence[float],
     references: Sequence[float],
     outputs: Sequence[float],
-    applied_controls: Sequence[float],
-) -> dict[str, float]:
-    errors = [reference - output for reference, output in zip(references, outputs, strict=True)]
+    controls: Sequence[float],
+    *,
+    reference: ReferenceSignal,
+) -> dict[str, float | None]:
+    errors = [ref_val - output for ref_val, output in zip(references, outputs, strict=True)]
     iae = 0.0
     ise = 0.0
     itae = 0.0
@@ -301,35 +310,51 @@ def _metrics(
             * (times[index - 1] * abs(errors[index - 1]) + times[index] * abs(errors[index]))
             * interval
         )
-        control_tv += abs(applied_controls[index] - applied_controls[index - 1])
+        control_tv += abs(controls[index] - controls[index - 1])
 
     final_ref = float(references[-1])
-    initial_output = float(outputs[0])
-    delta = final_ref - initial_output
-    overshoot_percent = 0.0
-    peak_time = 0.0
-    rise_time = 0.0
-    settling_time_2pct = 0.0
-    if abs(delta) > 1e-12:
-        sign = 1.0 if delta > 0.0 else -1.0
-        magnitude = abs(delta)
-        progress = [((value - initial_output) * sign) / magnitude for value in outputs]
-        peak_index = max(range(len(progress)), key=lambda idx: progress[idx])
-        peak_progress = progress[peak_index]
-        peak_time = float(times[peak_index])
-        if peak_progress > 1.0:
-            overshoot_percent = float((peak_progress - 1.0) * 100.0)
-        t10 = _crossing_time(times, progress, 0.1)
-        t90 = _crossing_time(times, progress, 0.9)
-        if any(value >= 0.9 for value in progress) and t90 >= t10:
-            rise_time = float(t90 - t10)
-        band = 0.02 * magnitude
-        last_outside: int | None = None
-        for index, value in enumerate(outputs):
-            if abs(value - final_ref) > band:
-                last_outside = index
-        if last_outside is not None:
-            settling_time_2pct = float(times[last_outside])
+    overshoot_percent: float | None = None
+    peak_time: float | None = None
+    rise_time: float | None = None
+    settling_time_2pct: float | None = None
+    if isinstance(reference, StepReference):
+        step_index = next(
+            (idx for idx, time_val in enumerate(times) if time_val >= reference.step_time),
+            None,
+        )
+        if step_index is not None:
+            step_times = times[step_index:]
+            step_outputs = outputs[step_index:]
+            step_origin = float(step_times[0])
+            initial_output = float(step_outputs[0])
+            step_final_ref = float(reference.final_value)
+            delta = step_final_ref - initial_output
+            if abs(delta) > 1e-12:
+                sign = 1.0 if delta > 0.0 else -1.0
+                magnitude = abs(delta)
+                progress = [((value - initial_output) * sign) / magnitude for value in step_outputs]
+                peak_index = max(range(len(progress)), key=lambda idx: progress[idx])
+                peak_progress = progress[peak_index]
+                if peak_progress > 1.0 and peak_index > 0:
+                    peak_time = float(step_times[peak_index] - step_origin)
+                    overshoot_percent = float((peak_progress - 1.0) * 100.0)
+                else:
+                    peak_time = None
+                    overshoot_percent = 0.0
+                t10 = _crossing_time(step_times, progress, 0.1)
+                t90 = _crossing_time(step_times, progress, 0.9)
+                if t10 is not None and t90 is not None and t90 >= t10:
+                    rise_time = float(t90 - t10)
+                band = 0.02 * magnitude
+                if abs(step_outputs[-1] - step_final_ref) <= band:
+                    last_outside: int | None = None
+                    for index, value in enumerate(step_outputs):
+                        if abs(value - step_final_ref) > band:
+                            last_outside = index
+                    if last_outside is None:
+                        settling_time_2pct = 0.0
+                    else:
+                        settling_time_2pct = float(step_times[last_outside + 1] - step_origin)
 
     return {
         "iae": float(iae),
@@ -339,10 +364,10 @@ def _metrics(
         "final_output": float(outputs[-1]),
         "steady_state_error": float(final_ref - outputs[-1]),
         "control_tv": float(control_tv),
-        "overshoot_percent": float(overshoot_percent),
-        "peak_time": float(peak_time),
-        "rise_time": float(rise_time),
-        "settling_time_2pct": float(settling_time_2pct),
+        "overshoot_percent": overshoot_percent,
+        "peak_time": peak_time,
+        "rise_time": rise_time,
+        "settling_time_2pct": settling_time_2pct,
     }
 
 
@@ -416,7 +441,7 @@ def _simulate_discrete(
         if index < intervals:
             state = _next_discrete_state(plant, state, applied)
 
-    metrics = _metrics(times, references, outputs, applied_controls)
+    metrics = _metrics(times, references, outputs, controls, reference=scenario.reference)
     return SimulationResult(
         time=tuple(times),
         reference=tuple(references),
@@ -620,7 +645,7 @@ def _simulate_continuous(
                 disturbance=disturbance,
             )
 
-    metrics = _metrics(times, references, outputs, applied_controls)
+    metrics = _metrics(times, references, outputs, controls, reference=scenario.reference)
     return SimulationResult(
         time=tuple(times),
         reference=tuple(references),

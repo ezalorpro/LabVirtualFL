@@ -30,8 +30,8 @@ const METRIC_LABELS: [string, string, number][] = [
   ["control_tv", "TV control", 3],
 ];
 
-function fmt(value: number | undefined, digits = 4): string {
-  if (value === undefined || !Number.isFinite(value)) {
+function fmt(value: number | null | undefined, digits = 4): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
     return "—";
   }
   return value.toFixed(digits);

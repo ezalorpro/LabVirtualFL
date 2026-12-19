@@ -26,9 +26,9 @@ El plan maestro incluye en la Fase 1 «definir simulación», y el plan de domin
 ### Escenario, referencia y resultado
 
 - `SimulationScenario` contiene planta, controlador, referencia, horizonte, paso, estado inicial y opciones del solucionador.
-- `StepReference` define un escalón con valor inicial, valor final e instante de salto.
+- `StepReference` define un escalón con valor inicial, valor final e instante de salto. Además se añadieron `RampReference`, `SineReference` y `PulseReference` (si `period` está definido debe cumplirse `period > duration`), perturbación opcional (`DisturbanceConfig` en `plant_input`/`plant_output`) y ruido gaussiano aditivo reproducible (`NoiseConfig` con `std >= 0` y semilla entera `seed >= 0`).
 - El horizonte debe ser un múltiplo entero positivo del paso; en discreto el paso debe coincidir con `sample_time`.
-- `SimulationResult` conserva tiempo, referencia, salida, control del controlador, control aplicado a la planta, estados, métricas (`iae`, `ise`, `max_abs_error`, `final_output`), diagnósticos, dominio temporal, configuración del solucionador, versiones de motores difusos y versión de simulación `1.0.0`.
+- `SimulationResult` conserva tiempo, referencia, salida, control del controlador, control aplicado a la planta, estados, 11 métricas (`iae`, `ise`, `itae`, `max_abs_error`, `final_output`, `steady_state_error`, `control_tv` calculada sobre `control` del controlador, `overshoot_percent`, `peak_time`, `rise_time`, `settling_time_2pct`), diagnósticos, dominio temporal, configuración del solucionador, versiones de motores difusos y versión de simulación `1.1.0`. Las cuatro métricas transitorias de escalón se calculan únicamente para `StepReference` desde `step_time`: en referencias no escalón las cuatro devuelven `null` (`None`); en escalón, `overshoot_percent` devuelve `0.0` si no hay sobreimpulso y `peak_time` devuelve `null` si no existe pico con sobreimpulso (`peak_progress > 1.0` y `peak_index > 0`), `rise_time` devuelve `null` si no se cruza el 90 % y `settling_time_2pct` devuelve `null` si la salida no termina dentro de la banda del 2 %.
 
 ### Métodos numéricos
 
@@ -62,7 +62,7 @@ Comandos verificados en contenedores:
 CONTAINER_ENGINE=docker ./scripts/quality.sh
 ```
 
-Resultado de esta sesión: **206 passed**, Ruff y formato sin errores, mypy estricto sin errores y compilación del frontend correcta.
+Resultado de verificación vigente tras las ampliaciones de ingeniería y la revisión de regresiones: **301 passed**, Ruff y formato sin errores, mypy estricto sin errores y compilación del frontend correcta.
 
 ## Dependencias añadidas
 

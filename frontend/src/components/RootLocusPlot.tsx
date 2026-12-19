@@ -85,8 +85,10 @@ export default function RootLocusPlot({ result }: Props) {
         <title id={titleId}>Lugar de las raíces en el plano complejo</title>
         <desc>
           Raíces en lazo cerrado para un barrido de ganancia proporcional. Las cruces (×)
-          marcan los polos en lazo abierto y los círculos las raíces con ganancia mayor
-          que cero; las líneas siguen las ramas y los rombos marcan puntos de bifurcación.
+          marcan los polos en lazo abierto, los círculos huecos los ceros en lazo abierto
+          y los puntos las raíces en lazo cerrado con ganancia mayor que cero; las líneas
+          siguen las ramas, los rombos marcan puntos de bifurcación
+          {isDiscrete ? " y el círculo punteado representa el círculo unitario |z| = 1." : "."}
         </desc>
         <rect
           x={MARGINS.left}

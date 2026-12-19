@@ -51,8 +51,8 @@ const LOWER_IS_BETTER_METRICS = new Set([
   "settling_time_2pct",
 ]);
 
-function formatValue(value: number | undefined): string {
-  if (value === undefined || !Number.isFinite(value)) {
+function formatValue(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
     return "—";
   }
   return value.toFixed(6);

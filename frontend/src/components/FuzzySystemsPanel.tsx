@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import {
   ApiError,
   api,
@@ -439,6 +439,8 @@ export default function FuzzySystemsPanel({
   const [coverageError, setCoverageError] = useState<string | null>(null);
   const [mfHint, setMfHint] = useState<string | null>(null);
   const [systemRevision, setSystemRevision] = useState(0);
+  const activeProjectIdRef = useRef(projectId);
+  activeProjectIdRef.current = projectId;
   const {
     ref: exportFocusRef,
     focusResult: focusExportResult,
@@ -456,8 +458,14 @@ export default function FuzzySystemsPanel({
     focusResult: focusEvaluationResult,
   } = useResultFocus<HTMLDivElement>();
 
+  const projectFuzzySystems = useMemo(
+    () => fuzzySystems.filter((system) => system.project_id === projectId),
+    [fuzzySystems, projectId],
+  );
+
   useEffect(() => {
     setEditingId(null);
+    setEditor(defaultEditor("mamdani"));
     setEvaluateId("");
     setEvaluateSystem(null);
     setEvaluateInputs({});
@@ -471,6 +479,9 @@ export default function FuzzySystemsPanel({
     setSurfaceError(null);
     setExportPreview(null);
     setExportError(null);
+    setImportContent("");
+    setImportFileName("");
+    setImportName("");
     setImportPreview(null);
     setImportError(null);
     setImportNotice(null);
@@ -480,28 +491,28 @@ export default function FuzzySystemsPanel({
   }, [projectId]);
 
   useEffect(() => {
-    if (fuzzySystems.length === 0) {
+    if (projectFuzzySystems.length === 0) {
       if (evaluateId) {
         setEvaluateId("");
       }
       return;
     }
-    if (!fuzzySystems.some((system) => system.id === evaluateId)) {
-      setEvaluateId(fuzzySystems[0].id);
+    if (!projectFuzzySystems.some((system) => system.id === evaluateId)) {
+      setEvaluateId(projectFuzzySystems[0].id);
     }
-  }, [evaluateId, fuzzySystems]);
+  }, [evaluateId, projectFuzzySystems]);
 
   useEffect(() => {
-    if (fuzzySystems.length === 0) {
+    if (projectFuzzySystems.length === 0) {
       if (surfaceSystemId) {
         setSurfaceSystemId("");
       }
       return;
     }
-    if (!fuzzySystems.some((system) => system.id === surfaceSystemId)) {
-      setSurfaceSystemId(fuzzySystems[0].id);
+    if (!projectFuzzySystems.some((system) => system.id === surfaceSystemId)) {
+      setSurfaceSystemId(projectFuzzySystems[0].id);
     }
-  }, [surfaceSystemId, fuzzySystems]);
+  }, [surfaceSystemId, projectFuzzySystems]);
 
   useEffect(() => {
     if (!evaluateId) {
@@ -632,6 +643,7 @@ export default function FuzzySystemsPanel({
     if (!variable) {
       return;
     }
+    const requestProjectId = projectId;
     setError(null);
     setMfHint(null);
     try {
@@ -641,18 +653,103 @@ export default function FuzzySystemsPanel({
         count,
         kind: "trimf",
       });
-      replaceVariable(role, variableIndex, {
-        ...variable,
-        terms: generated.terms.map((term) => ({
-          label: term.label,
-          kind: term.kind,
-          parameters: term.parameters.join(", "),
-        })),
+      if (activeProjectIdRef.current !== requestProjectId) {
+        return;
+      }
+      const nextTerms: TermForm[] = generated.terms.map((term) => ({
+        label: term.label,
+        kind: term.kind,
+        parameters: term.parameters.join(", "),
+      }));
+      const validNewLabels = new Set(nextTerms.map((term) => term.label));
+      const fallbackLabel = nextTerms[0]?.label ?? "";
+      const previewMap = new Map<string, string>();
+      variable.terms.forEach((oldTerm, idx) => {
+        const targetIdx =
+          variable.terms.length <= 1
+            ? Math.floor(nextTerms.length / 2)
+            : Math.round((idx / (variable.terms.length - 1)) * (nextTerms.length - 1));
+        previewMap.set(oldTerm.label, nextTerms[targetIdx]?.label ?? fallbackLabel);
+      });
+      const remappedCount = editor.rules.reduce((count, rule) => {
+        if (role === "inputs") {
+          return (
+            count +
+            rule.antecedents.filter(
+              (ant) => ant.variable === variable.name && !validNewLabels.has(ant.term),
+            ).length
+          );
+        }
+        return (
+          count +
+          rule.consequents.filter(
+            (cons) =>
+              cons.variable === variable.name &&
+              cons.kind === "mamdani" &&
+              !validNewLabels.has(cons.term),
+          ).length
+        );
+      }, 0);
+      setEditor((current) => {
+        const currentVar = current[role][variableIndex];
+        if (!currentVar) {
+          return current;
+        }
+        const labelMap = new Map<string, string>();
+        currentVar.terms.forEach((oldTerm, idx) => {
+          const targetIdx =
+            currentVar.terms.length <= 1
+              ? Math.floor(nextTerms.length / 2)
+              : Math.round((idx / (currentVar.terms.length - 1)) * (nextTerms.length - 1));
+          labelMap.set(
+            oldTerm.label,
+            nextTerms[targetIdx]?.label ?? fallbackLabel,
+          );
+        });
+        const nextVariables = current[role].map((item, idx) =>
+          idx === variableIndex ? { ...item, terms: nextTerms } : item,
+        );
+        const nextRules = current.rules.map((rule) => {
+          if (role === "inputs") {
+            return {
+              ...rule,
+              antecedents: rule.antecedents.map((ant) => {
+                if (ant.variable !== currentVar.name || validNewLabels.has(ant.term)) {
+                  return ant;
+                }
+                return { ...ant, term: labelMap.get(ant.term) ?? previewMap.get(ant.term) ?? fallbackLabel };
+              }),
+            };
+          }
+          return {
+            ...rule,
+            consequents: rule.consequents.map((cons) => {
+              if (
+                cons.variable !== currentVar.name ||
+                cons.kind !== "mamdani" ||
+                validNewLabels.has(cons.term)
+              ) {
+                return cons;
+              }
+              return { ...cons, term: labelMap.get(cons.term) ?? previewMap.get(cons.term) ?? fallbackLabel };
+            }),
+          };
+        });
+        return {
+          ...current,
+          [role]: nextVariables,
+          rules: nextRules,
+        };
       });
       setMfHint(
-        `Partición uniforme de ${count} términos generada para «${variable.name}».`,
+        remappedCount > 0
+          ? `Partición uniforme de ${count} términos generada para «${variable.name}» (${remappedCount} referencia(s) de reglas remapeada(s)).`
+          : `Partición uniforme de ${count} términos generada para «${variable.name}».`,
       );
     } catch (caught) {
+      if (activeProjectIdRef.current !== requestProjectId) {
+        return;
+      }
       setError(
         caught instanceof ApiError || caught instanceof Error
           ? caught.message
@@ -672,6 +769,7 @@ export default function FuzzySystemsPanel({
     if (!variable || !term) {
       return;
     }
+    const requestProjectId = projectId;
     let parsedParams: number[] = [];
     try {
       parsedParams = parseNumbers(term.parameters, "Parámetros");
@@ -686,6 +784,9 @@ export default function FuzzySystemsPanel({
         universe_min: Number(variable.universeMin),
         universe_max: Number(variable.universeMax),
       });
+      if (activeProjectIdRef.current !== requestProjectId) {
+        return;
+      }
       setEditor((current) => ({
         ...current,
         [role]: current[role].map((item, position) =>
@@ -707,6 +808,9 @@ export default function FuzzySystemsPanel({
       }));
       setMfHint(converted.note);
     } catch (caught) {
+      if (activeProjectIdRef.current !== requestProjectId) {
+        return;
+      }
       updateTerm(role, variableIndex, termIndex, "kind", nextKind);
       setMfHint(
         caught instanceof ApiError || caught instanceof Error
@@ -936,18 +1040,25 @@ export default function FuzzySystemsPanel({
   }
 
   async function startEditing(systemId: string) {
+    const requestProjectId = projectId;
     setError(null);
     setNotice(null);
     setEditBusyId(systemId);
     try {
       const system = await api.getFuzzySystem(systemId);
+      if (activeProjectIdRef.current !== requestProjectId) {
+        return;
+      }
       setEditor(editorFromSystem(system));
       setEditingId(systemId);
       setNotice(`Editando ${system.name}.`);
     } catch (caught) {
+      if (activeProjectIdRef.current !== requestProjectId) {
+        return;
+      }
       setError(caught instanceof ApiError || caught instanceof Error ? caught.message : "Error.");
     } finally {
-      setEditBusyId(null);
+      setEditBusyId((current) => (current === systemId ? null : current));
     }
   }
 
