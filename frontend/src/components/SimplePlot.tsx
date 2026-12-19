@@ -33,6 +33,7 @@ type Props = {
   yMin?: number;
   yMax?: number;
   referenceLines?: PlotReferenceLine[];
+  verticalMarkers?: PlotReferenceLine[];
   compact?: boolean;
   plotHeight?: number;
   tableCaption: string;
@@ -95,6 +96,7 @@ export default function SimplePlot({
   yMin: fixedYMin,
   yMax: fixedYMax,
   referenceLines = [],
+  verticalMarkers = [],
   compact = false,
   plotHeight,
   tableCaption,
@@ -389,6 +391,39 @@ export default function SimplePlot({
                 </text>
               </g>
             ))}
+            {verticalMarkers.map((marker, index) => {
+              const transformed = logX ? Math.log10(marker.value) : marker.value;
+              if (
+                !Number.isFinite(transformed) ||
+                transformed < geometry.xMin ||
+                transformed > geometry.xMax
+              ) {
+                return null;
+              }
+              const x = geometry.projectX(transformed);
+              const alignEnd = x > svgWidth - PADDING.right - 130;
+              return (
+                <g key={`v-marker-${index}`}>
+                  <line
+                    x1={x}
+                    y1={PADDING.top}
+                    x2={x}
+                    y2={svgHeight - PADDING.bottom}
+                    stroke={marker.color ?? "var(--color-accent-alt)"}
+                    strokeWidth={1.6}
+                    strokeDasharray="5 3"
+                  />
+                  <text
+                    x={alignEnd ? x - 6 : x + 6}
+                    y={PADDING.top + 13}
+                    textAnchor={alignEnd ? "end" : "start"}
+                    className="plot-tick"
+                  >
+                    {marker.label}
+                  </text>
+                </g>
+              );
+            })}
             <line
               x1={PADDING.left}
               y1={svgHeight - PADDING.bottom}

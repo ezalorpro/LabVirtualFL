@@ -169,6 +169,31 @@ export type OutputAggregateTrace = {
   defuzz_method: string;
 };
 
+export type AntecedentTrace = {
+  variable: string;
+  term: string;
+  negated: boolean;
+  raw_grade: number;
+  grade: number;
+};
+
+export type ConsequentTrace = {
+  variable: string;
+  term: string | null;
+  weight: number;
+  activation: number;
+  value?: number | null;
+};
+
+export type RuleTrace = {
+  rule_index: number;
+  label: string | null;
+  enabled: boolean;
+  firing_strength: number;
+  antecedents: AntecedentTrace[];
+  consequents: ConsequentTrace[];
+};
+
 export type EvaluationResponse = {
   inference_type: string;
   engine_version: string;
@@ -179,7 +204,7 @@ export type EvaluationResponse = {
   output_resolution: number | null;
   trace: {
     fuzzification?: unknown[];
-    rules?: unknown[];
+    rules?: RuleTrace[];
     clipped_inputs?: [string, number, number][];
     output_aggregates?: OutputAggregateTrace[];
     [key: string]: unknown;

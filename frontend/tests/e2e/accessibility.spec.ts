@@ -61,6 +61,11 @@ test("la aplicación principal no tiene violaciones graves de accesibilidad", as
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await page.getByRole("button", { name: "Canvas del Lazo", exact: true }).click();
   await expectNoSevereViolations(page);
+  await page.getByRole("button", { name: "Simulaciones", exact: true }).click();
+  await page.selectOption("#simulation-ref-kind", "pulse");
+  await page.getByLabel("Activar perturbación").check();
+  await page.getByLabel("Activar ruido de sensor").check();
+  await expectNoSevereViolations(page);
   await page.getByRole("button", { name: "Resumen", exact: true }).click();
   await expectNoSevereViolations(page);
 });

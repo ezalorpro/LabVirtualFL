@@ -529,3 +529,174 @@ test("osciloscopio escala en relación 1:1 y dock se redimensiona con cursor y p
     )
     .toBe(240);
 });
+
+test("Corte 3: señales avanzadas con perturbación/ruido, ZN lazo abierto, FAM 2D y visor de reglas", async ({
+  page,
+  request,
+}) => {
+  const projectName = `Corte3 E2E ${Date.now()}`;
+  const projectResponse = await request.post("/api/v1/projects", {
+    data: { name: projectName },
+  });
+  expect(projectResponse.ok()).toBeTruthy();
+  const projectId = ((await projectResponse.json()) as { id: string }).id;
+
+  const plantResponse = await request.post(`/api/v1/projects/${projectId}/plants`, {
+    data: {
+      name: "Planta Corte3",
+      time_domain: "continuous",
+      numerator: [1],
+      denominator: [1, 1],
+    },
+  });
+  expect(plantResponse.ok()).toBeTruthy();
+
+  const controllerResponse = await request.post(
+    `/api/v1/projects/${projectId}/controllers`,
+    {
+      data: {
+        name: "PID Corte3",
+        kind: "pid",
+        definition: { kp: 1.5, ki: 0.5, kd: 0 },
+      },
+    },
+  );
+  expect(controllerResponse.ok()).toBeTruthy();
+
+  const fuzzyResponse = await request.post(
+    `/api/v1/projects/${projectId}/fuzzy-systems`,
+    {
+      data: {
+        name: "Mamdani FAM E2E",
+        inference_type: "mamdani",
+        inputs: [
+          {
+            name: "error",
+            universe_min: -1,
+            universe_max: 1,
+            terms: [
+              { label: "neg", kind: "trimf", parameters: [-1, -1, 1] },
+              { label: "pos", kind: "trimf", parameters: [-1, 1, 1] },
+            ],
+          },
+          {
+            name: "d_error",
+            universe_min: -1,
+            universe_max: 1,
+            terms: [
+              { label: "neg", kind: "trimf", parameters: [-1, -1, 1] },
+              { label: "pos", kind: "trimf", parameters: [-1, 1, 1] },
+            ],
+          },
+        ],
+        outputs: [
+          {
+            name: "control",
+            universe_min: -1,
+            universe_max: 1,
+            defuzz_method: "centroid",
+            terms: [
+              { label: "low", kind: "trimf", parameters: [-1, -1, 0] },
+              { label: "mid", kind: "trimf", parameters: [-0.5, 0, 0.5] },
+              { label: "high", kind: "trimf", parameters: [0, 1, 1] },
+            ],
+          },
+        ],
+        rules: [
+          {
+            label: "R1",
+            connector: "and",
+            enabled: true,
+            antecedents: [
+              { variable: "error", term: "neg", negated: false },
+              { variable: "d_error", term: "neg", negated: false },
+            ],
+            consequents: [{ variable: "control", term: "low", weight: 1 }],
+          },
+          {
+            label: "R2",
+            connector: "and",
+            enabled: true,
+            antecedents: [
+              { variable: "error", term: "pos", negated: false },
+              { variable: "d_error", term: "pos", negated: false },
+            ],
+            consequents: [{ variable: "control", term: "high", weight: 1 }],
+          },
+        ],
+      },
+    },
+  );
+  expect(fuzzyResponse.ok()).toBeTruthy();
+
+  await openProjectByName(page, projectName);
+
+  // 1. Ziegler-Nichols open loop (FOPDT)
+  await page.getByRole("button", { name: "Herramientas clásicas", exact: true }).click();
+  await page.selectOption("#tuning-method", "ziegler_nichols_open_loop");
+  await expect(page.locator("#fopdt-gain")).toBeVisible();
+  await page.getByRole("button", { name: "Calcular ganancias" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Ganancias · ziegler_nichols_open_loop" }),
+  ).toBeVisible();
+  await expect(page.locator("#panel-clasicas .result-box")).toContainText("Kp");
+
+  // 2. FAM 2D matrix editor + Rule Viewer
+  await page.getByRole("button", { name: "Sistemas difusos", exact: true }).click();
+  await page.locator("#fuzzy-title + ul").getByRole("button", { name: "Editar" }).first().click();
+  await expect(page.getByRole("button", { name: "Matriz FAM 2D" })).toBeEnabled();
+  await page.getByRole("button", { name: "Matriz FAM 2D" }).click();
+  await expect(page.locator(".fam-table")).toBeVisible();
+  await page
+    .getByLabel("Si error es neg y d_error es pos entonces control")
+    .selectOption("mid");
+  await expect(page.locator(".fam-coverage")).toContainText("3 / 4");
+  await page.getByRole("button", { name: "Lista de reglas" }).click();
+  await expect(page.locator("legend", { hasText: "Reglas (3)" })).toBeVisible();
+  await page.getByRole("button", { name: "Actualizar sistema difuso" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Sistema actualizado" }),
+  ).toBeVisible();
+
+  await page.selectOption("#evaluate-system", { label: "Mamdani FAM E2E" });
+  await page.fill("#evaluate-error", "0.2");
+  await page.fill("#evaluate-d_error", "-0.1");
+  await page.getByRole("button", { name: "Evaluar" }).click();
+  await expect(page.locator(".rule-viewer")).toBeVisible({ timeout: 15_000 });
+  await expect(
+    page.getByRole("img", { name: /Curva agregada · control/ }),
+  ).toBeVisible();
+  await expect(page.locator(".rule-bar-row")).toHaveCount(3);
+
+  // 3. Sine reference + disturbance + reproducible sensor noise
+  await page.getByRole("button", { name: "Simulaciones", exact: true }).click();
+  await page.fill("#simulation-name", "Sim Senoidal Corte3");
+  await page.selectOption("#simulation-ref-kind", "sine");
+  await page.fill("#simulation-ref-amplitude", "0.8");
+  await page.fill("#simulation-ref-freq", "0.5");
+  await page.getByLabel("Activar perturbación").check();
+  await page.selectOption("#disturbance-target", "plant_input");
+  await page.fill("#disturbance-amplitude", "0.15");
+  await page.getByLabel("Activar ruido de sensor").check();
+  await page.fill("#noise-std", "0.01");
+  await page.fill("#noise-seed", "7");
+  const createSimPromise = page.waitForResponse(
+    (response) =>
+      response.url().includes("/simulations") && response.request().method() === "POST",
+  );
+  await page.getByRole("button", { name: "Crear y encolar simulación" }).click();
+  const createSimRes = await createSimPromise;
+  expect(createSimRes.status(), await createSimRes.text()).toBe(202);
+  await expect(
+    page.locator("table", { hasText: "Historial de simulaciones" }).locator("tbody tr").first(),
+  ).toContainText("succeeded", { timeout: 30_000 });
+  await page.getByRole("button", { name: /Ver simulación/ }).first().click();
+  await expect(page.locator("#panel-simulaciones .metrics-list")).toContainText(
+    "Sobreimpulso (%)",
+  );
+  await page.getByText("Configuración usada").click();
+  const snapshotPre = page.locator("#panel-simulaciones pre");
+  await expect(snapshotPre).toContainText('"kind": "sine"');
+  await expect(snapshotPre).toContainText('"disturbance"');
+  await expect(snapshotPre).toContainText('"sensor_noise"');
+});

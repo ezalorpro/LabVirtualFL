@@ -1928,6 +1928,167 @@ button[aria-pressed="true"] {
   background: var(--color-bg-elevated);
 }
 
+/* Rule Viewer */
+.rule-viewer {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0.65rem 0;
+}
+
+.rule-viewer-aggregates {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.rule-viewer-rules {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.rule-viewer-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 0.75rem;
+}
+
+.rule-viewer-head h4 {
+  margin: 0;
+  font-size: 0.88rem;
+}
+
+.rule-viewer-list {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rule-bar-row {
+  display: grid;
+  grid-template-columns: minmax(170px, 1.5fr) minmax(90px, 1fr) 3.6rem;
+  align-items: center;
+  gap: 0.5rem 0.7rem;
+  padding: 0.4rem 0.55rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-elevated);
+  opacity: 0.78;
+}
+
+.rule-bar-active {
+  border-color: var(--color-primary);
+  opacity: 1;
+}
+
+.rule-bar-label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-inline-size: 0;
+  font-size: 0.8rem;
+}
+
+.rule-bar-summary {
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: 0.73rem;
+  overflow-wrap: anywhere;
+}
+
+.rule-bar-track {
+  position: relative;
+  block-size: 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-muted);
+  overflow: hidden;
+}
+
+.rule-bar-fill {
+  display: block;
+  block-size: 100%;
+  border-radius: 999px;
+  background: var(--plot-series-1);
+}
+
+.rule-bar-value {
+  text-align: right;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+/* FAM 2D Matrix Editor */
+.fam-editor {
+  display: grid;
+  gap: 0.55rem;
+  margin-top: 0.45rem;
+}
+
+.fam-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem 0.85rem;
+}
+
+.fam-controls .field {
+  min-inline-size: 10rem;
+}
+
+.fam-coverage {
+  margin: 0;
+  align-self: center;
+}
+
+.fam-table-wrap {
+  max-inline-size: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.fam-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+.fam-table th,
+.fam-table td {
+  min-inline-size: 6.5rem;
+  padding: 0.35rem 0.45rem;
+  border: 1px solid var(--color-border);
+  text-align: center;
+  vertical-align: middle;
+}
+
+.fam-table thead th,
+.fam-table tbody th {
+  background: var(--color-surface-muted);
+  color: var(--color-ink);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.fam-cell-filled {
+  background: var(--color-primary-soft);
+}
+
+.fam-select {
+  min-block-size: 2rem;
+  padding: 0.2rem 0.4rem;
+  font-size: 0.78rem;
+}
+
 details {
   margin-top: 0.55rem;
 }

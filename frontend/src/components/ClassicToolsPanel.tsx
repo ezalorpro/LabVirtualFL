@@ -85,7 +85,11 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
   const [initialState, setInitialState] = useState("");
   const [controllerType, setControllerType] = useState<"p" | "pi" | "pid">("pid");
   const [tuningMethod, setTuningMethod] = useState<
-    "ziegler_nichols_ultimate" | "cohen_coon" | "fopdt_csv" | "manual"
+    | "ziegler_nichols_ultimate"
+    | "ziegler_nichols_open_loop"
+    | "cohen_coon"
+    | "fopdt_csv"
+    | "manual"
   >("ziegler_nichols_ultimate");
   const [fopdtGain, setFopdtGain] = useState("2");
   const [fopdtTimeConstant, setFopdtTimeConstant] = useState("4");
@@ -293,7 +297,7 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
       method: tuningMethod,
       controller_type: controllerType,
     };
-    if (tuningMethod === "cohen_coon") {
+    if (tuningMethod === "cohen_coon" || tuningMethod === "ziegler_nichols_open_loop") {
       body.fopdt = {
         gain: Number(fopdtGain),
         time_constant: Number(fopdtTimeConstant),
@@ -1197,6 +1201,7 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
             setTuningMethod(
               event.target.value as
                 | "ziegler_nichols_ultimate"
+                | "ziegler_nichols_open_loop"
                 | "cohen_coon"
                 | "fopdt_csv"
                 | "manual",
@@ -1204,6 +1209,9 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
           }
         >
           <option value="ziegler_nichols_ultimate">Ziegler-Nichols (ciclo límite)</option>
+          <option value="ziegler_nichols_open_loop">
+            Ziegler-Nichols · lazo abierto (FOPDT)
+          </option>
           <option value="cohen_coon">Cohen-Coon (desde FOPDT)</option>
           <option value="fopdt_csv">Ajuste FOPDT desde CSV</option>
           <option value="manual">Ajuste manual (lazo cerrado)</option>
@@ -1220,7 +1228,7 @@ export default function ClassicToolsPanel({ projectId, plants }: Props) {
           <option value="pi">PI</option>
           <option value="pid">PID</option>
         </select>
-        {tuningMethod === "cohen_coon" && (
+        {(tuningMethod === "cohen_coon" || tuningMethod === "ziegler_nichols_open_loop") && (
           <>
             <label htmlFor="fopdt-gain">Ganancia K</label>
             <input

@@ -77,9 +77,29 @@ export default function SimulationsPanel({
   const [name, setName] = useState("Simulación");
   const [horizon, setHorizon] = useState("1");
   const [step, setStep] = useState("0.1");
+  const [referenceKind, setReferenceKind] = useState<"step" | "ramp" | "sine" | "pulse">("step");
   const [initialValue, setInitialValue] = useState("0");
   const [finalValue, setFinalValue] = useState("1");
   const [stepTime, setStepTime] = useState("0");
+  const [slope, setSlope] = useState("1");
+  const [startTime, setStartTime] = useState("0");
+  const [offset, setOffset] = useState("0");
+  const [amplitude, setAmplitude] = useState("1");
+  const [frequencyHz, setFrequencyHz] = useState("0.25");
+  const [phaseRad, setPhaseRad] = useState("0");
+  const [pulseValue, setPulseValue] = useState("1");
+  const [pulseDuration, setPulseDuration] = useState("1");
+  const [pulsePeriod, setPulsePeriod] = useState("");
+  const [disturbanceEnabled, setDisturbanceEnabled] = useState(false);
+  const [disturbanceTarget, setDisturbanceTarget] = useState<"plant_input" | "plant_output">(
+    "plant_input",
+  );
+  const [disturbanceAmplitude, setDisturbanceAmplitude] = useState("0.2");
+  const [disturbanceStart, setDisturbanceStart] = useState("0.5");
+  const [disturbanceDuration, setDisturbanceDuration] = useState("");
+  const [noiseEnabled, setNoiseEnabled] = useState(false);
+  const [noiseStd, setNoiseStd] = useState("0.01");
+  const [noiseSeed, setNoiseSeed] = useState("42");
   const [initialState, setInitialState] = useState("");
   const [sensorEnabled, setSensorEnabled] = useState(false);
   const [sensorGain, setSensorGain] = useState("1");
@@ -110,16 +130,20 @@ export default function SimulationsPanel({
   } = useResultFocus<HTMLDivElement>();
 
   useEffect(() => {
-    if (!plantId && plants.length > 0) {
-      setPlantId(plants[0].id);
+    if (!plants.some((plant) => plant.id === plantId)) {
+      setPlantId(plants[0]?.id ?? "");
     }
   }, [plantId, plants]);
 
   useEffect(() => {
-    if (!controllerId && controllers.length > 0) {
-      setControllerId(controllers[0].id);
+    if (!controllers.some((controller) => controller.id === controllerId)) {
+      setControllerId(controllers[0]?.id ?? "");
     }
   }, [controllerId, controllers]);
+
+  useEffect(() => {
+    setSelectedId("");
+  }, [projectId]);
 
   useEffect(() => {
     if (!selectedId) {
@@ -192,17 +216,58 @@ export default function SimulationsPanel({
               filter_time_constant: tau.trim() === "" ? null : Number(tau),
             }
           : null;
+      const referencePayload =
+        referenceKind === "step"
+          ? {
+              kind: "step",
+              initial_value: Number(initialValue),
+              final_value: Number(finalValue),
+              step_time: Number(stepTime),
+            }
+          : referenceKind === "ramp"
+            ? {
+                kind: "ramp",
+                initial_value: Number(initialValue),
+                slope: Number(slope),
+                start_time: Number(startTime),
+              }
+            : referenceKind === "sine"
+              ? {
+                  kind: "sine",
+                  offset: Number(offset),
+                  amplitude: Number(amplitude),
+                  frequency_hz: Number(frequencyHz),
+                  phase_rad: Number(phaseRad),
+                }
+              : {
+                  kind: "pulse",
+                  initial_value: Number(initialValue),
+                  pulse_value: Number(pulseValue),
+                  start_time: Number(startTime),
+                  duration: Number(pulseDuration),
+                  period: pulsePeriod.trim() === "" ? null : Number(pulsePeriod),
+                };
+      const disturbancePayload = disturbanceEnabled
+        ? {
+            amplitude: Number(disturbanceAmplitude),
+            start_time: Number(disturbanceStart),
+            duration: disturbanceDuration.trim() === "" ? null : Number(disturbanceDuration),
+            target: disturbanceTarget,
+          }
+        : null;
+      const noisePayload = noiseEnabled
+        ? {
+            std: Number(noiseStd),
+            seed: Math.round(Number(noiseSeed)),
+          }
+        : null;
       const created = await api.createSimulation(projectId, {
         name,
         plant_id: plantId,
         controller_id: controllerId,
         horizon: Number(horizon),
         step: Number(step),
-        reference: {
-          initial_value: Number(initialValue),
-          final_value: Number(finalValue),
-          step_time: Number(stepTime),
-        },
+        reference: referencePayload,
         initial_state: parseState(initialState),
         solver_options: {
           method: solverMethod,
@@ -226,6 +291,8 @@ export default function SimulationsPanel({
           actuatorMin,
           actuatorMax,
         ),
+        disturbance: disturbancePayload,
+        sensor_noise: noisePayload,
       });
       setSelectedId(created.id);
       focusDetail();
@@ -290,16 +357,34 @@ export default function SimulationsPanel({
       : "Selecciona una planta",
     tone: "plant",
   });
-  const loopFeedback = sensorEnabled
-    ? `Realimentación con bloque de sensor: K=${sensorGain || "1"}, sesgo=${
-        sensorBias || "0"
-      }${sensorTau.trim() ? `, filtro τ=${sensorTau}` : ""}${
-        sensorMax.trim() ? `, saturación máx=${sensorMax}` : ""
-      }.`
-    : "Realimentación directa de la salida.";
-  const loopDescription = `Diagrama del lazo de control: referencia → ${loopBlocks
+  const referenceLabel =
+    referenceKind === "step"
+      ? "escalón"
+      : referenceKind === "ramp"
+        ? "rampa"
+        : referenceKind === "sine"
+          ? "senoidal"
+          : "pulso";
+  const disturbanceSummary = disturbanceEnabled
+    ? ` Perturbación en ${
+        disturbanceTarget === "plant_input" ? "entrada" : "salida"
+      } de planta (A=${disturbanceAmplitude || "0"}, t₀=${disturbanceStart || "0"} s).`
+    : "";
+  const noiseSummary = noiseEnabled
+    ? ` Ruido gaussiano en sensor (σ=${noiseStd || "0"}, semilla=${noiseSeed || "0"}).`
+    : "";
+  const loopFeedback = `${
+    sensorEnabled
+      ? `Realimentación con bloque de sensor: K=${sensorGain || "1"}, sesgo=${
+          sensorBias || "0"
+        }${sensorTau.trim() ? `, filtro τ=${sensorTau}` : ""}${
+          sensorMax.trim() ? `, saturación máx=${sensorMax}` : ""
+        }.`
+      : "Realimentación directa de la salida."
+  }${noiseSummary}`;
+  const loopDescription = `Diagrama del lazo de control: referencia (${referenceLabel}) → ${loopBlocks
     .map((block) => `${block.title}${block.detail ? ` (${block.detail})` : ""}`)
-    .join(" → ")} → salida. ${loopFeedback}`;
+    .join(" → ")} → salida.${disturbanceSummary} ${loopFeedback}`;
 
   return (
     <section aria-labelledby="simulations-title" className="panel">
@@ -376,30 +461,159 @@ export default function SimulationsPanel({
           onChange={(event) => setStep(event.target.value)}
           required
         />
-        <label htmlFor="simulation-ref-init">Referencia inicial</label>
-        <input
-          id="simulation-ref-init"
-          type="number"
-          step="any"
-          value={initialValue}
-          onChange={(event) => setInitialValue(event.target.value)}
-        />
-        <label htmlFor="simulation-ref-final">Referencia final</label>
-        <input
-          id="simulation-ref-final"
-          type="number"
-          step="any"
-          value={finalValue}
-          onChange={(event) => setFinalValue(event.target.value)}
-        />
-        <label htmlFor="simulation-ref-time">Instante del escalón</label>
-        <input
-          id="simulation-ref-time"
-          type="number"
-          step="any"
-          value={stepTime}
-          onChange={(event) => setStepTime(event.target.value)}
-        />
+        <label htmlFor="simulation-ref-kind">Tipo de referencia</label>
+        <select
+          id="simulation-ref-kind"
+          value={referenceKind}
+          onChange={(event) =>
+            setReferenceKind(event.target.value as "step" | "ramp" | "sine" | "pulse")
+          }
+        >
+          <option value="step">Escalón</option>
+          <option value="ramp">Rampa</option>
+          <option value="sine">Senoidal</option>
+          <option value="pulse">Pulso / tren periódico</option>
+        </select>
+        {referenceKind === "step" && (
+          <>
+            <label htmlFor="simulation-ref-init">Referencia inicial</label>
+            <input
+              id="simulation-ref-init"
+              type="number"
+              step="any"
+              value={initialValue}
+              onChange={(event) => setInitialValue(event.target.value)}
+            />
+            <label htmlFor="simulation-ref-final">Referencia final</label>
+            <input
+              id="simulation-ref-final"
+              type="number"
+              step="any"
+              value={finalValue}
+              onChange={(event) => setFinalValue(event.target.value)}
+            />
+            <label htmlFor="simulation-ref-time">Instante del escalón</label>
+            <input
+              id="simulation-ref-time"
+              type="number"
+              step="any"
+              value={stepTime}
+              onChange={(event) => setStepTime(event.target.value)}
+            />
+          </>
+        )}
+        {referenceKind === "ramp" && (
+          <>
+            <label htmlFor="simulation-ref-init">Referencia inicial</label>
+            <input
+              id="simulation-ref-init"
+              type="number"
+              step="any"
+              value={initialValue}
+              onChange={(event) => setInitialValue(event.target.value)}
+            />
+            <label htmlFor="simulation-ref-slope">Pendiente</label>
+            <input
+              id="simulation-ref-slope"
+              type="number"
+              step="any"
+              value={slope}
+              onChange={(event) => setSlope(event.target.value)}
+            />
+            <label htmlFor="simulation-ref-start">Instante de inicio</label>
+            <input
+              id="simulation-ref-start"
+              type="number"
+              step="any"
+              value={startTime}
+              onChange={(event) => setStartTime(event.target.value)}
+            />
+          </>
+        )}
+        {referenceKind === "sine" && (
+          <>
+            <label htmlFor="simulation-ref-offset">Desplazamiento (offset)</label>
+            <input
+              id="simulation-ref-offset"
+              type="number"
+              step="any"
+              value={offset}
+              onChange={(event) => setOffset(event.target.value)}
+            />
+            <label htmlFor="simulation-ref-amplitude">Amplitud</label>
+            <input
+              id="simulation-ref-amplitude"
+              type="number"
+              step="any"
+              value={amplitude}
+              onChange={(event) => setAmplitude(event.target.value)}
+            />
+            <label htmlFor="simulation-ref-freq">Frecuencia (Hz)</label>
+            <input
+              id="simulation-ref-freq"
+              type="number"
+              step="any"
+              min="0"
+              value={frequencyHz}
+              onChange={(event) => setFrequencyHz(event.target.value)}
+            />
+            <label htmlFor="simulation-ref-phase">Fase (rad)</label>
+            <input
+              id="simulation-ref-phase"
+              type="number"
+              step="any"
+              value={phaseRad}
+              onChange={(event) => setPhaseRad(event.target.value)}
+            />
+          </>
+        )}
+        {referenceKind === "pulse" && (
+          <>
+            <label htmlFor="simulation-ref-init">Referencia inicial</label>
+            <input
+              id="simulation-ref-init"
+              type="number"
+              step="any"
+              value={initialValue}
+              onChange={(event) => setInitialValue(event.target.value)}
+            />
+            <label htmlFor="simulation-ref-pulse-val">Valor del pulso</label>
+            <input
+              id="simulation-ref-pulse-val"
+              type="number"
+              step="any"
+              value={pulseValue}
+              onChange={(event) => setPulseValue(event.target.value)}
+            />
+            <label htmlFor="simulation-ref-start">Instante de inicio</label>
+            <input
+              id="simulation-ref-start"
+              type="number"
+              step="any"
+              value={startTime}
+              onChange={(event) => setStartTime(event.target.value)}
+            />
+            <label htmlFor="simulation-ref-duration">Duración del pulso (s)</label>
+            <input
+              id="simulation-ref-duration"
+              type="number"
+              step="any"
+              min="0.000001"
+              value={pulseDuration}
+              onChange={(event) => setPulseDuration(event.target.value)}
+            />
+            <label htmlFor="simulation-ref-period">Periodo (opcional, s)</label>
+            <input
+              id="simulation-ref-period"
+              type="number"
+              step="any"
+              min="0.000001"
+              value={pulsePeriod}
+              onChange={(event) => setPulsePeriod(event.target.value)}
+              placeholder="Pulso único"
+            />
+          </>
+        )}
         <label htmlFor="simulation-initial-state">Estado inicial</label>
         <input
           id="simulation-initial-state"
@@ -514,6 +728,90 @@ export default function SimulationsPanel({
                 step="any"
                 value={actuatorMax}
                 onChange={(event) => setActuatorMax(event.target.value)}
+              />
+            </>
+          )}
+        </fieldset>
+        <fieldset>
+          <legend>Perturbación y ruido del sensor</legend>
+          <label className="checkbox-label">
+            <input
+              type="checkbox"
+              checked={disturbanceEnabled}
+              onChange={(event) => setDisturbanceEnabled(event.target.checked)}
+            />{" "}
+            Activar perturbación
+          </label>
+          {disturbanceEnabled && (
+            <>
+              <label htmlFor="disturbance-target">Punto de aplicación</label>
+              <select
+                id="disturbance-target"
+                value={disturbanceTarget}
+                onChange={(event) =>
+                  setDisturbanceTarget(event.target.value as "plant_input" | "plant_output")
+                }
+              >
+                <option value="plant_input">Entrada de planta</option>
+                <option value="plant_output">Salida de planta</option>
+              </select>
+              <label htmlFor="disturbance-amplitude">Amplitud de perturbación</label>
+              <input
+                id="disturbance-amplitude"
+                type="number"
+                step="any"
+                value={disturbanceAmplitude}
+                onChange={(event) => setDisturbanceAmplitude(event.target.value)}
+              />
+              <label htmlFor="disturbance-start">Inicio de perturbación (s)</label>
+              <input
+                id="disturbance-start"
+                type="number"
+                step="any"
+                min="0"
+                value={disturbanceStart}
+                onChange={(event) => setDisturbanceStart(event.target.value)}
+              />
+              <label htmlFor="disturbance-duration">
+                Duración de perturbación (opcional, s)
+              </label>
+              <input
+                id="disturbance-duration"
+                type="number"
+                step="any"
+                min="0"
+                value={disturbanceDuration}
+                onChange={(event) => setDisturbanceDuration(event.target.value)}
+                placeholder="Sostenida"
+              />
+            </>
+          )}
+          <label className="checkbox-label">
+            <input
+              type="checkbox"
+              checked={noiseEnabled}
+              onChange={(event) => setNoiseEnabled(event.target.checked)}
+            />{" "}
+            Activar ruido de sensor
+          </label>
+          {noiseEnabled && (
+            <>
+              <label htmlFor="noise-std">Desviación estándar (σ)</label>
+              <input
+                id="noise-std"
+                type="number"
+                step="any"
+                min="0"
+                value={noiseStd}
+                onChange={(event) => setNoiseStd(event.target.value)}
+              />
+              <label htmlFor="noise-seed">Semilla aleatoria</label>
+              <input
+                id="noise-seed"
+                type="number"
+                step="1"
+                value={noiseSeed}
+                onChange={(event) => setNoiseSeed(event.target.value)}
               />
             </>
           )}

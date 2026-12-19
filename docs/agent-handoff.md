@@ -1,7 +1,7 @@
 # Handoff para la próxima sesión
 
 - **Última actualización:** 2026-12-18
-- **Estado:** Fase 0 cerrada (M0); Fase 1 cerrada con brecha declarada de licencias; Fase 2 implementada; **Fase 3 cerrada funcionalmente salvo tres bloqueos externos**; **Fase 4 · Mejora de UI/UX cerrada** (ADR 0008); **Cortes 1 y 2 del rediseño Workbench IDE y ampliación de ingeniería (ADR 0012) completados y verificados (sin commit todavía)**.
+- **Estado:** Fase 0 cerrada (M0); Fase 1 cerrada con brecha declarada de licencias; Fase 2 implementada; **Fase 3 cerrada funcionalmente salvo tres bloqueos externos**; **Fase 4 · Mejora de UI/UX cerrada** (ADR 0008); **Cortes 1, 2 y 3 del rediseño Workbench IDE y ampliación de ingeniería (ADR 0012) completados y verificados (sin commit todavía)**.
 - **Repositorio:** entorno contenedor; dominio difuso Mamdani/TSK, control, simulación y análisis clásico; persistencia SQLite/Alembic; API REST `/api/v1`; trabajador con cola; artefactos CSV/JSON; respaldo/restauración; UI React; pruebas de backend y E2E con Playwright.
 - **Último commit:** comprobar con `git log -1` (la tarea de cierre se confirma con un commit propio).
 - **Guía operativa obligatoria:** [AGENTS.md](../AGENTS.md)
@@ -75,7 +75,15 @@ Ninguno de los tres bloqueos impide avanzar a la Fase 5.
    - **Verificación real (2026-12-18):**
      - `./scripts/quality.sh`: Ruff check limpio, 108 archivos formateados, mypy estricto `Success: no issues found in 71 source files`, **`285 passed, 1 warning`** y `tsc -b && vite build` correcto (`2.52s`).
      - `./scripts/test-ui.sh`: **`12 passed`** (Playwright + axe-core), incluyendo las pruebas del Workbench IDE (sin duplicación de navegación y `.editor-tabs` sin compactación), escalado 1:1 y redimensionamiento persistente del dock/osciloscopio, y auditoría de accesibilidad sin violaciones moderadas/graves/críticas en ambos temas (`dark` y `light`).
-4. **Pendiente para Corte 3:** formularios UI para señales rampa/senoidal/pulso, perturbaciones y ruido; ZN lazo abierto y visor gráfico de reglas (`output_aggregates`) en UI; editor matricial FAM 2D; selección/licencia de archivos de tesis para B-01/B-02/B-03. Commit de Cortes 1 y 2 aún pendiente de confirmación del usuario.
+4. **Corte 3 · Capacidades de ingeniería en la UI (2026-12-18):**
+   - **Trazas y gráficas:** `frontend/src/api.ts` tipa `AntecedentTrace`, `ConsequentTrace` y `RuleTrace` en `EvaluationResponse.trace.rules`; `SimplePlot.tsx` añade `verticalMarkers` (usado para señalar el valor defuzzificado en las curvas agregadas).
+   - **Simulaciones avanzadas** (`SimulationsPanel.tsx`): selector de referencia `step`/`ramp`/`sine`/`pulse`, perturbación opcional (`plant_input`/`plant_output`, amplitud, inicio, duración) y ruido gaussiano reproducible de sensor (`std`, `seed`); además se corrigió el bug por el que `plantId`/`controllerId` conservaban IDs obsoletos al cambiar de proyecto (y se limpia `selectedId` al cambiar `projectId`).
+   - **Sintonización:** `ClassicToolsPanel.tsx` incorpora `ziegler_nichols_open_loop` (reutilizando los campos FOPDT).
+   - **Visor gráfico de reglas y matriz FAM 2D:** nuevos componentes `RuleViewer.tsx` (curvas agregadas `output_aggregates` con marcador defuzzificado + barras de activación de reglas y filtro `Solo reglas activadas`) y `FamMatrixEditor.tsx` (tabla matricial 2D con contador de cobertura y conmutador `Lista de reglas` / `Matriz FAM 2D`), integrados en `FuzzySystemsPanel.tsx` y estilizados para temas oscuro y claro en `styles.css`.
+   - **Verificación real Corte 3 (2026-12-18):**
+     - `./scripts/quality.sh`: Ruff check limpio, 108 archivos formateados, mypy estricto `Success: no issues found in 71 source files`, **`285 passed, 1 warning`** y `tsc -b && vite build` correcto (`1.69s`).
+     - `./scripts/test-ui.sh`: **`13 passed`** (`1.2m`, Playwright + axe-core), incluyendo la nueva prueba de Corte 3 (ZN lazo abierto, edición FAM 2D, visor gráfico de reglas y simulación senoidal con perturbación y ruido) y auditoría axe sin violaciones moderadas/graves/críticas en ambos temas (`dark` y `light`) con pulso/perturbación/ruido desplegados.
+5. **Pendiente:** decisión explícita del usuario sobre licencia del proyecto y selección exacta de archivos de tesis para desbloquear B-01/B-02/B-03 (no se han copiado archivos del legado) y confirmación de los cambios de Cortes 1–3 en commit.
 
 ## Documentación de las etapas
 

@@ -15,7 +15,9 @@ import HeatmapPlot from "./HeatmapPlot";
 import SurfacePlot3D from "./SurfacePlot3D";
 import SimplePlot from "./SimplePlot";
 import { EmptyState, LoadingState } from "./Feedback";
+import FamMatrixEditor from "./FamMatrixEditor";
 import MembershipPreview from "./MembershipPreview";
+import RuleViewer from "./RuleViewer";
 
 type Props = {
   projectId: string;
@@ -429,6 +431,7 @@ export default function FuzzySystemsPanel({
   const [surfaceError, setSurfaceError] = useState<string | null>(null);
   const [surfaceBusy, setSurfaceBusy] = useState(false);
   const [surfaceView, setSurfaceView] = useState<"3d" | "heatmap">("3d");
+  const [rulesView, setRulesView] = useState<"list" | "fam">("list");
   const {
     ref: exportFocusRef,
     focusResult: focusExportResult,
@@ -562,6 +565,17 @@ export default function FuzzySystemsPanel({
       return next;
     });
   }, [surfaceSystem, surfaceX, surfaceY]);
+
+  const canUseFam =
+    editor.inferenceType === "mamdani" &&
+    editor.inputs.length >= 2 &&
+    editor.outputs.length >= 1;
+
+  useEffect(() => {
+    if (!canUseFam && rulesView === "fam") {
+      setRulesView("list");
+    }
+  }, [canUseFam, rulesView]);
 
   function updateEditor(patch: Partial<EditorState>) {
     setEditor((current) => ({ ...current, ...patch }));
@@ -1762,7 +1776,40 @@ export default function FuzzySystemsPanel({
         </fieldset>
         <fieldset>
           <legend>Reglas ({editor.rules.length})</legend>
-          {editor.rules.map((rule, ruleIndex) => (
+          <div className="button-row" role="group" aria-label="Vista del editor de reglas">
+            <button
+              type="button"
+              className="button-xs"
+              aria-pressed={rulesView === "list"}
+              onClick={() => setRulesView("list")}
+            >
+              Lista de reglas
+            </button>
+            <button
+              type="button"
+              className="button-xs"
+              aria-pressed={rulesView === "fam"}
+              disabled={!canUseFam}
+              onClick={() => setRulesView("fam")}
+              title={
+                canUseFam
+                  ? "Editar reglas en una matriz 2D (FAM)"
+                  : "Disponible para sistemas Mamdani con al menos 2 entradas y 1 salida"
+              }
+            >
+              Matriz FAM 2D
+            </button>
+          </div>
+          {rulesView === "fam" && canUseFam ? (
+            <FamMatrixEditor
+              inputs={editor.inputs}
+              outputs={editor.outputs}
+              rules={editor.rules}
+              onChangeRules={(nextRules) => updateEditor({ rules: nextRules })}
+            />
+          ) : (
+            <>
+              {editor.rules.map((rule, ruleIndex) => (
             <div key={`rule-${ruleIndex}`} className="rule-card">
               <label htmlFor={`rule-label-${ruleIndex}`}>Etiqueta</label>
               <input
@@ -2079,6 +2126,8 @@ export default function FuzzySystemsPanel({
           >
             Añadir regla
           </button>
+            </>
+          )}
         </fieldset>
         <button type="submit" disabled={busy}>
           {busy
@@ -2167,6 +2216,7 @@ export default function FuzzySystemsPanel({
                 .map(([key, value]) => `${key} = ${value.toFixed(6)}`)
                 .join(", ")}
             </p>
+            <RuleViewer evaluation={evaluation} />
             {evaluation.trace && (
               <details>
                 <summary>
