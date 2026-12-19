@@ -192,7 +192,7 @@ Las fases ordenan el trabajo y permiten validar temprano, pero el alcance final 
 
 1. ¿Debe haber cuentas de usuario y compartición en una fase posterior? ¿Qué normativa de privacidad aplica?
 2. ¿Se soportarán varios idiomas o el producto será solo en español?
-3. ¿Qué licencia tendrá el nuevo proyecto y qué derechos aplican sobre los datos de comparación?
+3. ¿Qué licencia tendrá el nuevo proyecto y qué derechos aplican sobre los datos de comparación? *(Resuelta para el proyecto: **Apache-2.0** en [ADR 0013](../adr/0013-licencia-apache-2-0.md); los derechos sobre datos de comparación siguen abiertos en `B-02`.)*
 4. ¿Cuál será la plataforma de alojamiento, el navegador objetivo y el mecanismo de respaldo?
 5. ¿Se dispondrá de MATLAB/SciLab y de un entorno legado ejecutable para validar, o se usará solo el material guardado?
 6. ¿Qué retención y cuota de resultados necesita el usuario?

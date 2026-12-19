@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from numbers import Real
 from types import MappingProxyType
 from typing import Protocol, runtime_checkable
 
@@ -85,7 +86,11 @@ class PulseReference:
             ("duration", self.duration),
         )
         for name, value in values:
-            if isinstance(value, bool) or not math.isfinite(float(value)):
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, Real)
+                or not math.isfinite(float(value))
+            ):
                 raise SimulationValidationError(
                     f"El parámetro {name} del pulso debe ser un número finito.",
                     code="referencia_invalida",
@@ -98,7 +103,11 @@ class PulseReference:
                 context={"duration": self.duration},
             )
         if self.period is not None:
-            if isinstance(self.period, bool) or not math.isfinite(float(self.period)):
+            if (
+                isinstance(self.period, bool)
+                or not isinstance(self.period, Real)
+                or not math.isfinite(float(self.period))
+            ):
                 raise SimulationValidationError(
                     "El periodo del tren de pulsos debe ser un número finito.",
                     code="referencia_invalida",

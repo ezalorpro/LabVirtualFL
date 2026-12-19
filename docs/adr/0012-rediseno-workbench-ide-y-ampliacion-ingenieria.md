@@ -1,6 +1,6 @@
 # 0012 · Rediseño Control Workbench IDE con Canvas del Lazo, Drill-Down y ampliaciones de ingeniería
 
-- **Estado:** aprobada
+- **Estado:** aprobada (la licencia del proyecto mencionada en `B-03` quedó resuelta por [ADR 0013](0013-licencia-apache-2-0.md); `B-01`/`B-02` siguen abiertos)
 - **Fecha:** 2026-12-18
 - **Ámbito:** producto, dominio, interfaz, pruebas
 
@@ -41,5 +41,6 @@ Esta decisión amplía y supera el enfoque estrictamente incremental de la [ADR 
 - [ADR 0002 · Excluir consola Jupyter](0002-excluir-consola-jupyter.md)
 - [ADR 0004 · Motores Mamdani y TSK](0004-motores-mamdani-tsk.md)
 - [ADR 0008 · Etapa final de mejora de UI/UX](0008-etapa-final-mejora-ui-ux.md)
+- [ADR 0013 · Licencia Apache 2.0](0013-licencia-apache-2-0.md)
 - [Fase 4 · Mejora de UI/UX](../fase4-mejora-ui-ux.md)
 - [Inventario de pendientes](../inventario-pendientes.md)

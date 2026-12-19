@@ -91,7 +91,7 @@ Se creó una simulación TSK mediante la API real, el trabajador la ejecutó, `G
 - La simulación sigue siendo SISO y estrictamente propia para el lazo cerrado; el retardo continuo en segundos y los bloques de sensor/actuador se incorporaron en la Fase 3.
 - La UI inicial restringía el editor difuso a una entrada `error` y una salida `control`; la cobertura de la Fase 3 añadió el editor completo multivariable, la edición estructurada de sistemas y controladores y las pruebas Playwright.
 - No hay autenticación ni cuentas (ADR 0001, modo local monousuario). Los datos no salen del contenedor salvo por los artefactos descargados.
-- No se incorporaron datos del legado; la licencia del proyecto y del corpus comparativo sigue pendiente.
+- No se incorporaron datos del legado; la licencia del proyecto se resolvió posteriormente como Apache-2.0 ([ADR 0013](adr/0013-licencia-apache-2-0.md)), mientras que los derechos del corpus comparativo (`B-02`) siguen pendientes.
 
 ## Actualización de pendientes tempranos
 
@@ -102,5 +102,5 @@ Se creó una simulación TSK mediante la API real, el trabajador la ejecutó, `G
 ## Siguientes pasos
 
 1. La cobertura funcional de la Fase 2/3 y la **Fase 4 · Mejora final de UI/UX** están cerradas (esta última el 2026-12-17); el siguiente paso es el endurecimiento de la **Fase 5 · Versión 1.0** conforme al plan maestro.
-2. Revisar licencias y ejecutar la validación comparativa con el legado cuando exista autorización; los tres bloqueos están en [inventario de pendientes](inventario-pendientes.md).
+2. Revisar licencias del material del legado y ejecutar la validación comparativa cuando exista autorización; `B-01`/`B-02` siguen abiertos (`B-03` cerrado con Apache-2.0 en [ADR 0013](adr/0013-licencia-apache-2-0.md)). Ver [inventario de pendientes](inventario-pendientes.md).
 3. Mantener la UI sin cálculos: cualquier nueva fórmula o regla debe residir en el dominio y ejecutarse en el servidor.

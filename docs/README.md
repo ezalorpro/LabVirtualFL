@@ -16,13 +16,13 @@
 | Área | Estado |
 |---|---|
 | Producto y alcance | Aprobados en M0 (versión 1.0 completa, sin producto mínimo) |
-| Decisiones de arquitectura | Aprobadas y registradas en [ADR](adr/README.md) (ADR 0001–0012) |
+| Decisiones de arquitectura | Aprobadas y registradas en [ADR](adr/README.md) (ADR 0001–0013) |
 | Planes técnicos | Aprobados; preguntas restantes no bloqueantes |
 | Código de aplicación | Dominio difuso Mamdani/TSK, control/bloques híbridos, simulación, análisis clásico, persistencia SQLite/Alembic, API REST `/api/v1`, trabajador con cola, artefactos, respaldo/restauración y UI React Workbench IDE |
 | Entorno contenedor | Verificado con Docker 29.7.2 + Compose v5.5.0 y Podman 5.7.0 sin root + podman-compose 1.5.0 |
 | Pruebas y compuertas | `301` pruebas de backend, `15` pruebas E2E Playwright/axe, Ruff, mypy estricto y build del frontend activos |
 | Validación numérica del legado | No ejecutada; auditoría estática completada (`B-02`) |
-| Licencia | Apache-2.0 ([LICENSE](../LICENSE)); `B-03` cerrado |
+| Licencia | Apache-2.0 ([LICENSE](../LICENSE), [NOTICE](../NOTICE), [ADR 0013](adr/0013-licencia-apache-2-0.md)); `B-03` cerrado |
 
 ## Índice de documentos
 
@@ -37,7 +37,7 @@
 | [Pruebas y validación](plans/06-pruebas-verificacion-matematica.md) | Estrategia de pruebas, oráculos independientes y tolerancias |
 | [Infraestructura](plans/07-infraestructura-despliegue-evolucion.md) | Entorno, dependencias, calidad, empaquetado, despliegue y evolución |
 | [Planes: índice](plans/README.md) | Convenciones de lectura y enlaces entre planes |
-| [ADR](adr/README.md) | Decisiones aprobadas (0001–0012) y plantilla |
+| [ADR](adr/README.md) | Decisiones aprobadas (0001–0013) y plantilla |
 | [Handoff](agent-handoff.md) | Estado real y punto de partida para la próxima sesión |
 | [M1 · Entorno y contrato de motores](m1-implementacion.md) | Entorno contenedor y contrato inicial de los motores difusos |
 | [Fase 1 · Contrato y núcleo de simulación](fase1-simulacion.md) | Plantas lineales, controladores, referencias, métricas y simulación en lazo cerrado |

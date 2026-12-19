@@ -267,6 +267,14 @@ def test_pulse_reference_rejects_period_lte_duration_in_domain_and_api(
             PulseReference(duration=1.0, period=bad_period)
         assert exc_info.value.code == "referencia_invalida"
 
+    with pytest.raises(SimulationValidationError) as exc_info:
+        PulseReference(duration="abc")  # type: ignore[arg-type]
+    assert exc_info.value.code == "referencia_invalida"
+
+    with pytest.raises(SimulationValidationError) as exc_info:
+        PulseReference(duration=1.0, period="abc")  # type: ignore[arg-type]
+    assert exc_info.value.code == "referencia_invalida"
+
     assert PulseReference(duration=1.0, period=None).period is None
     assert PulseReference(duration=1.0, period=2.0).period == pytest.approx(2.0)
 

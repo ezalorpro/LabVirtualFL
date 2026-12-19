@@ -80,7 +80,7 @@ Para detener el stack conservando la base de datos y los artefactos:
 | Documento | Contenido |
 |---|---|
 | [docs/README.md](docs/README.md) | **Estado actual por fases**, métricas de verificación e índice completo de documentos |
-| [docs/adr/README.md](docs/adr/README.md) | Decisiones de arquitectura aprobadas (ADR 0001–0012) |
+| [docs/adr/README.md](docs/adr/README.md) | Decisiones de arquitectura aprobadas (ADR 0001–0013) |
 | [docs/plans/00-plan-maestro.md](docs/plans/00-plan-maestro.md) | Alcance completo, fases y criterios de aceptación |
 | [docs/revision-funcionalidades-legado.md](docs/revision-funcionalidades-legado.md) | Comparativa funcional frente al proyecto legado |
 | [docs/agent-handoff.md](docs/agent-handoff.md) | Punto de partida operativo y decisiones recientes |
@@ -90,4 +90,4 @@ Para detener el stack conservando la base de datos y los artefactos:
 
 Inspirado en el proyecto legado [ezalorpro/LaboratorioDeControl](https://github.com/ezalorpro/LaboratorioDeControl) (commit `ac286214f9a4b32298aa1caec808717f4b2d9a29`) y su tesis de marzo de 2020. No se ha copiado código ni datos del repositorio legado.
 
-Distribuido bajo la licencia **Apache License 2.0** — consulta [LICENSE](LICENSE) para más detalles.
+Distribuido bajo la licencia **Apache License 2.0** — consulta [LICENSE](LICENSE) y [NOTICE](NOTICE) para más detalles.

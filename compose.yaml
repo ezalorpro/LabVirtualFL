@@ -1,7 +1,8 @@
 services:
   api:
     build:
-      context: ./backend
+      context: .
+      dockerfile: backend/Dockerfile
       target: base
     image: labvirtual-backend:dev
     user: "${LABVIRTUAL_UID:-1000}:${LABVIRTUAL_GID:-1000}"
@@ -36,7 +37,8 @@ services:
 
   worker:
     build:
-      context: ./backend
+      context: .
+      dockerfile: backend/Dockerfile
       target: base
     image: labvirtual-backend:dev
     user: "${LABVIRTUAL_UID:-1000}:${LABVIRTUAL_GID:-1000}"
@@ -54,7 +56,8 @@ services:
 
   frontend:
     build:
-      context: ./frontend
+      context: .
+      dockerfile: frontend/Dockerfile
       target: dev
     image: labvirtual-frontend:dev
     user: "${LABVIRTUAL_UID:-1000}:${LABVIRTUAL_GID:-1000}"
@@ -82,7 +85,8 @@ services:
 
   e2e:
     build:
-      context: ./frontend
+      context: .
+      dockerfile: frontend/Dockerfile
       target: e2e
     image: labvirtual-frontend-e2e:dev
     profiles: ["e2e"]

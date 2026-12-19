@@ -14,13 +14,15 @@ RUN pip install --no-cache-dir uv==0.13.15 \
 
 WORKDIR /app
 
-COPY pyproject.toml uv.lock README.md ./
+COPY backend/pyproject.toml backend/uv.lock backend/README.md ./
 RUN uv sync --frozen --no-install-project --group dev \
     && chmod -R a+rX /opt/venv \
     && rm -rf /tmp/uv-cache
 
-COPY --chown=appuser:appuser src ./src
-COPY --chown=appuser:appuser tests ./tests
+COPY LICENSE NOTICE /usr/share/licenses/labvirtual/
+COPY --chown=appuser:appuser LICENSE NOTICE ./
+COPY --chown=appuser:appuser backend/src ./src
+COPY --chown=appuser:appuser backend/tests ./tests
 
 ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONPATH="/app/src"

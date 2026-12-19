@@ -109,7 +109,7 @@ Ninguno de los bloqueos restantes impide avanzar a la Fase 5.
    - **Verificación real (2026-12-19):**
      - `./scripts/quality.sh`: Ruff check limpio, `114 files already formatted`, mypy estricto `Success: no issues found in 75 source files`, **`301 passed, 1 warning`** (`9.24s`) y `tsc -b && vite build` correcto (`1.12s`).
      - `./scripts/test-ui.sh`: **`15 passed`** (Playwright + axe-core en temas `dark` y `light`).
-7. **Pendiente:** decisión explícita del usuario sobre licencia del proyecto y selección exacta de archivos de tesis para desbloquear B-01/B-02/B-03 (no se han copiado archivos del legado) y confirmación de las correcciones en commit (sobre `1072e94`).
+7. **Pendiente:** decisión explícita del usuario sobre la selección exacta de archivos de tesis para desbloquear `B-01`/`B-02` (no se han copiado archivos del legado). El bloqueo `B-03` (licencia del proyecto) quedó cerrado el 2026-12-19 con **Apache-2.0** ([ADR 0013](adr/0013-licencia-apache-2-0.md)). Base actual en `main`: `0784cf1`.
 
 ## Documentación de las etapas
 
@@ -141,6 +141,7 @@ Las ADR aprobadas viven en [docs/adr/README.md](adr/README.md). Este cierre aña
 - [ADR 0010](adr/0010-analisis-persistidos-como-artefactos.md): análisis y sintonizaciones persistidos como registros y artefactos del proyecto.
 - [ADR 0011](adr/0011-plantas-espacio-estados-retardo-discretizacion.md): plantas en espacio de estados, retardo continuo y discretización.
 - [ADR 0012](adr/0012-rediseno-workbench-ide-y-ampliacion-ingenieria.md): rediseño Workbench IDE con Canvas del Lazo, Drill-Down híbrido, tema dual y ampliación de ingeniería.
+- [ADR 0013](adr/0013-licencia-apache-2-0.md): licencia Apache 2.0 del proyecto, `NOTICE` y cierre de `B-03`.
 
 ## Entorno, comandos y verificación
 
@@ -202,7 +203,7 @@ Notas operativas:
 2. Abordar el endurecimiento de la versión 1.0: seguridad, rendimiento, respaldo/restauración, empaquetado y documentación de usuario, sin reabrir capacidades cerradas salvo defectos nuevos verificados.
 3. Completar la validación pendiente de la Fase 4: sesiones moderadas con usuarios si es posible, pruebas manuales con lector de pantalla y comprobación de zoom al 200 % en los flujos principales.
 4. Mantener el flujo de verificación: `./scripts/quality.sh`, `./scripts/test.sh -q` y `./scripts/test-ui.sh`; ampliar Playwright/axe según los cambios.
-5. No incorporar el corpus ni ejemplos del legado sin resolver primero B-01/B-02; no prometer una licencia hasta B-03.
+5. No incorporar el corpus ni ejemplos del legado sin resolver primero `B-01`/`B-02`; mantener compatibilidad con Apache-2.0 ([ADR 0013](adr/0013-licencia-apache-2-0.md)) e incluir `LICENSE`/`NOTICE` en cualquier distribución de imágenes o paquetes.
 
 ## Al cerrar la próxima sesión
 

@@ -4,10 +4,12 @@ RUN npm install --global pnpm@12.29.0
 
 WORKDIR /app
 
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY frontend/package.json frontend/pnpm-lock.yaml frontend/pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 
-COPY --chown=node:node . .
+COPY LICENSE NOTICE /usr/share/licenses/labvirtual/
+COPY --chown=node:node LICENSE NOTICE ./
+COPY --chown=node:node frontend/ .
 RUN chown -R node:node /app
 
 USER node
@@ -25,10 +27,12 @@ RUN npm install --global pnpm@12.29.0
 
 WORKDIR /app
 
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY frontend/package.json frontend/pnpm-lock.yaml frontend/pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 
-COPY . .
+COPY LICENSE NOTICE /usr/share/licenses/labvirtual/
+COPY LICENSE NOTICE ./
+COPY frontend/ .
 
 ENV LABVIRTUAL_E2E_BASE_URL=http://frontend:5173
 

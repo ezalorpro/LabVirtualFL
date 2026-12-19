@@ -318,5 +318,5 @@ Las decisiones aprobadas del plan maestro están registradas en [docs/adr/README
 2. ¿El proyecto se alojará en un servicio que dicte el CI (por ejemplo, GitHub) o en infraestructura propia?
 3. ¿Hay requisitos de disponibilidad, retención o tamaño de datos?
 4. ¿Quién administrará copias de seguridad y actualizaciones?
-5. ¿Qué licencia y política de contribución se adoptarán?
+5. ¿Qué licencia y política de contribución se adoptarán? *(Resuelta para la licencia: **Apache-2.0** en [ADR 0013](../adr/0013-licencia-apache-2-0.md).)*
 6. ¿Se necesita integración con una plataforma educativa o institucional?

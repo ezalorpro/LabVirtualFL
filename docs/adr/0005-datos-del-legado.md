@@ -1,6 +1,6 @@
 # 0005 · Datos, formatos y código del legado
 
-- **Estado:** aprobada
+- **Estado:** aprobada (la cláusula sobre la licencia del nuevo proyecto queda resuelta por [ADR 0013](0013-licencia-apache-2-0.md))
 - **Fecha:** 2026-12-15
 - **Ámbito:** migración, interoperabilidad, licencias
 
@@ -35,4 +35,5 @@ Se aprueba la alternativa 3:
 
 - [Auditoría del legado](../plans/01-auditoria-legado.md)
 - [Persistencia y migración](../plans/04-persistencia-sqlite.md)
+- [ADR 0013 · Licencia Apache 2.0](0013-licencia-apache-2-0.md)
 - [Pruebas y datos de referencia](../plans/06-pruebas-verificacion-matematica.md)

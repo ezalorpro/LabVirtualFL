@@ -1,9 +1,9 @@
 # Inventario de pendientes de LabVirtualFL
 
-- **Fecha de cierre del inventario:** 2026-12-16 · actualizado el 2026-12-17 con el cierre de la Fase 4
+- **Fecha de cierre del inventario:** 2026-12-16 · actualizado el 2026-12-17 (Fase 4) y el 2026-12-19 con Apache-2.0 (ADR 0013) y cierre de `B-03`
 - **Fuentes revisadas:** `README.md`, `AGENTS.md`, `docs/agent-handoff.md`, `docs/m1-implementacion.md`, `docs/fase1-simulacion.md`, `docs/fase2-primera-entrega.md`, todos los documentos `docs/fase3-*.md`, los planes `docs/plans/00` a `07`, las ADR `docs/adr/0001` a `0008` y el código de `backend/src`, `frontend/src`, `backend/tests` y `frontend/tests`.
 - **Objetivo:** cerrar todos los pendientes conocidos abiertos antes de iniciar la Fase 4 (Mejora final de UI/UX), sin diferirlos a fases posteriores y sin dejar stubs, `TODO` ni datos del legado sin licencia.
-- **Resultado:** **todos los pendientes de implementación están cerrados y verificados**; quedan **tres bloqueos externos** de licencia/decisión, documentados al final. La cobertura funcional de la Fase 3 está cerrada y la **Fase 4 · Mejora de UI/UX** quedó cerrada el 2026-12-17 con enfoque incremental; el proyecto está listo para la Fase 5 (endurecimiento de la versión 1.0).
+- **Resultado:** **todos los pendientes de implementación están cerrados y verificados**; quedan **dos bloqueos externos** (`B-01` y `B-02`; `B-03` cerrado el 2026-12-19 con Apache-2.0, ADR 0013), documentados al final. La cobertura funcional de la Fase 3 está cerrada y la **Fase 4 · Mejora de UI/UX** quedó cerrada el 2026-12-17 con enfoque incremental; el proyecto está listo para la Fase 5 (endurecimiento de la versión 1.0).
 
 ## Inventario de pendientes abiertos al iniciar el esfuerzo
 
@@ -24,7 +24,7 @@ Cada fila tiene criterio de aceptación explícito, módulos afectados, estado f
 | P-11 | Ajuste manual guiado desde la UI y guardado de sintonización | Presentar el ajuste manual con resultados, gráfica/tabla, descarga y guardado persistente; retirar el texto de pendiente de la UI | `frontend/src/components/ClassicToolsPanel.tsx`, `application/analysis_runs.py`, `api/routes.py` | **Cerrado** | `backend/tests/test_api_tuning_fopdt.py`, `backend/tests/test_analysis_persistence.py` |
 | P-12 | Catálogo curado del legado | Clasificar y curar los 22 JSON y 8 FIS del legado en ejemplos revisados y explicados, sin copiar datos sin licencia | `docs/fase3-ejemplos.md`, `application/examples_service.py` | **Bloqueado** | Ver bloqueo B-01 |
 | P-13 | Corpus comparativo del legado y validación de paridad | Incorporar el corpus mínimo autorizado y ejecutar la validación comparativa/paridad con el legado | `docs/plans/01-auditoria-legado.md`, `docs/fase1-simulacion.md`, documentación de verificación | **Bloqueado** | Ver bloqueo B-02 |
-| P-14 | Licencia del proyecto e inventario formal de licencias | Definir la licencia del proyecto y documentar licencias de dependencias y de datos del legado | `README.md`, ficheros de licencia/avisos por crear | **Bloqueado** | Ver bloqueo B-03 |
+| P-14 | Licencia del proyecto e inventario formal de licencias | Definir la licencia del proyecto y documentar licencias de dependencias y de datos del legado | `LICENSE`, `NOTICE`, `backend/pyproject.toml`, `frontend/package.json`, `docs/adr/0013-licencia-apache-2-0.md` | **Cerrado** | Apache-2.0 (`B-03` cerrado el 2026-12-19) |
 
 ## Fase 4 · Mejora de UI/UX (cerrada el 2026-12-17)
 

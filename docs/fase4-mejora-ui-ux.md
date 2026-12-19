@@ -125,5 +125,5 @@ Se revisó la interfaz contra los criterios del plan de UI/UX y la ADR 0008:
 - **Validación con usuarios:** no se realizaron sesiones moderadas con 3–5 personas del perfil objetivo ni pruebas manuales con lector de pantalla real (NVDA/VoiceOver/TalkBack). La revisión se apoya en pruebas automatizadas de teclado, axe y revisión visual; debe completarse antes de cerrar la versión 1.0.
 - **Zoom y contraste reales:** se comprobó la disposición responsive y contraste de estilos, pero no una sesión manual con zoom del 200 % en todos los navegadores; queda como verificación manual de la Fase 5.
 - **Tema visual:** se mantiene un tema claro coherente; no se añadió selector de tema oscuro porque no estaba en el alcance acordado.
-- **Bloqueos externos:** B-01 (catálogo curado del legado), B-02 (corpus comparativo/paridad) y B-03 (licencia) siguen abiertos y no afectan a esta mejora.
+- **Bloqueos externos:** B-01 (catálogo curado del legado) y B-02 (corpus comparativo/paridad) siguen abiertos; B-03 (licencia del proyecto) quedó cerrado el 2026-12-19 con Apache-2.0 ([ADR 0013](adr/0013-licencia-apache-2-0.md)).
 - **Siguiente paso:** iniciar el endurecimiento de la **Fase 5 · Versión 1.0** (seguridad, rendimiento, empaquetado, documentación y validación final) conforme a la ADR 0006 y el plan maestro.

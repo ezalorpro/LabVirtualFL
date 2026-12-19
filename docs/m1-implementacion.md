@@ -22,7 +22,7 @@ Para que los criterios de aceptación del contrato fueran verificables de verdad
 - **Dependencias frontend:** `frontend/package.json`, `frontend/pnpm-lock.yaml` y `frontend/pnpm-workspace.yaml` (aprobación explícita del script de `esbuild`).
 - **Servicios Compose:** `api`, `worker` y `frontend`, con los volúmenes persistentes `labvirtual-data` (`/data`) y `labvirtual-frontend-node-modules`.
 - **Seguridad operativa:** contenedores sin privilegios, usuario UID/GID 1000 por defecto (`LABVIRTUAL_UID`/`LABVIRTUAL_GID`), sin socket del motor montado y sin secretos en las imágenes. La API publica el puerto solo en `127.0.0.1`. Los puertos por defecto son `18080` (API) y `15173` (frontend), poco habituales y configurables en `.env`, para evitar choques con otras aplicaciones locales.
-- **Dependencias y licencias:** no se incorporaron código ni datos del legado. Las dependencias añadidas son paquetes públicos de la pila aprobada en la ADR 0003; el inventario formal de licencias del proyecto y de eventuales datos de comparación sigue pendiente.
+- **Dependencias y licencias:** no se incorporaron código ni datos del legado. Las dependencias añadidas son paquetes públicos de la pila aprobada en la ADR 0003; la licencia del proyecto quedó definida posteriormente como **Apache-2.0** ([ADR 0013](adr/0013-licencia-apache-2-0.md)), y solo siguen pendientes las autorizaciones de eventuales datos del legado (`B-01`/`B-02`).
 - **Esqueletos de servicio:** la API expone únicamente `GET /health` con estado y versiones de semántica; el trabajador mantiene el proceso a la espera de la cola de la Fase 2; el frontend sirve una página mínima de Vite/React sin cálculos. No hay persistencia ni lógica de negocio en estos esqueletos.
 
 ## Contrato de dominio implementado
