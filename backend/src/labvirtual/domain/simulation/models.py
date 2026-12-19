@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
@@ -26,6 +27,88 @@ class StepReference:
 
     def value(self, time: float) -> float:
         return self.final_value if time >= self.step_time else self.initial_value
+
+
+@dataclass(frozen=True)
+class RampReference:
+    """Rampa lineal desde ``start_time`` con saturación opcional en ``final_value``."""
+
+    initial_value: float = 0.0
+    slope: float = 1.0
+    start_time: float = 0.0
+    final_value: float | None = None
+
+    def value(self, time: float) -> float:
+        if time < self.start_time:
+            return self.initial_value
+        result = self.initial_value + self.slope * (time - self.start_time)
+        if self.final_value is not None:
+            if self.slope >= 0.0:
+                return min(result, self.final_value)
+            return max(result, self.final_value)
+        return result
+
+
+@dataclass(frozen=True)
+class SineReference:
+    """Referencia senoidal a partir de ``start_time``."""
+
+    offset: float = 0.0
+    amplitude: float = 1.0
+    frequency_hz: float = 0.25
+    phase_rad: float = 0.0
+    start_time: float = 0.0
+
+    def value(self, time: float) -> float:
+        if time < self.start_time:
+            return self.offset
+        angle = 2.0 * math.pi * self.frequency_hz * (time - self.start_time) + self.phase_rad
+        return self.offset + self.amplitude * math.sin(angle)
+
+
+@dataclass(frozen=True)
+class PulseReference:
+    """Pulso único o tren periódico de pulsos a partir de ``start_time``."""
+
+    initial_value: float = 0.0
+    pulse_value: float = 1.0
+    start_time: float = 0.0
+    duration: float = 1.0
+    period: float | None = None
+
+    def value(self, time: float) -> float:
+        if time < self.start_time:
+            return self.initial_value
+        elapsed = time - self.start_time
+        if self.period is None:
+            return self.pulse_value if elapsed < self.duration else self.initial_value
+        phase = elapsed % self.period
+        return self.pulse_value if phase < self.duration else self.initial_value
+
+
+@dataclass(frozen=True)
+class DisturbanceConfig:
+    """Perturbación escalón o pulso aplicada a la entrada o salida de la planta."""
+
+    amplitude: float = 0.0
+    start_time: float = 0.0
+    duration: float | None = None
+    target: str = "plant_input"
+
+    def value(self, time: float) -> float:
+        if time < self.start_time:
+            return 0.0
+        if self.duration is not None and time >= self.start_time + self.duration:
+            return 0.0
+        return self.amplitude
+
+
+@dataclass(frozen=True)
+class NoiseConfig:
+    """Ruido gaussiano aditivo y reproducible en la señal medida."""
+
+    std: float = 0.0
+    seed: int = 0
 
 
 @dataclass(frozen=True)
@@ -77,6 +160,8 @@ class SimulationScenario:
     solver_options: SolverOptions = field(default_factory=SolverOptions)
     sensor: SignalConditioner | None = None
     actuator: SignalConditioner | None = None
+    disturbance: DisturbanceConfig | None = None
+    sensor_noise: NoiseConfig | None = None
 
 
 @dataclass(frozen=True)

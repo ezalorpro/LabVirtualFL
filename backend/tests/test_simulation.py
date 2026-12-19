@@ -152,7 +152,19 @@ def test_continuous_plant_with_pid_matches_analytic_sampled_solution() -> None:
     assert result.time_domain is TimeDomain.CONTINUOUS
     assert result.solver_options is scenario.solver_options
     assert result.engine_versions == ()
-    assert set(result.metrics) == {"iae", "ise", "max_abs_error", "final_output"}
+    assert set(result.metrics) == {
+        "iae",
+        "ise",
+        "itae",
+        "max_abs_error",
+        "final_output",
+        "steady_state_error",
+        "control_tv",
+        "overshoot_percent",
+        "peak_time",
+        "rise_time",
+        "settling_time_2pct",
+    }
     assert result.metrics["final_output"] == pytest.approx(result.output[-1])
     assert result.state == tuple((value,) for value in result.output)
 

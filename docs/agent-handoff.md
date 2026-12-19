@@ -1,7 +1,7 @@
 # Handoff para la próxima sesión
 
-- **Última actualización:** 2026-12-17
-- **Estado:** Fase 0 cerrada (M0); Fase 1 cerrada con brecha declarada de licencias; Fase 2 implementada; **Fase 3 cerrada funcionalmente salvo tres bloqueos externos**; **Fase 4 · Mejora de UI/UX cerrada** (ADR 0008) con enfoque incremental; proyecto **listo para el endurecimiento de la versión 1.0 (Fase 5)**.
+- **Última actualización:** 2026-12-18
+- **Estado:** Fase 0 cerrada (M0); Fase 1 cerrada con brecha declarada de licencias; Fase 2 implementada; **Fase 3 cerrada funcionalmente salvo tres bloqueos externos**; **Fase 4 · Mejora de UI/UX cerrada** (ADR 0008); **Cortes 1 y 2 del rediseño Workbench IDE y ampliación de ingeniería (ADR 0012) completados y verificados (sin commit todavía)**.
 - **Repositorio:** entorno contenedor; dominio difuso Mamdani/TSK, control, simulación y análisis clásico; persistencia SQLite/Alembic; API REST `/api/v1`; trabajador con cola; artefactos CSV/JSON; respaldo/restauración; UI React; pruebas de backend y E2E con Playwright.
 - **Último commit:** comprobar con `git log -1` (la tarea de cierre se confirma con un commit propio).
 - **Guía operativa obligatoria:** [AGENTS.md](../AGENTS.md)
@@ -55,6 +55,28 @@ Ninguno de los tres bloqueos impide avanzar a la Fase 5.
 
 **Pendiente declarado de la Fase 4:** validación con 3–5 personas usuarias y pruebas manuales con lector de pantalla real; no fue posible en esta sesión y queda documentada en [docs/fase4-mejora-ui-ux.md](fase4-mejora-ui-ux.md) para la Fase 5.
 
+### Cerrado en el esfuerzo del 2026-12-18 (Cortes 1 y 2 · ADR 0012)
+
+1. **ADR 0012:** [docs/adr/0012-rediseno-workbench-ide-y-ampliacion-ingenieria.md](adr/0012-rediseno-workbench-ide-y-ampliacion-ingenieria.md) registrada en [docs/adr/README.md](adr/README.md) (rediseño Workbench IDE con Canvas del Lazo + Drill-Down híbrido, tema Oscuro IDE por defecto con conmutador Claro Aula y ampliaciones de ingeniería en backend).
+2. **Corte 1 · Backend y correcciones:**
+   - Corrección de `measured_output` en `SIGNAL_SOURCES` (`domain/control/blocks.py`) y en `signals` (`domain/simulation/runner.py`).
+   - Corrección de alineación vertical de `yMid` en `SimplePlot.tsx` (luego ampliado en Corte 2).
+   - Nuevas referencias (`ramp`, `sine`, `pulse`), perturbaciones (`plant_input`/`plant_output` con partición exacta en integración continua) y ruido de sensor gaussiano reproducible (`np.random.default_rng`).
+   - Métricas de simulación ampliadas a 11 claves (`iae`, `ise`, `itae`, `max_abs_error`, `final_output`, `steady_state_error`, `control_tv`, `overshoot_percent`, `peak_time`, `rise_time`, `settling_time_2pct`).
+   - Método `ziegler_nichols_open_loop` (P/PI/PID desde FOPDT) expuesto en dominio, servicio y API.
+   - `output_aggregates` muestreado en `InferenceTrace` de Mamdani cuando `include_trace=True`.
+   - Verificado con **285 pruebas pytest** (incluidas 6 nuevas en `backend/tests/test_engineering_upgrades.py`).
+3. **Corte 2 · Frontend Workbench IDE (sin dependencias npm nuevas):**
+   - **Tema dual persistente** (`frontend/src/theme.ts`): `Oscuro IDE` por defecto y conmutador a `Claro Aula` persistido en `localStorage["labvirtual-theme"]`.
+   - **Navegación y API** (`frontend/src/navigation.ts`, `frontend/src/api.ts`): nueva sección `Canvas del Lazo` (`#lazo`), tipos de `OutputAggregateTrace` y helpers de actualización/archivado.
+   - **Gráficas mejoradas:** `SimplePlot.tsx` con medición real del ancho vía `ResizeObserver` (relación 1:1 en píxeles CSS), altura configurable (`plotHeight`), densidad de ticks adaptativa, crosshair interactivo con lectura de valores, leyenda conmutadora, líneas de referencia y botón `Exportar SVG`; `RootLocusPlot.tsx` adaptado a tokens de tema con círculo unitario `|z| = 1` en discreto; `SurfacePlot3D.tsx` con `MutationObserver` sobre `data-theme`.
+   - **Canvas del Lazo, Inspector y Dock:** `LoopCanvas.tsx` (Nivel 1 esquemático interactivo + Nivel 2 Drill-Down para sub-bloques híbridos con auto-layout), `WorkbenchInspector.tsx` (parámetros del bloque/sub-bloque y 7 KPIs de la última simulación) y `WorkbenchDock.tsx` (pestañas `Osciloscopio`, `Comparación rápida`, `Cola del servidor` con cancelación, separador horizontal redimensionable por cursor/teclado/doble clic, botón `Expandir`/`Restaurar` y altura persistida en `localStorage["labvirtual-dock-height"]`).
+   - **Shell IDE y estilos duales:** `ProjectBar.tsx` como topbar compacta (`Split 50/50`, conmutador de tema y `▶ Simular`), `App.tsx` con Activity Bar depurada (solo los 3 botones para alternar explorador, inspector y dock), Explorador colapsable con árbol de entidades y pestañas de editor (`.editor-tabs`, con las 9 secciones) visibles únicamente cuando el explorador está oculto para evitar redundancia; `flex: none` en `.workbench-topbar` y `.editor-tabs` para impedir su recorte vertical; vista dividida `Split 50/50`, Inspector y Dock; `SimulationsPanel.tsx` con etiquetas en español para las 11 métricas; `styles.css` reescrito con tokens semánticos oscuros/claros, diseño responsivo y layout IDE de escritorio (`min-width: 1101px`) a `100vh` con scroll independiente por panel.
+   - **Verificación real (2026-12-18):**
+     - `./scripts/quality.sh`: Ruff check limpio, 108 archivos formateados, mypy estricto `Success: no issues found in 71 source files`, **`285 passed, 1 warning`** y `tsc -b && vite build` correcto (`2.52s`).
+     - `./scripts/test-ui.sh`: **`12 passed`** (Playwright + axe-core), incluyendo las pruebas del Workbench IDE (sin duplicación de navegación y `.editor-tabs` sin compactación), escalado 1:1 y redimensionamiento persistente del dock/osciloscopio, y auditoría de accesibilidad sin violaciones moderadas/graves/críticas en ambos temas (`dark` y `light`).
+4. **Pendiente para Corte 3:** formularios UI para señales rampa/senoidal/pulso, perturbaciones y ruido; ZN lazo abierto y visor gráfico de reglas (`output_aggregates`) en UI; editor matricial FAM 2D; selección/licencia de archivos de tesis para B-01/B-02/B-03. Commit de Cortes 1 y 2 aún pendiente de confirmación del usuario.
+
 ## Documentación de las etapas
 
 - [M1 · Entorno y contrato de motores](m1-implementacion.md)
@@ -84,6 +106,7 @@ Las ADR aprobadas viven en [docs/adr/README.md](adr/README.md). Este cierre aña
 - [ADR 0009](adr/0009-bloques-hibridos-y-condicionamiento-planta.md): controladores híbridos por composición de bloques y bloques de planta.
 - [ADR 0010](adr/0010-analisis-persistidos-como-artefactos.md): análisis y sintonizaciones persistidos como registros y artefactos del proyecto.
 - [ADR 0011](adr/0011-plantas-espacio-estados-retardo-discretizacion.md): plantas en espacio de estados, retardo continuo y discretización.
+- [ADR 0012](adr/0012-rediseno-workbench-ide-y-ampliacion-ingenieria.md): rediseño Workbench IDE con Canvas del Lazo, Drill-Down híbrido, tema dual y ampliación de ingeniería.
 
 ## Entorno, comandos y verificación
 

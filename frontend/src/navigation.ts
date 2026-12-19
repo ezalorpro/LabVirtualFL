@@ -1,5 +1,6 @@
 export type SectionId =
   | "resumen"
+  | "lazo"
   | "plantas"
   | "sistemas"
   | "controladores"
@@ -16,6 +17,7 @@ export type NavSection = {
 
 export const NAV_SECTIONS: NavSection[] = [
   { id: "resumen", label: "Resumen", group: "project" },
+  { id: "lazo", label: "Canvas del Lazo", group: "project" },
   { id: "plantas", label: "Plantas", group: "project" },
   { id: "sistemas", label: "Sistemas difusos", group: "project" },
   { id: "controladores", label: "Controladores", group: "project" },

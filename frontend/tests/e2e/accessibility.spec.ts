@@ -25,6 +25,7 @@ test("la aplicación principal no tiene violaciones graves de accesibilidad", as
 
   const sections = [
     "Resumen",
+    "Canvas del Lazo",
     "Plantas",
     "Sistemas difusos",
     "Controladores",
@@ -54,5 +55,12 @@ test("la aplicación principal no tiene violaciones graves de accesibilidad", as
   await expect(
     page.getByRole("heading", { name: /Respuesta en frecuencia/ }),
   ).toBeVisible();
+  await expectNoSevereViolations(page);
+
+  await page.getByRole("button", { name: "Cambiar tema visual" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await page.getByRole("button", { name: "Canvas del Lazo", exact: true }).click();
+  await expectNoSevereViolations(page);
+  await page.getByRole("button", { name: "Resumen", exact: true }).click();
   await expectNoSevereViolations(page);
 });

@@ -6,6 +6,8 @@ import math
 from collections.abc import Mapping, Sequence
 from numbers import Real
 
+import numpy as np
+
 from ..control import (
     Controller,
     SignalConditioner,
@@ -17,6 +19,8 @@ from .errors import SimulationError, SimulationValidationError, SolverError
 from .models import (
     ContinuousSolver,
     ContinuousStepResult,
+    DisturbanceConfig,
+    NoiseConfig,
     ReferenceSignal,
     SimulationResult,
     SimulationScenario,
@@ -108,6 +112,55 @@ def _validate_scenario(scenario: SimulationScenario) -> tuple[int, tuple[float, 
             "El bloque de actuador no es un acondicionador de señal válido.",
             code="bloque_invalido",
         )
+    if scenario.disturbance is not None:
+        if not isinstance(scenario.disturbance, DisturbanceConfig):
+            raise SimulationValidationError(
+                "La perturbación no es un DisturbanceConfig válido.",
+                code="perturbacion_invalida",
+            )
+        _finite(
+            scenario.disturbance.amplitude,
+            name="disturbance.amplitude",
+            code="perturbacion_invalida",
+        )
+        _finite(
+            scenario.disturbance.start_time,
+            name="disturbance.start_time",
+            code="perturbacion_invalida",
+        )
+        if scenario.disturbance.duration is not None:
+            _positive(
+                scenario.disturbance.duration,
+                name="disturbance.duration",
+                code="perturbacion_invalida",
+            )
+        if scenario.disturbance.target not in {"plant_input", "plant_output"}:
+            raise SimulationValidationError(
+                "El destino de la perturbación debe ser 'plant_input' o 'plant_output'.",
+                code="perturbacion_invalida",
+                context={"target": scenario.disturbance.target},
+            )
+    if scenario.sensor_noise is not None:
+        if not isinstance(scenario.sensor_noise, NoiseConfig):
+            raise SimulationValidationError(
+                "El ruido de sensor no es un NoiseConfig válido.",
+                code="ruido_invalido",
+            )
+        std = _finite(scenario.sensor_noise.std, name="sensor_noise.std", code="ruido_invalido")
+        if std < 0.0:
+            raise SimulationValidationError(
+                "La desviación estándar del ruido no puede ser negativa.",
+                code="ruido_invalido",
+                context={"std": std},
+            )
+        if isinstance(scenario.sensor_noise.seed, bool) or not isinstance(
+            scenario.sensor_noise.seed, int
+        ):
+            raise SimulationValidationError(
+                "La semilla del ruido debe ser un número entero.",
+                code="ruido_invalido",
+                context={"seed": scenario.sensor_noise.seed},
+            )
     if not hasattr(scenario.reference, "value") or not callable(scenario.reference.value):
         raise SimulationValidationError(
             "La referencia debe implementar value(time).",
@@ -209,23 +262,87 @@ def _control_value(
     return control
 
 
+def _crossing_time(
+    times: Sequence[float],
+    progress: Sequence[float],
+    target: float,
+) -> float:
+    for index in range(len(progress) - 1):
+        first = progress[index]
+        second = progress[index + 1]
+        if first >= target:
+            return float(times[index])
+        if first <= target <= second:
+            span = second - first
+            if span <= 0.0:
+                return float(times[index])
+            fraction = (target - first) / span
+            return float(times[index] + fraction * (times[index + 1] - times[index]))
+    return 0.0
+
+
 def _metrics(
     times: Sequence[float],
     references: Sequence[float],
     outputs: Sequence[float],
+    applied_controls: Sequence[float],
 ) -> dict[str, float]:
     errors = [reference - output for reference, output in zip(references, outputs, strict=True)]
     iae = 0.0
     ise = 0.0
+    itae = 0.0
+    control_tv = 0.0
     for index in range(1, len(times)):
         interval = times[index] - times[index - 1]
         iae += 0.5 * (abs(errors[index - 1]) + abs(errors[index])) * interval
         ise += 0.5 * (errors[index - 1] ** 2 + errors[index] ** 2) * interval
+        itae += (
+            0.5
+            * (times[index - 1] * abs(errors[index - 1]) + times[index] * abs(errors[index]))
+            * interval
+        )
+        control_tv += abs(applied_controls[index] - applied_controls[index - 1])
+
+    final_ref = float(references[-1])
+    initial_output = float(outputs[0])
+    delta = final_ref - initial_output
+    overshoot_percent = 0.0
+    peak_time = 0.0
+    rise_time = 0.0
+    settling_time_2pct = 0.0
+    if abs(delta) > 1e-12:
+        sign = 1.0 if delta > 0.0 else -1.0
+        magnitude = abs(delta)
+        progress = [((value - initial_output) * sign) / magnitude for value in outputs]
+        peak_index = max(range(len(progress)), key=lambda idx: progress[idx])
+        peak_progress = progress[peak_index]
+        peak_time = float(times[peak_index])
+        if peak_progress > 1.0:
+            overshoot_percent = float((peak_progress - 1.0) * 100.0)
+        t10 = _crossing_time(times, progress, 0.1)
+        t90 = _crossing_time(times, progress, 0.9)
+        if any(value >= 0.9 for value in progress) and t90 >= t10:
+            rise_time = float(t90 - t10)
+        band = 0.02 * magnitude
+        last_outside: int | None = None
+        for index, value in enumerate(outputs):
+            if abs(value - final_ref) > band:
+                last_outside = index
+        if last_outside is not None:
+            settling_time_2pct = float(times[last_outside])
+
     return {
         "iae": float(iae),
         "ise": float(ise),
+        "itae": float(itae),
         "max_abs_error": float(max(abs(error) for error in errors)),
         "final_output": float(outputs[-1]),
+        "steady_state_error": float(final_ref - outputs[-1]),
+        "control_tv": float(control_tv),
+        "overshoot_percent": float(overshoot_percent),
+        "peak_time": float(peak_time),
+        "rise_time": float(rise_time),
+        "settling_time_2pct": float(settling_time_2pct),
     }
 
 
@@ -251,19 +368,30 @@ def _simulate_discrete(
     states: list[tuple[float, ...]] = []
     history: list[float] = []
     delay = plant.delay_samples
+    disturbance = scenario.disturbance
+    rng = (
+        np.random.default_rng(scenario.sensor_noise.seed)
+        if scenario.sensor_noise is not None and scenario.sensor_noise.std > 0.0
+        else None
+    )
 
     for index in range(intervals + 1):
         time = index * step
         reference = _reference_value(scenario.reference, time)
         output = _output_from_state(plant, state)
+        if disturbance is not None and disturbance.target == "plant_output":
+            output += disturbance.value(time)
         dt = 0.0 if index == 0 else step
         measured_output = (
             scenario.sensor.apply(output, dt) if scenario.sensor is not None else output
         )
+        if rng is not None and scenario.sensor_noise is not None:
+            measured_output += float(rng.normal(0.0, scenario.sensor_noise.std))
         signals: dict[str, float] = {
             "error": reference - measured_output,
             "reference": reference,
             "output": measured_output,
+            "measured_output": measured_output,
             "plant_output": output,
         }
         control = _control_value(controller, signals, dt)
@@ -276,6 +404,8 @@ def _simulate_discrete(
             applied = history[index - delay]
         else:
             applied = 0.0
+        if disturbance is not None and disturbance.target == "plant_input":
+            applied += disturbance.value(time)
         history.append(effective_control)
         times.append(time)
         references.append(reference)
@@ -286,7 +416,7 @@ def _simulate_discrete(
         if index < intervals:
             state = _next_discrete_state(plant, state, applied)
 
-    metrics = _metrics(times, references, outputs)
+    metrics = _metrics(times, references, outputs, applied_controls)
     return SimulationResult(
         time=tuple(times),
         reference=tuple(references),
@@ -361,6 +491,7 @@ def _integrate_continuous_interval(
     options: SolverOptions,
     solver: ContinuousSolver,
     diagnostics: list[str],
+    disturbance: DisturbanceConfig | None = None,
 ) -> tuple[float, ...]:
     interval_end = interval_start + step
     tolerance = 1e-12 * max(1.0, abs(interval_start), abs(interval_end))
@@ -373,13 +504,23 @@ def _integrate_continuous_interval(
                 break
             if boundary > interval_start + tolerance:
                 boundaries.append(boundary)
+    if disturbance is not None and disturbance.target == "plant_input":
+        dist_boundaries = [disturbance.start_time]
+        if disturbance.duration is not None:
+            dist_boundaries.append(disturbance.start_time + disturbance.duration)
+        for boundary in dist_boundaries:
+            if interval_start + tolerance < boundary < interval_end - tolerance:
+                boundaries.append(boundary)
     boundaries.append(interval_end)
+    boundaries.sort()
     current_state = state
     for segment_start, segment_end in zip(boundaries, boundaries[1:], strict=False):
         if segment_end - segment_start <= tolerance:
             continue
         midpoint = 0.5 * (segment_start + segment_end)
         control = _delayed_control_at(midpoint, delay, history, step)
+        if disturbance is not None and disturbance.target == "plant_input":
+            control += disturbance.value(midpoint)
         step_result = solver.integrate_linear_system(
             A=plant.A,
             B=plant.B,
@@ -414,6 +555,12 @@ def _simulate_continuous(
     step = scenario.step
     options = scenario.solver_options
     delay = plant.delay_seconds
+    disturbance = scenario.disturbance
+    rng = (
+        np.random.default_rng(scenario.sensor_noise.seed)
+        if scenario.sensor_noise is not None and scenario.sensor_noise.std > 0.0
+        else None
+    )
     state = initial_state
     times: list[float] = []
     references: list[float] = []
@@ -428,14 +575,19 @@ def _simulate_continuous(
         time = index * step
         reference = _reference_value(scenario.reference, time)
         output = _output_from_state(plant, state)
+        if disturbance is not None and disturbance.target == "plant_output":
+            output += disturbance.value(time)
         dt = 0.0 if index == 0 else step
         measured_output = (
             scenario.sensor.apply(output, dt) if scenario.sensor is not None else output
         )
+        if rng is not None and scenario.sensor_noise is not None:
+            measured_output += float(rng.normal(0.0, scenario.sensor_noise.std))
         signals: dict[str, float] = {
             "error": reference - measured_output,
             "reference": reference,
             "output": measured_output,
+            "measured_output": measured_output,
             "plant_output": output,
         }
         control = _control_value(controller, signals, dt)
@@ -446,6 +598,8 @@ def _simulate_continuous(
         applied = (
             effective_control if delay == 0.0 else _delayed_control_at(time, delay, history, step)
         )
+        if disturbance is not None and disturbance.target == "plant_input":
+            applied += disturbance.value(time)
         times.append(time)
         references.append(reference)
         outputs.append(output)
@@ -463,9 +617,10 @@ def _simulate_continuous(
                 options=options,
                 solver=solver,
                 diagnostics=diagnostics,
+                disturbance=disturbance,
             )
 
-    metrics = _metrics(times, references, outputs)
+    metrics = _metrics(times, references, outputs, applied_controls)
     return SimulationResult(
         time=tuple(times),
         reference=tuple(references),

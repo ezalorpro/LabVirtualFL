@@ -163,9 +163,31 @@ class ControllerUpdate(RequestModel):
 
 
 class ReferenceIn(RequestModel):
+    kind: Literal["step", "ramp", "sine", "pulse"] = "step"
     initial_value: float = 0.0
-    final_value: float = 1.0
+    final_value: float | None = None
     step_time: float = 0.0
+    slope: float = 1.0
+    start_time: float = 0.0
+    offset: float = 0.0
+    amplitude: float = 1.0
+    frequency_hz: float = 0.25
+    phase_rad: float = 0.0
+    pulse_value: float = 1.0
+    duration: float = 1.0
+    period: float | None = None
+
+
+class DisturbanceIn(RequestModel):
+    amplitude: float = 0.0
+    start_time: float = 0.0
+    duration: float | None = None
+    target: Literal["plant_input", "plant_output"] = "plant_input"
+
+
+class NoiseIn(RequestModel):
+    std: float = Field(default=0.0, ge=0.0)
+    seed: int = 0
 
 
 class SolverOptionsIn(RequestModel):
@@ -194,6 +216,8 @@ class SimulationCreate(RequestModel):
     solver_options: SolverOptionsIn = Field(default_factory=SolverOptionsIn)
     sensor: SignalConditionerIn | None = None
     actuator: SignalConditionerIn | None = None
+    disturbance: DisturbanceIn | None = None
+    sensor_noise: NoiseIn | None = None
 
 
 class DiscretizeRequest(RequestModel):
@@ -217,9 +241,12 @@ class FopdtModelIn(RequestModel):
 
 
 class TuningRequest(RequestModel):
-    method: Literal["ziegler_nichols_ultimate", "cohen_coon", "fopdt_csv"] = (
-        "ziegler_nichols_ultimate"
-    )
+    method: Literal[
+        "ziegler_nichols_ultimate",
+        "ziegler_nichols_open_loop",
+        "cohen_coon",
+        "fopdt_csv",
+    ] = "ziegler_nichols_ultimate"
     controller_type: Literal["p", "pi", "pid"] = "pid"
     fopdt: FopdtModelIn | None = None
     csv: str | None = Field(default=None, min_length=1)

@@ -268,12 +268,24 @@ class RuleTrace:
 
 
 @dataclass(frozen=True)
+class OutputAggregateTrace:
+    """Curva agregada y valor nítido de una salida Mamdani."""
+
+    variable: str
+    x_values: tuple[float, ...]
+    aggregated: tuple[float, ...]
+    crisp_value: float
+    defuzz_method: str
+
+
+@dataclass(frozen=True)
 class InferenceTrace:
-    """Traza opcional de fuzzificación, reglas y entradas recortadas."""
+    """Traza opcional de fuzzificación, reglas, entradas recortadas y agregados."""
 
     fuzzification: tuple[TermGrade, ...]
     rules: tuple[RuleTrace, ...]
     clipped_inputs: tuple[tuple[str, float, float], ...] = ()
+    output_aggregates: tuple[OutputAggregateTrace, ...] = ()
 
 
 @dataclass(frozen=True)

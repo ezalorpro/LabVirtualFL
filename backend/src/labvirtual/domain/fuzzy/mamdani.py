@@ -22,6 +22,7 @@ from .model import (
     InferenceType,
     MamdaniOutputVariable,
     MamdaniSystem,
+    OutputAggregateTrace,
     RuleTrace,
 )
 from .operators import ImplicationMethod
@@ -180,11 +181,35 @@ class MamdaniEngine:
                 )
             outputs[output.name] = value
 
+        output_aggregates: list[OutputAggregateTrace] = []
+        if include_trace:
+            for output in self._system.outputs:
+                mesh = self._meshes[output.name]
+                aggregate = aggregates[output.name]
+                if mesh.size > 201:
+                    raw_indices = np.round(np.linspace(0, mesh.size - 1, 201)).astype(int)
+                    indices = np.unique(raw_indices)
+                    sampled_x = mesh[indices]
+                    sampled_mu = aggregate[indices]
+                else:
+                    sampled_x = mesh
+                    sampled_mu = aggregate
+                output_aggregates.append(
+                    OutputAggregateTrace(
+                        variable=output.name,
+                        x_values=tuple(float(item) for item in sampled_x),
+                        aggregated=tuple(float(item) for item in sampled_mu),
+                        crisp_value=outputs[output.name],
+                        defuzz_method=output.defuzz_method.value,
+                    )
+                )
+
         trace = (
             InferenceTrace(
                 fuzzification=fuzzification,
                 rules=tuple(rule_traces),
                 clipped_inputs=clipped,
+                output_aggregates=tuple(output_aggregates),
             )
             if include_trace
             else None

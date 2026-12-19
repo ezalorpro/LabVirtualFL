@@ -34,6 +34,7 @@ from labvirtual.domain.analysis import (
     root_locus,
     stability_margins,
     step_response,
+    ziegler_nichols_open_loop,
     ziegler_nichols_ultimate,
 )
 from labvirtual.domain.control import (
@@ -198,6 +199,14 @@ def tune_pid_analysis(
     if method == "ziegler_nichols_ultimate":
         plant = _plant_tf(repository, plant_id)
         return ziegler_nichols_ultimate(plant, controller_type=controller_type)
+    if method == "ziegler_nichols_open_loop":
+        if fopdt is None:
+            raise AnalysisValidationError(
+                "El método Ziegler-Nichols en lazo abierto requiere el modelo FOPDT "
+                "(ganancia, constante de tiempo y tiempo muerto).",
+                code="modelo_fopdt_requerido",
+            )
+        return ziegler_nichols_open_loop(fopdt, controller_type=controller_type)
     if method == "cohen_coon":
         if fopdt is None:
             raise AnalysisValidationError(

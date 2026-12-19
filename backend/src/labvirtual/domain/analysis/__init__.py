@@ -22,6 +22,7 @@ from .tuning import (
     cohen_coon,
     fit_fopdt_step,
     validate_fopdt_model,
+    ziegler_nichols_open_loop,
     ziegler_nichols_ultimate,
 )
 from .version import ANALYSIS_SEMANTICS_VERSION
@@ -53,5 +54,6 @@ __all__ = [
     "step_response",
     "validate_pade_order",
     "validate_fopdt_model",
+    "ziegler_nichols_open_loop",
     "ziegler_nichols_ultimate",
 ]

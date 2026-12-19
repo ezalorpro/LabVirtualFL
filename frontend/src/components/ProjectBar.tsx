@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { ApiError, api, type Project } from "../api";
+import type { WorkbenchTheme } from "../theme";
 
 type Props = {
   projects: Project[];
@@ -7,6 +8,11 @@ type Props = {
   loading: boolean;
   onSelect: (id: string) => void;
   onChanged: () => Promise<void>;
+  theme: WorkbenchTheme;
+  onToggleTheme: () => void;
+  splitView: boolean;
+  onToggleSplit: () => void;
+  onQuickSimulate: () => void;
 };
 
 export default function ProjectBar({
@@ -15,6 +21,11 @@ export default function ProjectBar({
   loading,
   onSelect,
   onChanged,
+  theme,
+  onToggleTheme,
+  splitView,
+  onToggleSplit,
+  onQuickSimulate,
 }: Props) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -41,24 +52,57 @@ export default function ProjectBar({
   }
 
   return (
-    <section aria-labelledby="projects-title" className="panel project-bar">
-      <div className="panel-head">
-        <div>
-          <p className="eyebrow">Espacio de trabajo</p>
-          <h2 id="projects-title">Proyectos</h2>
+    <header className="workbench-topbar">
+      <div className="topbar-row">
+        <div className="topbar-brand">
+          <svg
+            className="topbar-brand-mark"
+            viewBox="0 0 40 40"
+            width="28"
+            height="28"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <rect
+              x="1"
+              y="1"
+              width="38"
+              height="38"
+              rx="10"
+              fill="#0b4a7d"
+              stroke="#7dd3fc"
+              strokeWidth="1.5"
+            />
+            <path
+              d="M7 29 H33"
+              stroke="#7dd3fc"
+              strokeWidth="1.2"
+              strokeDasharray="2 3"
+              opacity="0.6"
+            />
+            <path
+              d="M8 27 C13 27 12 11 18 11 C23 11 21 17 26 17 C29 17 30 19 32 19"
+              fill="none"
+              stroke="#fbbf24"
+              strokeWidth="2.8"
+              strokeLinecap="round"
+            />
+          </svg>
+          <div className="topbar-brand-text">
+            <h1 className="topbar-title">LabVirtualFL</h1>
+            <span className="topbar-subtitle">Control difuso · local</span>
+          </div>
         </div>
-        <p className="panel-meta" role={loading ? "status" : undefined}>
-          {loading ? "Cargando proyectos…" : `${projects.length} proyecto(s)`}
-        </p>
-      </div>
 
-      <div className="project-bar-grid">
-        <div className="field">
-          <label htmlFor="project-select">Proyecto activo</label>
+        <div className="topbar-project-select">
+          <label htmlFor="project-select" className="sr-only">
+            Proyecto activo
+          </label>
           <select
             id="project-select"
             value={selectedId}
             disabled={loading && projects.length === 0}
+            title={selectedProject?.description ?? "Proyecto activo"}
             onChange={(event) => onSelect(event.target.value)}
           >
             <option value="">Selecciona un proyecto</option>
@@ -68,50 +112,76 @@ export default function ProjectBar({
               </option>
             ))}
           </select>
-          {selectedProject ? (
-            <p className="hint">
-              {selectedProject.description ?? "Proyecto sin descripción."}
-            </p>
-          ) : (
-            <p className="hint">
-              Selecciona un proyecto existente o crea uno nuevo para empezar.
-            </p>
-          )}
+          <span className="topbar-status" role={loading ? "status" : undefined}>
+            {loading ? "Cargando proyectos…" : `${projects.length} proy.`}
+          </span>
         </div>
 
         <form
           onSubmit={create}
-          className="inline-form project-create"
-          aria-labelledby="projects-title"
+          className="topbar-create-form"
+          aria-label="Crear nuevo proyecto"
         >
-          <div className="field">
-            <label htmlFor="project-name">Nuevo proyecto</label>
-            <input
-              id="project-name"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              required
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="project-description">Descripción (opcional)</label>
-            <input
-              id="project-description"
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-            />
-          </div>
-          <button type="submit" disabled={busy}>
+          <label htmlFor="project-name" className="sr-only">
+            Nuevo proyecto
+          </label>
+          <input
+            id="project-name"
+            placeholder="Nuevo proyecto…"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            required
+          />
+          <label htmlFor="project-description" className="sr-only">
+            Descripción (opcional)
+          </label>
+          <input
+            id="project-description"
+            placeholder="Descripción (opcional)"
+            value={description}
+            onChange={(event) => setDescription(event.target.value)}
+          />
+          <button type="submit" className="button-xs button-primary" disabled={busy}>
             {busy ? "Creando…" : "Crear proyecto"}
           </button>
         </form>
+
+        <div className="topbar-actions">
+          <button
+            type="button"
+            className="button-xs topbar-toggle"
+            aria-pressed={splitView}
+            onClick={onToggleSplit}
+            title="Mostrar el Canvas del Lazo en paralelo con la vista activa"
+          >
+            Split 50/50
+          </button>
+          <button
+            type="button"
+            className="button-xs topbar-toggle"
+            aria-label="Cambiar tema visual"
+            aria-pressed={theme === "light"}
+            onClick={onToggleTheme}
+            title={theme === "dark" ? "Cambiar a Claro Aula" : "Cambiar a Oscuro IDE"}
+          >
+            {theme === "dark" ? "Oscuro IDE" : "Claro Aula"}
+          </button>
+          <button
+            type="button"
+            className="button-xs button-run"
+            onClick={onQuickSimulate}
+            title="Ir a Simulaciones para configurar y ejecutar"
+          >
+            ▶ Simular
+          </button>
+        </div>
       </div>
 
       {error && (
-        <p role="alert" className="error">
+        <p role="alert" className="error topbar-error">
           {error}
         </p>
       )}
-    </section>
+    </header>
   );
 }

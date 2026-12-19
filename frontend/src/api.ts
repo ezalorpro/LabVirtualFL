@@ -161,6 +161,14 @@ export type SimulationResultResponse = {
   artifacts: Artifact[];
 };
 
+export type OutputAggregateTrace = {
+  variable: string;
+  x_values: number[];
+  aggregated: number[];
+  crisp_value: number;
+  defuzz_method: string;
+};
+
 export type EvaluationResponse = {
   inference_type: string;
   engine_version: string;
@@ -169,7 +177,13 @@ export type EvaluationResponse = {
   input_values: Record<string, number>;
   clipped_inputs: [string, number, number][];
   output_resolution: number | null;
-  trace: Record<string, unknown> | null;
+  trace: {
+    fuzzification?: unknown[];
+    rules?: unknown[];
+    clipped_inputs?: [string, number, number][];
+    output_aggregates?: OutputAggregateTrace[];
+    [key: string]: unknown;
+  } | null;
 };
 
 export type MembershipPreviewTerm = {
@@ -446,6 +460,13 @@ export const api = {
   listProjects: () => request<Project[]>("/api/v1/projects"),
   createProject: (body: Record<string, unknown>) =>
     request<Project>("/api/v1/projects", { method: "POST", body: JSON.stringify(body) }),
+  updateProject: (projectId: string, body: Record<string, unknown>) =>
+    request<Project>(`/api/v1/projects/${projectId}`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
+  archiveProject: (projectId: string) =>
+    request<void>(`/api/v1/projects/${projectId}`, { method: "DELETE" }),
   listPlants: (projectId: string) =>
     request<Plant[]>(`/api/v1/projects/${projectId}/plants`),
   createPlant: (projectId: string, body: Record<string, unknown>) =>
@@ -458,6 +479,8 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify(body),
     }),
+  archivePlant: (plantId: string) =>
+    request<void>(`/api/v1/plants/${plantId}`, { method: "DELETE" }),
   discretizePlant: (plantId: string, body: Record<string, unknown>) =>
     request<Plant>(`/api/v1/plants/${plantId}/discretize`, {
       method: "POST",
@@ -477,6 +500,8 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify(body),
     }),
+  archiveFuzzySystem: (fuzzySystemId: string) =>
+    request<void>(`/api/v1/fuzzy-systems/${fuzzySystemId}`, { method: "DELETE" }),
   fuzzyExportUrl: (fuzzySystemId: string, format: "json" | "fis") =>
     `/api/v1/fuzzy-systems/${fuzzySystemId}/export?format=${format}`,
   previewFuzzyExport: (fuzzySystemId: string, format: "json" | "fis") =>
@@ -531,6 +556,8 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify(body),
     }),
+  archiveController: (controllerId: string) =>
+    request<void>(`/api/v1/controllers/${controllerId}`, { method: "DELETE" }),
   listSimulations: (projectId: string) =>
     request<Simulation[]>(`/api/v1/projects/${projectId}/simulations`),
   createSimulation: (projectId: string, body: Record<string, unknown>) =>

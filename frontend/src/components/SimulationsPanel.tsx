@@ -40,6 +40,20 @@ const STATUS_LABELS: Record<Simulation["status"], string> = {
   cancelled: "Cancelada",
 };
 
+const METRIC_LABELS: Record<string, string> = {
+  iae: "IAE (Error absoluto integral)",
+  ise: "ISE (Error cuadrático integral)",
+  itae: "ITAE (Error absoluto × tiempo)",
+  max_abs_error: "Error absoluto máximo",
+  final_output: "Salida final",
+  steady_state_error: "Error en estado estacionario",
+  control_tv: "Variación total del control (TV)",
+  overshoot_percent: "Sobreimpulso (%)",
+  peak_time: "Tiempo de pico (s)",
+  rise_time: "Tiempo de subida 10–90 % (s)",
+  settling_time_2pct: "Tiempo de establecimiento 2 % (s)",
+};
+
 function sampledIndices(length: number, count = 8): number[] {
   if (length <= 0) {
     return [];
@@ -719,8 +733,8 @@ export default function SimulationsPanel({
               <dl className="metrics-list">
                 {Object.entries(result.result.metrics).map(([key, value]) => (
                   <div key={key}>
-                    <dt>{key}</dt>
-                    <dd>{value.toFixed(6)}</dd>
+                    <dt>{METRIC_LABELS[key] ?? key}</dt>
+                    <dd>{Number.isFinite(value) ? value.toFixed(6) : "—"}</dd>
                   </div>
                 ))}
               </dl>

@@ -12,7 +12,7 @@ from ..fuzzy import FuzzyEngine
 from .controllers import PidController
 from .errors import ControlError, ControlValidationError
 
-SIGNAL_SOURCES = ("error", "reference", "output", "plant_output")
+SIGNAL_SOURCES = ("error", "reference", "output", "plant_output", "measured_output")
 HYBRID_BLOCK_TYPES = (
     "pid",
     "fuzzy",

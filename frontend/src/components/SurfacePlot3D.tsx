@@ -64,6 +64,21 @@ export default function SurfacePlot3D({
   const [width, setWidth] = useState(640);
   const [azimuth, setAzimuth] = useState(DEFAULT_AZIMUTH);
   const [elevation, setElevation] = useState(DEFAULT_ELEVATION);
+  const [themeVersion, setThemeVersion] = useState(0);
+
+  useEffect(() => {
+    if (typeof MutationObserver === "undefined") {
+      return;
+    }
+    const observer = new MutationObserver(() => {
+      setThemeVersion((value) => value + 1);
+    });
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    });
+    return () => observer.disconnect();
+  }, []);
 
   const finiteValues = useMemo(
     () => matrix.flat().filter((value) => Number.isFinite(value)),
@@ -130,8 +145,14 @@ export default function SurfacePlot3D({
       return { x: centerX + x1 * scale, y: centerY - z2 * scale, depth: y2 };
     };
 
+    const isDarkTheme = document.documentElement.dataset.theme !== "light";
+    const gridColor = isDarkTheme ? "#253142" : "#e2e8f0";
+    const axisColor = isDarkTheme ? "#475569" : "#94a3b8";
+    const labelColor = isDarkTheme ? "#cbd5e1" : "#31445e";
+    const meshColor = isDarkTheme ? "rgba(0, 0, 0, 0.28)" : "rgba(15, 27, 45, 0.2)";
+
     // Suelo de referencia.
-    context.strokeStyle = "#e2e8f0";
+    context.strokeStyle = gridColor;
     context.lineWidth = 1;
     const gridSteps = 4;
     for (let step = 0; step <= gridSteps; step += 1) {
@@ -151,7 +172,7 @@ export default function SurfacePlot3D({
     }
 
     // Eje vertical de referencia.
-    context.strokeStyle = "#cbd5e1";
+    context.strokeStyle = axisColor;
     context.beginPath();
     const axisBottom = project(-1, -1, bottomZ);
     const axisTop = project(-1, -1, bottomZ + surfaceHeight + 0.15);
@@ -202,14 +223,14 @@ export default function SurfacePlot3D({
       context.fillStyle = colorFor(quad.fraction);
       context.fill();
       if (drawMesh) {
-        context.strokeStyle = "rgba(15, 27, 45, 0.2)";
+        context.strokeStyle = meshColor;
         context.lineWidth = 0.6;
         context.stroke();
       }
     }
 
     // Etiquetas de ejes.
-    context.fillStyle = "#31445e";
+    context.fillStyle = labelColor;
     context.font = "600 12px system-ui, -apple-system, 'Segoe UI', sans-serif";
     context.textAlign = "center";
     const xAnchor = project(0, -1.28, bottomZ);
@@ -221,7 +242,21 @@ export default function SurfacePlot3D({
     context.rotate(-Math.PI / 2);
     context.fillText(zLabel, 0, 0);
     context.restore();
-  }, [azimuth, elevation, matrix, max, min, span, width, xLabel, xValues, yLabel, yValues, zLabel]);
+  }, [
+    azimuth,
+    elevation,
+    matrix,
+    max,
+    min,
+    span,
+    themeVersion,
+    width,
+    xLabel,
+    xValues,
+    yLabel,
+    yValues,
+    zLabel,
+  ]);
 
   function handlePointerDown(event: PointerEvent<HTMLCanvasElement>) {
     event.currentTarget.setPointerCapture(event.pointerId);

@@ -28,13 +28,20 @@ from labvirtual.domain.control import (
 from labvirtual.domain.fuzzy import build_engine
 from labvirtual.domain.simulation import (
     SIMULATION_SEMANTICS_VERSION,
+    DisturbanceConfig,
+    NoiseConfig,
+    PulseReference,
+    RampReference,
     SimulationScenario,
     SimulationValidationError,
+    SineReference,
     SolverOptions,
     StepReference,
     validate_scenario,
     validate_solver_options,
 )
+
+ReferenceModel = StepReference | RampReference | SineReference | PulseReference
 
 PlantModel = TransferFunctionPlant | StateSpaceModel
 PlantRealizer = Callable[[PlantModel], StateSpaceModel]
@@ -592,40 +599,277 @@ def controller_from_snapshot(snapshot: Mapping[str, Any]) -> Controller:
     )
 
 
-def reference_from_dict(raw: Mapping[str, Any]) -> StepReference:
+def reference_from_dict(raw: Mapping[str, Any]) -> ReferenceModel:
+    kind = str(raw.get("kind", "step")).lower()
     try:
-        initial = _finite(
-            raw.get("initial_value", 0.0),
-            name="reference.initial_value",
-            code="referencia_invalida",
-        )
-        final = _finite(
-            raw.get("final_value", 1.0),
-            name="reference.final_value",
-            code="referencia_invalida",
-        )
-        step_time = _finite(
-            raw.get("step_time", 0.0),
-            name="reference.step_time",
-            code="referencia_invalida",
-        )
+        if kind == "step":
+            initial = _finite(
+                raw.get("initial_value", 0.0),
+                name="reference.initial_value",
+                code="referencia_invalida",
+            )
+            raw_final = raw.get("final_value")
+            final = _finite(
+                1.0 if raw_final is None else raw_final,
+                name="reference.final_value",
+                code="referencia_invalida",
+            )
+            step_time = _finite(
+                raw.get("step_time", 0.0),
+                name="reference.step_time",
+                code="referencia_invalida",
+            )
+            return StepReference(
+                initial_value=initial,
+                final_value=final,
+                step_time=step_time,
+            )
+        if kind == "ramp":
+            initial = _finite(
+                raw.get("initial_value", 0.0),
+                name="reference.initial_value",
+                code="referencia_invalida",
+            )
+            slope = _finite(
+                raw.get("slope", 1.0),
+                name="reference.slope",
+                code="referencia_invalida",
+            )
+            start_time = _finite(
+                raw.get("start_time", 0.0),
+                name="reference.start_time",
+                code="referencia_invalida",
+            )
+            raw_final = raw.get("final_value")
+            final_opt = (
+                _finite(raw_final, name="reference.final_value", code="referencia_invalida")
+                if raw_final is not None
+                else None
+            )
+            return RampReference(
+                initial_value=initial,
+                slope=slope,
+                start_time=start_time,
+                final_value=final_opt,
+            )
+        if kind == "sine":
+            offset = _finite(
+                raw.get("offset", 0.0),
+                name="reference.offset",
+                code="referencia_invalida",
+            )
+            amplitude = _finite(
+                raw.get("amplitude", 1.0),
+                name="reference.amplitude",
+                code="referencia_invalida",
+            )
+            frequency_hz = _finite(
+                raw.get("frequency_hz", 0.25),
+                name="reference.frequency_hz",
+                code="referencia_invalida",
+            )
+            if frequency_hz <= 0.0:
+                raise SimulationValidationError(
+                    "La frecuencia senoidal debe ser positiva.",
+                    code="referencia_invalida",
+                    context={"frequency_hz": frequency_hz},
+                )
+            phase_rad = _finite(
+                raw.get("phase_rad", 0.0),
+                name="reference.phase_rad",
+                code="referencia_invalida",
+            )
+            start_time = _finite(
+                raw.get("start_time", 0.0),
+                name="reference.start_time",
+                code="referencia_invalida",
+            )
+            return SineReference(
+                offset=offset,
+                amplitude=amplitude,
+                frequency_hz=frequency_hz,
+                phase_rad=phase_rad,
+                start_time=start_time,
+            )
+        if kind == "pulse":
+            initial = _finite(
+                raw.get("initial_value", 0.0),
+                name="reference.initial_value",
+                code="referencia_invalida",
+            )
+            pulse_value = _finite(
+                raw.get("pulse_value", 1.0),
+                name="reference.pulse_value",
+                code="referencia_invalida",
+            )
+            start_time = _finite(
+                raw.get("start_time", 0.0),
+                name="reference.start_time",
+                code="referencia_invalida",
+            )
+            duration = _finite(
+                raw.get("duration", 1.0),
+                name="reference.duration",
+                code="referencia_invalida",
+            )
+            if duration <= 0.0:
+                raise SimulationValidationError(
+                    "La duración del pulso debe ser positiva.",
+                    code="referencia_invalida",
+                    context={"duration": duration},
+                )
+            raw_period = raw.get("period")
+            period_opt: float | None = None
+            if raw_period is not None:
+                period_opt = _finite(
+                    raw_period,
+                    name="reference.period",
+                    code="referencia_invalida",
+                )
+                if period_opt <= 0.0:
+                    raise SimulationValidationError(
+                        "El periodo del tren de pulsos debe ser positivo.",
+                        code="referencia_invalida",
+                        context={"period": period_opt},
+                    )
+            return PulseReference(
+                initial_value=initial,
+                pulse_value=pulse_value,
+                start_time=start_time,
+                duration=duration,
+                period=period_opt,
+            )
+    except SimulationValidationError:
+        raise
     except (TypeError, ValueError) as exc:
         raise SimulationValidationError(
             "La definición de referencia no es válida.",
             code="referencia_invalida",
         ) from exc
-    return StepReference(
-        initial_value=initial,
-        final_value=final,
-        step_time=step_time,
+    raise SimulationValidationError(
+        f"Tipo de señal de referencia no soportado: {kind!r}.",
+        code="referencia_invalida",
+        context={"kind": kind},
     )
 
 
-def reference_to_dict(reference: StepReference) -> dict[str, float]:
+def reference_to_dict(reference: ReferenceModel) -> dict[str, Any]:
+    if isinstance(reference, RampReference):
+        return {
+            "kind": "ramp",
+            "initial_value": reference.initial_value,
+            "slope": reference.slope,
+            "start_time": reference.start_time,
+            "final_value": reference.final_value,
+        }
+    if isinstance(reference, SineReference):
+        return {
+            "kind": "sine",
+            "offset": reference.offset,
+            "amplitude": reference.amplitude,
+            "frequency_hz": reference.frequency_hz,
+            "phase_rad": reference.phase_rad,
+            "start_time": reference.start_time,
+        }
+    if isinstance(reference, PulseReference):
+        return {
+            "kind": "pulse",
+            "initial_value": reference.initial_value,
+            "pulse_value": reference.pulse_value,
+            "start_time": reference.start_time,
+            "duration": reference.duration,
+            "period": reference.period,
+        }
     return {
+        "kind": "step",
         "initial_value": reference.initial_value,
         "final_value": reference.final_value,
         "step_time": reference.step_time,
+    }
+
+
+def disturbance_from_dict(raw: Mapping[str, Any] | None) -> DisturbanceConfig | None:
+    if raw is None:
+        return None
+    if not isinstance(raw, Mapping):
+        raise SimulationValidationError(
+            "La definición de perturbación debe ser un objeto.",
+            code="perturbacion_invalida",
+        )
+    raw_duration = raw.get("duration")
+    duration = (
+        _finite(raw_duration, name="disturbance.duration", code="perturbacion_invalida")
+        if raw_duration is not None
+        else None
+    )
+    if duration is not None and duration <= 0.0:
+        raise SimulationValidationError(
+            "La duración de la perturbación debe ser positiva.",
+            code="perturbacion_invalida",
+        )
+    target = str(raw.get("target", "plant_input"))
+    if target not in {"plant_input", "plant_output"}:
+        raise SimulationValidationError(
+            "El destino de la perturbación debe ser 'plant_input' o 'plant_output'.",
+            code="perturbacion_invalida",
+            context={"target": target},
+        )
+    return DisturbanceConfig(
+        amplitude=_finite(
+            raw.get("amplitude", 0.0),
+            name="disturbance.amplitude",
+            code="perturbacion_invalida",
+        ),
+        start_time=_finite(
+            raw.get("start_time", 0.0),
+            name="disturbance.start_time",
+            code="perturbacion_invalida",
+        ),
+        duration=duration,
+        target=target,
+    )
+
+
+def disturbance_to_dict(disturbance: DisturbanceConfig | None) -> dict[str, Any] | None:
+    if disturbance is None:
+        return None
+    return {
+        "amplitude": disturbance.amplitude,
+        "start_time": disturbance.start_time,
+        "duration": disturbance.duration,
+        "target": disturbance.target,
+    }
+
+
+def noise_from_dict(raw: Mapping[str, Any] | None) -> NoiseConfig | None:
+    if raw is None:
+        return None
+    if not isinstance(raw, Mapping):
+        raise SimulationValidationError(
+            "La definición de ruido de sensor debe ser un objeto.",
+            code="ruido_invalido",
+        )
+    std = _finite(raw.get("std", 0.0), name="sensor_noise.std", code="ruido_invalido")
+    if std < 0.0:
+        raise SimulationValidationError(
+            "La desviación estándar del ruido no puede ser negativa.",
+            code="ruido_invalido",
+        )
+    raw_seed = raw.get("seed", 0)
+    if isinstance(raw_seed, bool) or not isinstance(raw_seed, int):
+        raise SimulationValidationError(
+            "La semilla del ruido debe ser un entero.",
+            code="ruido_invalido",
+        )
+    return NoiseConfig(std=std, seed=raw_seed)
+
+
+def noise_to_dict(noise: NoiseConfig | None) -> dict[str, Any] | None:
+    if noise is None:
+        return None
+    return {
+        "std": noise.std,
+        "seed": noise.seed,
     }
 
 
@@ -657,15 +901,17 @@ def solver_options_from_dict(
 
 
 def scenario_to_dict(
-    reference: StepReference,
+    reference: ReferenceModel,
     horizon: float,
     step: float,
     initial_state: Sequence[float],
     solver_options: SolverOptions,
     sensor: Mapping[str, Any] | None = None,
     actuator: Mapping[str, Any] | None = None,
+    disturbance: Mapping[str, Any] | None = None,
+    sensor_noise: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    return {
+    data: dict[str, Any] = {
         "reference": reference_to_dict(reference),
         "horizon": float(horizon),
         "step": float(step),
@@ -679,6 +925,11 @@ def scenario_to_dict(
         "sensor": dict(sensor) if sensor is not None else None,
         "actuator": dict(actuator) if actuator is not None else None,
     }
+    if disturbance is not None:
+        data["disturbance"] = dict(disturbance)
+    if sensor_noise is not None:
+        data["sensor_noise"] = dict(sensor_noise)
+    return data
 
 
 def resolve_simulation(
@@ -694,6 +945,8 @@ def resolve_simulation(
     plant_realizer: PlantRealizer,
     sensor: Mapping[str, Any] | None = None,
     actuator: Mapping[str, Any] | None = None,
+    disturbance: Mapping[str, Any] | None = None,
+    sensor_noise: Mapping[str, Any] | None = None,
 ) -> ResolvedSimulation:
     """Valida la configuración efectiva y construye la instantánea de ejecución."""
 
@@ -704,6 +957,8 @@ def resolve_simulation(
     options_object, options_dict = solver_options_from_dict(solver_options)
     sensor_object = signal_conditioner_from_dict(sensor)
     actuator_object = signal_conditioner_from_dict(actuator)
+    disturbance_object = disturbance_from_dict(disturbance)
+    noise_object = noise_from_dict(sensor_noise)
     try:
         initial = tuple(float(value) for value in initial_state)
     except (TypeError, ValueError) as exc:
@@ -721,6 +976,8 @@ def resolve_simulation(
         solver_options=options_object,
         sensor=sensor_object,
         actuator=actuator_object,
+        disturbance=disturbance_object,
+        sensor_noise=noise_object,
     )
     validate_scenario(scenario_object)
     scenario_dict = scenario_to_dict(
@@ -731,6 +988,8 @@ def resolve_simulation(
         options_object,
         signal_conditioner_to_dict(sensor_object),
         signal_conditioner_to_dict(actuator_object),
+        disturbance_to_dict(disturbance_object),
+        noise_to_dict(noise_object),
     )
     snapshot = {
         "simulation_version": SIMULATION_SEMANTICS_VERSION,
@@ -775,10 +1034,16 @@ def scenario_from_snapshot(
         initial = tuple(float(value) for value in scenario_data.get("initial_state", []))
         sensor_data = scenario_data.get("sensor")
         actuator_data = scenario_data.get("actuator")
+        disturbance_data = scenario_data.get("disturbance")
+        noise_data = scenario_data.get("sensor_noise")
         if sensor_data is not None and not isinstance(sensor_data, Mapping):
             raise KeyError("sensor")
         if actuator_data is not None and not isinstance(actuator_data, Mapping):
             raise KeyError("actuator")
+        if disturbance_data is not None and not isinstance(disturbance_data, Mapping):
+            raise KeyError("disturbance")
+        if noise_data is not None and not isinstance(noise_data, Mapping):
+            raise KeyError("sensor_noise")
         return SimulationScenario(
             plant=plant_model,
             controller=controller,
@@ -789,6 +1054,8 @@ def scenario_from_snapshot(
             solver_options=options_object,
             sensor=signal_conditioner_from_dict(sensor_data),
             actuator=signal_conditioner_from_dict(actuator_data),
+            disturbance=disturbance_from_dict(disturbance_data),
+            sensor_noise=noise_from_dict(noise_data),
         )
     except KeyError as exc:
         raise SimulationValidationError(

@@ -987,6 +987,10 @@ def create_simulation(
         plant_realizer=_plant_realizer(request),
         sensor=payload.sensor.model_dump() if payload.sensor is not None else None,
         actuator=payload.actuator.model_dump() if payload.actuator is not None else None,
+        disturbance=payload.disturbance.model_dump() if payload.disturbance is not None else None,
+        sensor_noise=(
+            payload.sensor_noise.model_dump() if payload.sensor_noise is not None else None
+        ),
     )
     return simulation_dict(simulation)
 

@@ -858,6 +858,8 @@ def create_simulation(
     plant_realizer: PlantRealizer,
     sensor: Mapping[str, Any] | None = None,
     actuator: Mapping[str, Any] | None = None,
+    disturbance: Mapping[str, Any] | None = None,
+    sensor_noise: Mapping[str, Any] | None = None,
 ) -> SimulationRecord:
     _project_active(repository, project_id)
     plant = _plant_active(repository, plant_id, project_id)
@@ -880,6 +882,8 @@ def create_simulation(
         plant_realizer=plant_realizer,
         sensor=sensor,
         actuator=actuator,
+        disturbance=disturbance,
+        sensor_noise=sensor_noise,
     )
     return repository.create_simulation(
         project_id=project_id,

@@ -144,6 +144,50 @@ def validate_fopdt_model(model: FopdtModel) -> None:
         )
 
 
+def ziegler_nichols_open_loop(
+    model: FopdtModel,
+    *,
+    controller_type: str = "pid",
+) -> TuningResult:
+    """Calcula ganancias Ziegler-Nichols en lazo abierto desde un modelo FOPDT."""
+
+    normalized_type = controller_type.lower()
+    if normalized_type not in CONTROLLER_TYPES:
+        raise AnalysisValidationError(
+            "Tipo de controlador no soportado para sintonización; use p, pi o pid.",
+            code="tipo_controlador_no_soportado",
+            context={"controller_type": controller_type},
+        )
+    validate_fopdt_model(model)
+    base = model.time_constant / (model.gain * model.delay)
+    if normalized_type == "p":
+        kp = base
+        ki = 0.0
+        kd = 0.0
+    elif normalized_type == "pi":
+        kp = 0.9 * base
+        integral_time = model.delay / 0.3
+        ki = kp / integral_time
+        kd = 0.0
+    else:
+        kp = 1.2 * base
+        integral_time = 2.0 * model.delay
+        derivative_time = 0.5 * model.delay
+        ki = kp / integral_time
+        kd = kp * derivative_time
+    if any(not math.isfinite(value) for value in (kp, ki, kd)):
+        raise AnalysisValidationError(
+            "Las ganancias Ziegler-Nichols calculadas no son finitas.",
+            code="sintonizacion_invalida",
+        )
+    return TuningResult(
+        method="ziegler_nichols_open_loop",
+        controller_type=normalized_type,
+        gains=PidGains(kp=float(kp), ki=float(ki), kd=float(kd)),
+        fopdt=model,
+    )
+
+
 def cohen_coon(
     model: FopdtModel,
     *,

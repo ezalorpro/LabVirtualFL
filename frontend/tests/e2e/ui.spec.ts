@@ -308,3 +308,224 @@ test("muestra un resultado activo por vez y lo enfoca al calcular", async ({
     page.getByRole("heading", { name: /Lugar de las raíces/ }),
   ).toHaveCount(0);
 });
+
+test("entorno Workbench IDE: tema dual persistente, canvas del lazo, drill-down y split", async ({
+  page,
+  request,
+}) => {
+  const projectName = `Workbench E2E ${Date.now()}`;
+  const projectResponse = await request.post("/api/v1/projects", {
+    data: { name: projectName },
+  });
+  expect(projectResponse.ok()).toBeTruthy();
+  const projectId = ((await projectResponse.json()) as { id: string }).id;
+
+  const plantResponse = await request.post(`/api/v1/projects/${projectId}/plants`, {
+    data: {
+      name: "Planta IDE",
+      time_domain: "continuous",
+      numerator: [1],
+      denominator: [1, 2, 1],
+    },
+  });
+  expect(plantResponse.ok()).toBeTruthy();
+
+  const controllerResponse = await request.post(
+    `/api/v1/projects/${projectId}/controllers`,
+    {
+      data: {
+        name: "Híbrido IDE",
+        kind: "hybrid",
+        definition: {
+          output: "sat_out",
+          blocks: [
+            { id: "pid_main", type: "pid", input: "error", kp: 2, ki: 0.5, kd: 0.2 },
+            { id: "sat_out", type: "saturation", input: "pid_main", minimum: -5, maximum: 5 },
+          ],
+        },
+      },
+    },
+  );
+  expect(controllerResponse.ok()).toBeTruthy();
+
+  await gotoApp(page);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  const themeToggle = page.getByRole("button", { name: "Cambiar tema visual" });
+  await themeToggle.click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await expect(themeToggle).toContainText("Claro Aula");
+
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await themeToggle.click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+
+  await expect(page.locator("#project-select option", { hasText: projectName })).toHaveCount(1);
+  await page.selectOption("#project-select", { label: projectName });
+
+  await page.getByRole("button", { name: "Canvas del Lazo", exact: true }).click();
+  await expect(page).toHaveURL(/#lazo$/);
+  await expect(page.getByRole("heading", { name: "Canvas del Lazo" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Inspeccionar bloque Planta" }).click();
+  await expect(page.locator(".inspector-pane")).toContainText("Planta IDE");
+
+  await page.getByRole("button", { name: "Entrar al controlador ↘" }).click();
+  await expect(page.locator(".canvas-breadcrumbs")).toContainText("Híbrido IDE");
+  await page.getByRole("button", { name: /Sub-bloque sat_out/ }).click();
+  await expect(page.locator(".inspector-pane")).toContainText("Sub-bloque: sat_out");
+
+  await page.getByRole("button", { name: "← Volver al lazo" }).click();
+  await expect(page.getByRole("button", { name: "Inspeccionar bloque Controlador" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Plantas", exact: true }).click();
+  await page.getByRole("button", { name: "Split 50/50" }).click();
+  await expect(page.locator(".split-grid")).toBeVisible();
+  await expect(page.locator(".loop-canvas-compact")).toBeVisible();
+
+  await expect(page.locator(".activity-bar button")).toHaveCount(3);
+  await expect(page.locator(".editor-tabs")).toHaveCount(0);
+
+  const toggleExplorer = page.getByRole("button", { name: "Alternar explorador" });
+  await toggleExplorer.click();
+  const editorTabs = page.locator(".editor-tabs");
+  await expect(editorTabs).toBeVisible();
+  const tabsHeight = await editorTabs.evaluate((element) => element.getBoundingClientRect().height);
+  expect(tabsHeight).toBeGreaterThanOrEqual(32);
+
+  await editorTabs.getByRole("tab", { name: "Comparación" }).click();
+  await expect(page).toHaveURL(/#comparacion$/);
+  await expect(page.getByRole("heading", { name: "Comparación de ejecuciones" })).toBeVisible();
+
+  await toggleExplorer.click();
+  await expect(page.locator(".editor-tabs")).toHaveCount(0);
+});
+
+test("osciloscopio escala en relación 1:1 y dock se redimensiona con cursor y persistencia", async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 760 });
+  const projectName = `Dock E2E ${Date.now()}`;
+  const projectResponse = await request.post("/api/v1/projects", {
+    data: { name: projectName },
+  });
+  expect(projectResponse.ok()).toBeTruthy();
+  const projectId = ((await projectResponse.json()) as { id: string }).id;
+
+  const plantResponse = await request.post(`/api/v1/projects/${projectId}/plants`, {
+    data: {
+      name: "Planta Dock",
+      time_domain: "continuous",
+      numerator: [1],
+      denominator: [1, 1],
+    },
+  });
+  expect(plantResponse.ok()).toBeTruthy();
+  const plantId = ((await plantResponse.json()) as { id: string }).id;
+
+  const controllerResponse = await request.post(
+    `/api/v1/projects/${projectId}/controllers`,
+    {
+      data: {
+        name: "PID Dock",
+        kind: "pid",
+        definition: { kp: 2, ki: 0.5, kd: 0 },
+      },
+    },
+  );
+  expect(controllerResponse.ok()).toBeTruthy();
+  const controllerId = ((await controllerResponse.json()) as { id: string }).id;
+
+  const simResponse = await request.post(`/api/v1/projects/${projectId}/simulations`, {
+    data: {
+      name: "Sim Dock",
+      plant_id: plantId,
+      controller_id: controllerId,
+      horizon: 1,
+      step: 0.1,
+    },
+  });
+  expect(simResponse.ok()).toBeTruthy();
+  const simId = ((await simResponse.json()) as { id: string }).id;
+
+  await expect
+    .poll(
+      async () => {
+        const res = await request.get(`/api/v1/simulations/${simId}`);
+        return ((await res.json()) as { status: string }).status;
+      },
+      { timeout: 30_000 },
+    )
+    .toBe("succeeded");
+
+  await openProjectByName(page, projectName);
+
+  const dockBody = page.locator(".dock-body");
+  const scopeSvg = page.locator(".workbench-dock .plot-svg");
+  await expect(scopeSvg).toBeVisible({ timeout: 15_000 });
+
+  await expect
+    .poll(async () => {
+      const viewBox = await scopeSvg.getAttribute("viewBox");
+      return Number(viewBox?.split(" ")[2] ?? "0");
+    })
+    .toBeGreaterThan(640);
+
+  const initialHeight = await dockBody.evaluate(
+    (element) => element.getBoundingClientRect().height,
+  );
+  const initialSvgBox = await scopeSvg.boundingBox();
+  expect(initialSvgBox).not.toBeNull();
+  expect(initialSvgBox!.height).toBeLessThanOrEqual(initialHeight);
+
+  const resizer = page.getByRole("separator", { name: "Redimensionar altura del dock" });
+  const resizerBox = await resizer.boundingBox();
+  expect(resizerBox).not.toBeNull();
+  const startX = resizerBox!.x + resizerBox!.width / 2;
+  const startY = resizerBox!.y + resizerBox!.height / 2;
+
+  await page.mouse.move(startX, startY);
+  await page.mouse.down();
+  await page.mouse.move(startX, startY - 120, { steps: 6 });
+  await page.mouse.up();
+
+  await expect
+    .poll(async () =>
+      dockBody.evaluate((element) => Math.round(element.getBoundingClientRect().height)),
+    )
+    .toBeGreaterThan(initialHeight + 80);
+
+  const draggedHeight = await dockBody.evaluate((element) =>
+    Math.round(element.getBoundingClientRect().height),
+  );
+  const storedAfterDrag = await page.evaluate(() =>
+    window.localStorage.getItem("labvirtual-dock-height"),
+  );
+  expect(Number(storedAfterDrag)).toBe(draggedHeight);
+
+  await page.reload();
+  await expect(page.locator("#project-select option", { hasText: projectName })).toHaveCount(1);
+  await page.selectOption("#project-select", { label: projectName });
+  await expect(dockBody).toBeVisible();
+  await expect
+    .poll(async () =>
+      dockBody.evaluate((element) => Math.round(element.getBoundingClientRect().height)),
+    )
+    .toBe(draggedHeight);
+
+  await page.getByRole("button", { name: "Expandir", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Restaurar", exact: true })).toBeVisible();
+  await expect
+    .poll(async () =>
+      dockBody.evaluate((element) => Math.round(element.getBoundingClientRect().height)),
+    )
+    .toBeGreaterThan(draggedHeight);
+
+  await page.getByRole("button", { name: "Restaurar", exact: true }).click();
+  await expect
+    .poll(async () =>
+      dockBody.evaluate((element) => Math.round(element.getBoundingClientRect().height)),
+    )
+    .toBe(240);
+});
